@@ -4,9 +4,11 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { ScrollSmoother } from 'gsap/ScrollSmoother'
 import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin'
+import { MorphSVGPlugin } from 'gsap/MorphSVGPlugin'
+import { MotionPathPlugin } from 'gsap/MotionPathPlugin'
 import { tracks, type Track } from './music/tracks'
 import { ambienceSources } from './ambience/sounds'
-gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin)
+gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin)
 
 const isIsland = ref(false)
 const isHidden = ref(false)
@@ -215,6 +217,14 @@ const scrollToPictures = () => {
   }
 }
 
+const scrollToStories = () => {
+  if (smoother) {
+    smoother.scrollTo('#stories', true, 'top top')
+  } else {
+    document.querySelector('#stories')?.scrollIntoView({ behavior: 'smooth' })
+  }
+}
+
 onMounted(() => {
   window.addEventListener('keydown', handleKeyDown)
   ctx = gsap.context(() => {
@@ -293,7 +303,7 @@ exitRolls.forEach(({ sel, x, y, rot }) => {
 gsap.fromTo('body, #smooth-wrapper, #bab2',{backgroundColor:'#f7f2e9'},{backgroundColor:'#17140f',ease:'none',
   scrollTrigger:{trigger:'#bab3',start:'top 80%',end:'top 20%',scrub:true}});
 gsap.to('body, #smooth-wrapper, #bab2',{backgroundColor:'#f7f2e9',ease:'none',immediateRender:false,
-  scrollTrigger:{trigger:'#bab4',start:'top 80%',end:'top 20%',scrub:true}});
+  scrollTrigger:{trigger:'#stories',start:'top 80%',end:'top 20%',scrub:true}});
 // bab 3 horizontal scrolling + animasi masuk vertikal + 3D perspektif mulus tanpa kedut
 const track=document.querySelector('#track');
 if (track) {
@@ -344,6 +354,198 @@ document.querySelectorAll('.vcard').forEach((card,i,cards)=>{
   gsap.to(card,{scale:.92,rotate:-1.5,y:-14,filter:'brightness(.75)',ease:'none',
     scrollTrigger:{trigger:cards[i+1],start:'top bottom',end:'top top+=120',scrub:true}});
 });
+
+// bab OUR STORIES: DrawSVG tulisan tangan -> menyusut jadi pesawat kertas -> MotionPath + DrawSVG track + MorphSVG 7 checkpoint frame kosong
+const storyTrackEl = document.querySelector('#storiesTrack') as SVGPathElement | null;
+const storyPlaneEl = document.querySelector('#storiesPlane') as SVGPathElement | null;
+const storyTitleGroup = document.querySelector('#storiesTitleGroup') as SVGGElement | null;
+const storyTitleLetters = Array.from(document.querySelectorAll('#storiesTitleGroup .story-letter')) as SVGTextElement[];
+
+if (storyTrackEl && storyPlaneEl) {
+  const planePathData = 'M -36,-22 L 42,0 L -36,22 L -18,4 L 16,0 L -18,-4 Z';
+  const framePathData = 'M -125,-86 L 125,-86 L 125,86 L -125,86 Z';
+
+  // 7 checkpoint pada kelokan kiri-kanan melandai (tidak menukik tajam)
+  const checkpoints = [
+    { x: 220, y: 480 },
+    { x: 980, y: 900 },
+    { x: 220, y: 1320 },
+    { x: 980, y: 1740 },
+    { x: 220, y: 2160 },
+    { x: 980, y: 2580 },
+    { x: 600, y: 3000 }
+  ];
+
+  // Cari progress (0..1) paling dekat di sepanjang path untuk tiap checkpoint
+  const totalLen = storyTrackEl.getTotalLength();
+  const sampleCount = 700;
+  const samples: Array<{ p: number; x: number; y: number }> = [];
+  for (let i = 0; i <= sampleCount; i++) {
+    const p = i / sampleCount;
+    const pt = storyTrackEl.getPointAtLength(p * totalLen);
+    samples.push({ p, x: pt.x, y: pt.y });
+  }
+  const checkpointProgress = checkpoints.map((cp, idx) => {
+    const minP = idx === 0 ? 0.04 : 0;
+    let bestP = (idx + 1) / checkpoints.length;
+    let bestDist = Infinity;
+    samples.forEach((s) => {
+      if (s.p < minP) return;
+      const d = (s.x - cp.x) ** 2 + (s.y - cp.y) ** 2;
+      if (d < bestDist) {
+        bestDist = d;
+        bestP = s.p;
+      }
+    });
+    return bestP;
+  });
+
+  // Awalnya track belum tergambar dan pesawat bersembunyi di ujung judul
+  gsap.set(storyTrackEl, { drawSVG: '0%' });
+  gsap.set(storyTitleLetters, {
+    opacity: 0,
+    strokeDasharray: 420,
+    strokeDashoffset: 420,
+    fill: 'rgba(43,38,32,0)'
+  });
+  gsap.set('#stories .story-frame', { opacity: 0, scale: 0.96, transformOrigin: 'center center' });
+  gsap.set(storyPlaneEl, {
+    opacity: 0,
+    scale: 0.35,
+    motionPath: {
+      path: storyTrackEl,
+      align: storyTrackEl,
+      alignOrigin: [0.5, 0.5],
+      autoRotate: true,
+      start: 0,
+      end: 0
+    }
+  });
+
+  // Intro tunggal (bebas konflik):
+  // 1. Gores huruf demi huruf kiri->kanan -> 2. Diam sejenak di layar -> 3. Memudar dari kiri->kanan hingga pojok kanan bawah huruf S -> 4. Pesawat kertas muncul
+  const introTl = gsap.timeline({
+    scrollTrigger: {
+      trigger: '#storiesTitleGroup',
+      start: 'top 85%',
+      end: 'top 6%',
+      scrub: 1
+    }
+  });
+
+  introTl
+    .to(storyTitleLetters, {
+      opacity: 1,
+      strokeDashoffset: 0,
+      stagger: 0.08,
+      duration: 0.45,
+      ease: 'none'
+    })
+    .to(storyTitleLetters, {
+      fill: 'rgba(43,38,32,1)',
+      stagger: 0.06,
+      duration: 0.3,
+      ease: 'power1.out'
+    }, '-=0.35')
+    .to({}, { duration: 0.45 })
+    .to(storyTitleLetters, {
+      fill: 'rgba(43,38,32,0)',
+      stagger: 0.05,
+      duration: 0.25,
+      ease: 'power1.in'
+    })
+    .to(storyTitleLetters, {
+      strokeDashoffset: -420,
+      opacity: 0,
+      stagger: 0.06,
+      duration: 0.35,
+      ease: 'none'
+    }, '-=0.22')
+    .to(storyPlaneEl, {
+      opacity: 1,
+      scale: 1,
+      duration: 0.3,
+      ease: 'back.out(1.4)'
+    }, '-=0.12');
+
+  // 3. Timeline utama perjalanan pesawat kertas menyusuri 7 kelokan & morphing di setiap checkpoint (mulai setelah pesawat muncul di kanan bawah huruf S)
+  const storiesTl = gsap.timeline({
+    scrollTrigger: {
+      trigger: '.stories-stage',
+      start: 'top -14%',
+      end: 'bottom 80%',
+      scrub: 1
+    }
+  });
+
+  let prevP = 0;
+  checkpointProgress.forEach((nextP, idx) => {
+    const frameSelector = `#story-frame-${idx + 1}`;
+    const cp = checkpoints[idx];
+
+    // 1. Terbang mengikuti alur & track menggambar dirinya sendiri bersama pesawat
+    storiesTl
+      .to(storyTrackEl, {
+        drawSVG: `${(nextP * 100).toFixed(2)}%`,
+        duration: 1.4,
+        ease: 'none'
+      })
+      .to(storyPlaneEl, {
+        motionPath: {
+          path: storyTrackEl,
+          align: storyTrackEl,
+          alignOrigin: [0.5, 0.5],
+          autoRotate: true,
+          start: prevP,
+          end: nextP
+        },
+        duration: 1.4,
+        ease: 'none'
+      }, '<');
+
+    // 2. Stop di checkpoint: luruskan orientasi lalu morphing mulus pesawat kertas -> bentuk frame kosong
+    storiesTl
+      .to(storyPlaneEl, {
+        rotation: 0,
+        x: cp.x,
+        y: cp.y,
+        duration: 0.25,
+        ease: 'power2.out'
+      })
+      .to(storyPlaneEl, {
+        morphSVG: framePathData,
+        duration: 0.65,
+        ease: 'power2.inOut'
+      })
+      .set(frameSelector, { opacity: 1, scale: 1 });
+
+    // 3. Scroll lagi (kecuali checkpoint terakhir): frame morphing balik jadi pesawat kertas sebelum lanjut kelokan berikut
+    if (idx < checkpointProgress.length - 1) {
+      storiesTl.to(storyPlaneEl, {
+        morphSVG: planePathData,
+        duration: 0.55,
+        ease: 'power2.inOut'
+      });
+    }
+
+    prevP = nextP;
+  });
+
+  // Konten yang sudah lewat di atas memudar pelan saat bergerak ke atas
+  document.querySelectorAll('#stories .story-frame-wrap').forEach((el) => {
+    gsap.to(el, {
+      opacity: 0.15,
+      y: -36,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: el,
+        start: 'top 12%',
+        end: 'bottom -10%',
+        scrub: true
+      }
+    });
+  });
+}
 // bab 5 DrawSVG garis menggambar menuju Our Member
 gsap.fromTo('#drawPath',{drawSVG:'0%'},{drawSVG:'100%',ease:'none',
   scrollTrigger:{trigger:'#bab5',start:'top 80%',end:'bottom 60%',scrub:1}});
@@ -372,7 +574,7 @@ onUnmounted(() => {
   <div class="nav-right">
     <nav class="nav-links" aria-label="Primary">
       <button type="button" @click="scrollToPictures">Pictures</button>
-      <button type="button">Stories</button>
+      <button type="button" @click="scrollToStories">Stories</button>
       <button type="button">OUR MEMBER</button>
     </nav>
     <div
@@ -582,6 +784,75 @@ onUnmounted(() => {
 <div class="card c5"><div class="card-enter"><div class="card-3d"><img src="/foto-3.jpg"></div></div></div>
 <div class="card c6"><div class="card-enter"><div class="card-3d"><img src="/foto-3.jpg"></div></div></div>
 </div><div class="stamp">into the dark,<br>still laughing</div></section>
+<section class="stories" id="stories">
+  <div class="stories-stage">
+    <svg class="stories-svg" viewBox="0 0 1200 3260" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet">
+      <!-- Track tipis hitam melandai mengikuti kelokan simetris kiri-kanan -->
+      <path
+        id="storiesTrack"
+        d="M 936,304
+           C 860,410 460,470 220,480
+           C 120,486 140,680 980,900
+           C 1060,922 1040,1120 220,1320
+           C 140,1342 140,1540 980,1740
+           C 1060,1762 1040,1960 220,2160
+           C 140,2182 140,2380 980,2580
+           C 1060,2602 1040,2800 600,3000"
+        stroke="rgba(23,20,15,0.85)"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+
+      <!-- Judul OUR STORIES memakai font ELCIONE (Bagel Fat One) -->
+      <g id="storiesTitleGroup" text-anchor="middle" font-family="'Bagel Fat One', sans-serif" font-size="108" stroke="#2b2620" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <text class="story-letter" x="235" y="290">O</text>
+        <text class="story-letter" x="315" y="290">U</text>
+        <text class="story-letter" x="392" y="290">R</text>
+        <text class="story-letter" x="498" y="290">S</text>
+        <text class="story-letter" x="568" y="290">T</text>
+        <text class="story-letter" x="645" y="290">O</text>
+        <text class="story-letter" x="724" y="290">R</text>
+        <text class="story-letter" x="780" y="290">I</text>
+        <text class="story-letter" x="836" y="290">E</text>
+        <text class="story-letter" x="908" y="290">S</text>
+      </g>
+
+      <!-- 7 Frame kosong pada tiap checkpoint -->
+      <g class="story-frame-wrap" transform="translate(220, 480)">
+        <path id="story-frame-1" class="story-frame" d="M -125,-86 L 125,-86 L 125,86 L -125,86 Z" />
+      </g>
+      <g class="story-frame-wrap" transform="translate(980, 900)">
+        <path id="story-frame-2" class="story-frame" d="M -125,-86 L 125,-86 L 125,86 L -125,86 Z" />
+      </g>
+      <g class="story-frame-wrap" transform="translate(220, 1320)">
+        <path id="story-frame-3" class="story-frame" d="M -125,-86 L 125,-86 L 125,86 L -125,86 Z" />
+      </g>
+      <g class="story-frame-wrap" transform="translate(980, 1740)">
+        <path id="story-frame-4" class="story-frame" d="M -125,-86 L 125,-86 L 125,86 L -125,86 Z" />
+      </g>
+      <g class="story-frame-wrap" transform="translate(220, 2160)">
+        <path id="story-frame-5" class="story-frame" d="M -125,-86 L 125,-86 L 125,86 L -125,86 Z" />
+      </g>
+      <g class="story-frame-wrap" transform="translate(980, 2580)">
+        <path id="story-frame-6" class="story-frame" d="M -125,-86 L 125,-86 L 125,86 L -125,86 Z" />
+      </g>
+      <g class="story-frame-wrap" transform="translate(600, 3000)">
+        <path id="story-frame-7" class="story-frame" d="M -125,-86 L 125,-86 L 125,86 L -125,86 Z" />
+      </g>
+
+      <!-- Pesawat kertas yang menyusuri track & berubah morph jadi frame kosong -->
+      <path
+        id="storiesPlane"
+        d="M -36,-22 L 42,0 L -36,22 L -18,4 L 16,0 L -18,-4 Z"
+        fill="#f7f2e9"
+        stroke="#2b2620"
+        stroke-width="3.5"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </div>
+</section>
 <section class="bab4" id="bab4"><div class="stack">
 <div class="vcard"><video autoplay muted loop playsinline src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"></video><span>VIDEO 01</span></div>
 <div class="vcard"><video autoplay muted loop playsinline src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"></video><span>VIDEO 02</span></div>
@@ -604,7 +875,8 @@ onUnmounted(() => {
 #island.is-island{top:22px;width:min(820px,92vw);padding:12px 26px 12px 34px;border-radius:999px;background:rgba(255,255,255,.72);backdrop-filter:blur(20px) saturate(1.6);border-color:rgba(255,255,255,.85);box-shadow:0 14px 36px rgba(43,38,32,.14);color:#2b2620}
 #island.is-hidden{transform:translate3d(-50%,-140%,0);opacity:0;pointer-events:none}
 #island button{font-family:inherit;color:inherit;background:none;border:none;padding:0;cursor:pointer}
-#island button:focus-visible,#island input:focus-visible{outline:2px solid #2b2620;outline-offset:2px}
+#island button:focus-visible,#island input:focus-visible{outline:none}
+#island .nav-links button:focus-visible{text-decoration:underline;text-underline-offset:6px}
 #island .nav-brand{font-family:'Bagel Fat One';font-size:30px;font-weight:400;line-height:1;transition:font-size .55s cubic-bezier(.22,1,.36,1)}
 #island.is-island .nav-brand{font-size:26px}
 #island .nav-right{display:flex;align-items:center;justify-content:flex-end}
@@ -732,6 +1004,11 @@ section{position:relative;overflow:hidden}
 .vcard{position:sticky;top:16vh;aspect-ratio:16/9;border-radius:22px;overflow:hidden;box-shadow:0 26px 60px rgba(43,38,32,.3);margin-bottom:8vh;background:#000}
 .vcard video{width:100%;height:100%;object-fit:cover;display:block}
 .vcard span{position:absolute;left:22px;bottom:18px;color:#fff;font-size:12px;letter-spacing:.2em}
+/* bab OUR STORIES */
+.stories{position:relative;background:transparent;color:#2b2620;padding:12vh 0 8vh}
+.stories-stage{position:relative;width:100%}
+.stories-svg{display:block;width:100%;height:auto;overflow:visible}
+.story-frame{fill:#f7f2e9;stroke:#2b2620;stroke-width:3.5;stroke-linejoin:round}
 /* bab DrawSVG */
 .bab5{height:100vh;background:#141414;color:#f5f0e6;display:flex;align-items:center;justify-content:center}
 .bab5 h2{position:absolute;font-family:'Bagel Fat One';font-size:clamp(56px,8vw,120px)}

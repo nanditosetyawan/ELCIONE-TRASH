@@ -3,9 +3,11 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ScrollSmoother } from 'gsap/ScrollSmoother';
 import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin';
+import { MorphSVGPlugin } from 'gsap/MorphSVGPlugin';
+import { MotionPathPlugin } from 'gsap/MotionPathPlugin';
 import { tracks } from './music/tracks';
 import { ambienceSources } from './ambience/sounds';
-gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin);
+gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin);
 const isIsland = ref(false);
 const isHidden = ref(false);
 const isMusicOpen = ref(false);
@@ -197,6 +199,14 @@ const scrollToPictures = () => {
         document.querySelector('#bab2')?.scrollIntoView({ behavior: 'smooth' });
     }
 };
+const scrollToStories = () => {
+    if (smoother) {
+        smoother.scrollTo('#stories', true, 'top top');
+    }
+    else {
+        document.querySelector('#stories')?.scrollIntoView({ behavior: 'smooth' });
+    }
+};
 onMounted(() => {
     window.addEventListener('keydown', handleKeyDown);
     ctx = gsap.context(() => {
@@ -270,7 +280,7 @@ onMounted(() => {
         gsap.fromTo('body, #smooth-wrapper, #bab2', { backgroundColor: '#f7f2e9' }, { backgroundColor: '#17140f', ease: 'none',
             scrollTrigger: { trigger: '#bab3', start: 'top 80%', end: 'top 20%', scrub: true } });
         gsap.to('body, #smooth-wrapper, #bab2', { backgroundColor: '#f7f2e9', ease: 'none', immediateRender: false,
-            scrollTrigger: { trigger: '#bab4', start: 'top 80%', end: 'top 20%', scrub: true } });
+            scrollTrigger: { trigger: '#stories', start: 'top 80%', end: 'top 20%', scrub: true } });
         // bab 3 horizontal scrolling + animasi masuk vertikal + 3D perspektif mulus tanpa kedut
         const track = document.querySelector('#track');
         if (track) {
@@ -314,6 +324,185 @@ onMounted(() => {
             gsap.to(card, { scale: .92, rotate: -1.5, y: -14, filter: 'brightness(.75)', ease: 'none',
                 scrollTrigger: { trigger: cards[i + 1], start: 'top bottom', end: 'top top+=120', scrub: true } });
         });
+        // bab OUR STORIES: DrawSVG tulisan tangan -> menyusut jadi pesawat kertas -> MotionPath + DrawSVG track + MorphSVG 7 checkpoint frame kosong
+        const storyTrackEl = document.querySelector('#storiesTrack');
+        const storyPlaneEl = document.querySelector('#storiesPlane');
+        const storyTitleGroup = document.querySelector('#storiesTitleGroup');
+        const storyTitleLetters = Array.from(document.querySelectorAll('#storiesTitleGroup .story-letter'));
+        if (storyTrackEl && storyPlaneEl) {
+            const planePathData = 'M -36,-22 L 42,0 L -36,22 L -18,4 L 16,0 L -18,-4 Z';
+            const framePathData = 'M -125,-86 L 125,-86 L 125,86 L -125,86 Z';
+            // 7 checkpoint pada kelokan kiri-kanan melandai (tidak menukik tajam)
+            const checkpoints = [
+                { x: 220, y: 480 },
+                { x: 980, y: 900 },
+                { x: 220, y: 1320 },
+                { x: 980, y: 1740 },
+                { x: 220, y: 2160 },
+                { x: 980, y: 2580 },
+                { x: 600, y: 3000 }
+            ];
+            // Cari progress (0..1) paling dekat di sepanjang path untuk tiap checkpoint
+            const totalLen = storyTrackEl.getTotalLength();
+            const sampleCount = 700;
+            const samples = [];
+            for (let i = 0; i <= sampleCount; i++) {
+                const p = i / sampleCount;
+                const pt = storyTrackEl.getPointAtLength(p * totalLen);
+                samples.push({ p, x: pt.x, y: pt.y });
+            }
+            const checkpointProgress = checkpoints.map((cp, idx) => {
+                const minP = idx === 0 ? 0.04 : 0;
+                let bestP = (idx + 1) / checkpoints.length;
+                let bestDist = Infinity;
+                samples.forEach((s) => {
+                    if (s.p < minP)
+                        return;
+                    const d = (s.x - cp.x) ** 2 + (s.y - cp.y) ** 2;
+                    if (d < bestDist) {
+                        bestDist = d;
+                        bestP = s.p;
+                    }
+                });
+                return bestP;
+            });
+            // Awalnya track belum tergambar dan pesawat bersembunyi di ujung judul
+            gsap.set(storyTrackEl, { drawSVG: '0%' });
+            gsap.set(storyTitleLetters, {
+                opacity: 0,
+                strokeDasharray: 420,
+                strokeDashoffset: 420,
+                fill: 'rgba(43,38,32,0)'
+            });
+            gsap.set('#stories .story-frame', { opacity: 0, scale: 0.96, transformOrigin: 'center center' });
+            gsap.set(storyPlaneEl, {
+                opacity: 0,
+                scale: 0.35,
+                motionPath: {
+                    path: storyTrackEl,
+                    align: storyTrackEl,
+                    alignOrigin: [0.5, 0.5],
+                    autoRotate: true,
+                    start: 0,
+                    end: 0
+                }
+            });
+            // Intro tunggal (bebas konflik):
+            // 1. Gores huruf demi huruf kiri->kanan -> 2. Diam sejenak di layar -> 3. Memudar dari kiri->kanan hingga pojok kanan bawah huruf S -> 4. Pesawat kertas muncul
+            const introTl = gsap.timeline({
+                scrollTrigger: {
+                    trigger: '#storiesTitleGroup',
+                    start: 'top 85%',
+                    end: 'top 6%',
+                    scrub: 1
+                }
+            });
+            introTl
+                .to(storyTitleLetters, {
+                opacity: 1,
+                strokeDashoffset: 0,
+                stagger: 0.08,
+                duration: 0.45,
+                ease: 'none'
+            })
+                .to(storyTitleLetters, {
+                fill: 'rgba(43,38,32,1)',
+                stagger: 0.06,
+                duration: 0.3,
+                ease: 'power1.out'
+            }, '-=0.35')
+                .to({}, { duration: 0.45 })
+                .to(storyTitleLetters, {
+                fill: 'rgba(43,38,32,0)',
+                stagger: 0.05,
+                duration: 0.25,
+                ease: 'power1.in'
+            })
+                .to(storyTitleLetters, {
+                strokeDashoffset: -420,
+                opacity: 0,
+                stagger: 0.06,
+                duration: 0.35,
+                ease: 'none'
+            }, '-=0.22')
+                .to(storyPlaneEl, {
+                opacity: 1,
+                scale: 1,
+                duration: 0.3,
+                ease: 'back.out(1.4)'
+            }, '-=0.12');
+            // 3. Timeline utama perjalanan pesawat kertas menyusuri 7 kelokan & morphing di setiap checkpoint (mulai setelah pesawat muncul di kanan bawah huruf S)
+            const storiesTl = gsap.timeline({
+                scrollTrigger: {
+                    trigger: '.stories-stage',
+                    start: 'top -14%',
+                    end: 'bottom 80%',
+                    scrub: 1
+                }
+            });
+            let prevP = 0;
+            checkpointProgress.forEach((nextP, idx) => {
+                const frameSelector = `#story-frame-${idx + 1}`;
+                const cp = checkpoints[idx];
+                // 1. Terbang mengikuti alur & track menggambar dirinya sendiri bersama pesawat
+                storiesTl
+                    .to(storyTrackEl, {
+                    drawSVG: `${(nextP * 100).toFixed(2)}%`,
+                    duration: 1.4,
+                    ease: 'none'
+                })
+                    .to(storyPlaneEl, {
+                    motionPath: {
+                        path: storyTrackEl,
+                        align: storyTrackEl,
+                        alignOrigin: [0.5, 0.5],
+                        autoRotate: true,
+                        start: prevP,
+                        end: nextP
+                    },
+                    duration: 1.4,
+                    ease: 'none'
+                }, '<');
+                // 2. Stop di checkpoint: luruskan orientasi lalu morphing mulus pesawat kertas -> bentuk frame kosong
+                storiesTl
+                    .to(storyPlaneEl, {
+                    rotation: 0,
+                    x: cp.x,
+                    y: cp.y,
+                    duration: 0.25,
+                    ease: 'power2.out'
+                })
+                    .to(storyPlaneEl, {
+                    morphSVG: framePathData,
+                    duration: 0.65,
+                    ease: 'power2.inOut'
+                })
+                    .set(frameSelector, { opacity: 1, scale: 1 });
+                // 3. Scroll lagi (kecuali checkpoint terakhir): frame morphing balik jadi pesawat kertas sebelum lanjut kelokan berikut
+                if (idx < checkpointProgress.length - 1) {
+                    storiesTl.to(storyPlaneEl, {
+                        morphSVG: planePathData,
+                        duration: 0.55,
+                        ease: 'power2.inOut'
+                    });
+                }
+                prevP = nextP;
+            });
+            // Konten yang sudah lewat di atas memudar pelan saat bergerak ke atas
+            document.querySelectorAll('#stories .story-frame-wrap').forEach((el) => {
+                gsap.to(el, {
+                    opacity: 0.15,
+                    y: -36,
+                    ease: 'none',
+                    scrollTrigger: {
+                        trigger: el,
+                        start: 'top 12%',
+                        end: 'bottom -10%',
+                        scrub: true
+                    }
+                });
+            });
+        }
         // bab 5 DrawSVG garis menggambar menuju Our Member
         gsap.fromTo('#drawPath', { drawSVG: '0%' }, { drawSVG: '100%', ease: 'none',
             scrollTrigger: { trigger: '#bab5', start: 'top 80%', end: 'bottom 60%', scrub: 1 } });
@@ -361,6 +550,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElement
     type: "button",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+    ...{ onClick: (__VLS_ctx.scrollToStories) },
     type: "button",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
@@ -1013,6 +1203,159 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.d
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.br, __VLS_intrinsicElements.br)({});
 __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElements.section)({
+    ...{ class: "stories" },
+    id: "stories",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "stories-stage" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+    ...{ class: "stories-svg" },
+    viewBox: "0 0 1200 3260",
+    fill: "none",
+    xmlns: "http://www.w3.org/2000/svg",
+    preserveAspectRatio: "xMidYMin meet",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    id: "storiesTrack",
+    d: "\u004d\u0020\u0039\u0033\u0036\u002c\u0033\u0030\u0034\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0038\u0036\u0030\u002c\u0034\u0031\u0030\u0020\u0034\u0036\u0030\u002c\u0034\u0037\u0030\u0020\u0032\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0031\u0032\u0030\u002c\u0034\u0038\u0036\u0020\u0031\u0034\u0030\u002c\u0036\u0038\u0030\u0020\u0039\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0031\u0030\u0036\u0030\u002c\u0039\u0032\u0032\u0020\u0031\u0030\u0034\u0030\u002c\u0031\u0031\u0032\u0030\u0020\u0032\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0031\u0034\u0030\u002c\u0031\u0033\u0034\u0032\u0020\u0031\u0034\u0030\u002c\u0031\u0035\u0034\u0030\u0020\u0039\u0038\u0030\u002c\u0031\u0037\u0034\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0031\u0030\u0036\u0030\u002c\u0031\u0037\u0036\u0032\u0020\u0031\u0030\u0034\u0030\u002c\u0031\u0039\u0036\u0030\u0020\u0032\u0032\u0030\u002c\u0032\u0031\u0036\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0031\u0034\u0030\u002c\u0032\u0031\u0038\u0032\u0020\u0031\u0034\u0030\u002c\u0032\u0033\u0038\u0030\u0020\u0039\u0038\u0030\u002c\u0032\u0035\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0031\u0030\u0036\u0030\u002c\u0032\u0036\u0030\u0032\u0020\u0031\u0030\u0034\u0030\u002c\u0032\u0038\u0030\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0030\u0030\u0030",
+    stroke: "rgba(23,20,15,0.85)",
+    'stroke-width': "2.5",
+    'stroke-linecap': "round",
+    'stroke-linejoin': "round",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+    id: "storiesTitleGroup",
+    'text-anchor': "middle",
+    'font-family': "'Bagel Fat One', sans-serif",
+    'font-size': "108",
+    stroke: "#2b2620",
+    'stroke-width': "3",
+    'stroke-linecap': "round",
+    'stroke-linejoin': "round",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
+    ...{ class: "story-letter" },
+    x: "235",
+    y: "290",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
+    ...{ class: "story-letter" },
+    x: "315",
+    y: "290",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
+    ...{ class: "story-letter" },
+    x: "392",
+    y: "290",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
+    ...{ class: "story-letter" },
+    x: "498",
+    y: "290",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
+    ...{ class: "story-letter" },
+    x: "568",
+    y: "290",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
+    ...{ class: "story-letter" },
+    x: "645",
+    y: "290",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
+    ...{ class: "story-letter" },
+    x: "724",
+    y: "290",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
+    ...{ class: "story-letter" },
+    x: "780",
+    y: "290",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
+    ...{ class: "story-letter" },
+    x: "836",
+    y: "290",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
+    ...{ class: "story-letter" },
+    x: "908",
+    y: "290",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+    ...{ class: "story-frame-wrap" },
+    transform: "translate(220, 480)",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    id: "story-frame-1",
+    ...{ class: "story-frame" },
+    d: "M -125,-86 L 125,-86 L 125,86 L -125,86 Z",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+    ...{ class: "story-frame-wrap" },
+    transform: "translate(980, 900)",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    id: "story-frame-2",
+    ...{ class: "story-frame" },
+    d: "M -125,-86 L 125,-86 L 125,86 L -125,86 Z",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+    ...{ class: "story-frame-wrap" },
+    transform: "translate(220, 1320)",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    id: "story-frame-3",
+    ...{ class: "story-frame" },
+    d: "M -125,-86 L 125,-86 L 125,86 L -125,86 Z",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+    ...{ class: "story-frame-wrap" },
+    transform: "translate(980, 1740)",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    id: "story-frame-4",
+    ...{ class: "story-frame" },
+    d: "M -125,-86 L 125,-86 L 125,86 L -125,86 Z",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+    ...{ class: "story-frame-wrap" },
+    transform: "translate(220, 2160)",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    id: "story-frame-5",
+    ...{ class: "story-frame" },
+    d: "M -125,-86 L 125,-86 L 125,86 L -125,86 Z",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+    ...{ class: "story-frame-wrap" },
+    transform: "translate(980, 2580)",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    id: "story-frame-6",
+    ...{ class: "story-frame" },
+    d: "M -125,-86 L 125,-86 L 125,86 L -125,86 Z",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+    ...{ class: "story-frame-wrap" },
+    transform: "translate(600, 3000)",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    id: "story-frame-7",
+    ...{ class: "story-frame" },
+    d: "M -125,-86 L 125,-86 L 125,86 L -125,86 Z",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    id: "storiesPlane",
+    d: "M -36,-22 L 42,0 L -36,22 L -18,4 L 16,0 L -18,-4 Z",
+    fill: "#f7f2e9",
+    stroke: "#2b2620",
+    'stroke-width': "3.5",
+    'stroke-linejoin': "round",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElements.section)({
     ...{ class: "bab4" },
     id: "bab4",
 });
@@ -1171,6 +1514,33 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['card-enter']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-3d']} */ ;
 /** @type {__VLS_StyleScopedClasses['stamp']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories-stage']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories-svg']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab4']} */ ;
 /** @type {__VLS_StyleScopedClasses['stack']} */ ;
 /** @type {__VLS_StyleScopedClasses['vcard']} */ ;
@@ -1202,6 +1572,7 @@ const __VLS_self = (await import('vue')).defineComponent({
             scheduleAutoClose: scheduleAutoClose,
             scrollToTop: scrollToTop,
             scrollToPictures: scrollToPictures,
+            scrollToStories: scrollToStories,
         };
     },
 });
