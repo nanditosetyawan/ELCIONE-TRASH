@@ -4,16 +4,26 @@ const localAudioFiles = import.meta.glob('./*.{mp3,wav,ogg,m4a}', {
     eager: true,
     import: 'default'
 });
+// Taruh file cover lagu dengan nama yang sama di folder src/music/covers/
+const localCoverFiles = import.meta.glob('./covers/*.{jpg,jpeg,png,webp}', {
+    eager: true,
+    import: 'default'
+});
+const coverByBasename = Object.fromEntries(Object.entries(localCoverFiles).map(([path, url]) => {
+    const base = path.split('/').pop()?.replace(/\.[^/.]+$/, '').toLowerCase() ?? '';
+    return [base, url];
+}));
 export const tracks = Object.entries(localAudioFiles).map(([path, url], index) => {
     const raw = path.split('/').pop()?.replace(/\.[^/.]+$/, '') ?? `Track ${index + 1}`;
     const parts = raw.split(' - ');
-    const artist = parts.length > 1 ? parts[0].trim() : 'Reality Club';
+    const artist = parts.length > 1 ? parts[0].trim() : 'Unknown Artist';
     const title = (parts.length > 1 ? parts.slice(1).join(' - ') : raw).replace(/[-_]+/g, ' ').trim();
+    const matchedCover = coverByBasename[raw.toLowerCase()] ?? defaultCovers[index % defaultCovers.length];
     return {
         id: index + 1,
         title,
         artist,
-        cover: defaultCovers[index % defaultCovers.length],
+        cover: matchedCover,
         src: url
     };
 });

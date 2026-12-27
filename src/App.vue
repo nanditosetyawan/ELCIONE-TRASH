@@ -14,6 +14,7 @@ const isMusicOpen = ref(false)
 const searchQuery = ref('')
 const currentTrackId = ref<number | null>(null)
 const isPlaying = ref(false)
+const isShuffle = ref(false)
 
 const filteredTracks = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -71,6 +72,18 @@ const stopAudioEngine = () => {
   }
 }
 
+const pickNextTrack = (list: Track[], currentId: number | null, dir: -1 | 1 = 1): Track | null => {
+  if (list.length === 0) return null
+  if (list.length === 1) return list[0]
+  if (isShuffle.value) {
+    const candidates = list.filter((t) => t.id !== currentId)
+    return candidates[Math.floor(Math.random() * candidates.length)]
+  }
+  const idx = list.findIndex((t) => t.id === currentId)
+  const nextIdx = idx === -1 ? 0 : (idx + dir + list.length) % list.length
+  return list[nextIdx]
+}
+
 const advanceNextTrack = (current: Track) => {
   if (!isPlaying.value) return
   const list = filteredTracks.value.length > 0 ? filteredTracks.value : tracks
@@ -78,8 +91,8 @@ const advanceNextTrack = (current: Track) => {
     startTrackAudio(current)
     return
   }
-  const idx = list.findIndex((t) => t.id === current.id)
-  const nextTrack = list[(idx + 1) % list.length]
+  const nextTrack = pickNextTrack(list, current.id, 1)
+  if (!nextTrack) return
   currentTrackId.value = nextTrack.id
   startTrackAudio(nextTrack)
 }
@@ -118,16 +131,8 @@ const toggleTrackPlay = (track: Track) => {
 
 const skipTrack = (dir: -1 | 1) => {
   const list = filteredTracks.value.length > 0 ? filteredTracks.value : tracks
-  if (list.length === 0) return
-  if (list.length === 1) {
-    currentTrackId.value = list[0].id
-    isPlaying.value = true
-    startTrackAudio(list[0])
-    return
-  }
-  const idx = list.findIndex((t) => t.id === currentTrackId.value)
-  const nextIdx = idx === -1 ? 0 : (idx + dir + list.length) % list.length
-  const next = list[nextIdx]
+  const next = pickNextTrack(list, currentTrackId.value, dir)
+  if (!next) return
   currentTrackId.value = next.id
   isPlaying.value = true
   startTrackAudio(next)
@@ -289,12 +294,49 @@ gsap.fromTo('body, #smooth-wrapper, #bab2',{backgroundColor:'#f7f2e9'},{backgrou
   scrollTrigger:{trigger:'#bab3',start:'top 80%',end:'top 20%',scrub:true}});
 gsap.to('body, #smooth-wrapper, #bab2',{backgroundColor:'#f7f2e9',ease:'none',immediateRender:false,
   scrollTrigger:{trigger:'#bab4',start:'top 80%',end:'top 20%',scrub:true}});
-// bab 3 horizontal scrolling, scroll bawah gerak menyamping
+// bab 3 horizontal scrolling + animasi masuk vertikal + 3D perspektif mulus tanpa kedut
 const track=document.querySelector('#track');
 if (track) {
   const getScrollDist = () => Math.max(0, track.scrollWidth - document.documentElement.clientWidth);
-  gsap.to(track,{x:()=>-getScrollDist(),ease:'none',
-    scrollTrigger:{trigger:'#bab3',start:'top top',end:()=>'+='+getScrollDist(),scrub:1,pin:true,invalidateOnRefresh:true}});
+  const bab3Cards = Array.from(document.querySelectorAll('#bab3 .card')) as HTMLElement[];
+  const card3dList = bab3Cards
+    .map((card) => ({ card, el: card.querySelector('.card-3d') as HTMLElement | null }))
+    .filter((item): item is { card: HTMLElement; el: HTMLElement } => item.el !== null);
+
+  card3dList.forEach(({ el }) => gsap.set(el, { transformOrigin: 'center center', transformPerspective: 1200, force3D: true }));
+
+  const updateCards3D = () => {
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const half = vw * 0.5;
+    const span = vw * 0.65;
+    card3dList.forEach(({ card, el }) => {
+      const rect = card.getBoundingClientRect();
+      const center = rect.left + rect.width * 0.5;
+      const t = gsap.utils.clamp(-1, 1, (center - half) / span);
+      gsap.set(el, {
+        rotateY: 8 * t,
+        scale: 1 - 0.04 * Math.abs(t),
+        transformPerspective: 1200,
+        force3D: true
+      });
+    });
+  };
+
+  gsap.to(track,{x:()=>-getScrollDist(),ease:'none',force3D:true,
+    onUpdate: updateCards3D,
+    scrollTrigger:{trigger:'#bab3',start:'top top',end:()=>'+='+getScrollDist(),scrub:true,pin:true,anticipatePin:1,invalidateOnRefresh:true,
+      onEnter: updateCards3D,
+      onEnterBack: updateCards3D,
+      onRefresh: updateCards3D
+    }});
+
+  gsap.fromTo('#bab3 .card-enter',
+    { y: 80, scale: .92, opacity: 0 },
+    { y: 0, scale: 1, opacity: 1, stagger: .06, ease: 'none', force3D: true,
+      scrollTrigger: { trigger: '#bab3', start: 'top 90%', end: 'top 25%', scrub: true } }
+  );
+
+  updateCards3D();
 }
 // bab 4 stacked cards, kartu video menumpuk dan yang lama mengecil
 document.querySelectorAll('.vcard').forEach((card,i,cards)=>{
@@ -350,7 +392,6 @@ onUnmounted(() => {
       >
         <span v-if="currentTrack && isPlaying" class="nav-disc-wrap" aria-hidden="true">
           <img :src="currentTrack.cover" alt="" class="nav-disc-img" />
-          <span class="nav-disc-hole"></span>
         </span>
         <svg v-else width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M4.5 3.2L13 8L4.5 12.8V3.2Z" fill="currentColor"/>
@@ -377,6 +418,35 @@ onUnmounted(() => {
           />
         </div>
 
+        <div class="music-toolbar">
+          <span class="music-total">Total Music: {{ filteredTracks.length }}</span>
+          <div class="shuffle-wrap">
+            <span class="shuffle-tip" role="tooltip">
+              {{ isShuffle ? 'Klik for sequential' : 'Klik for shuffle' }}
+            </span>
+            <button
+              type="button"
+              class="shuffle-btn"
+              :class="{ 'is-active': isShuffle }"
+              :aria-label="isShuffle ? 'Matikan acak lagu' : 'Acak lagu'"
+              :aria-pressed="isShuffle"
+              @click="isShuffle = !isShuffle"
+            >
+              <svg v-if="isShuffle" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M11.5 2.5L14 4.75L11.5 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M2 4.75H5.2C6.4 4.75 7.2 5.4 8 6.5L9.2 8.2C10 9.3 10.8 11.25 12.2 11.25H14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                <path d="M11.5 9L14 11.25L11.5 13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M2 11.25H5.2C6.2 11.25 7 10.7 7.7 9.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                <path d="M8.8 6.2C9.5 5.3 10.4 4.75 11.8 4.75H14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <svg v-else width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M2.5 5H13.5M13.5 5L11 2.8M13.5 5L11 7.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M2.5 11H13.5M13.5 11L11 8.8M13.5 11L11 13.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
         <ul v-if="filteredTracks.length > 0" class="music-list">
           <li
             v-for="track in filteredTracks"
@@ -392,7 +462,6 @@ onUnmounted(() => {
               }"
             >
               <img :src="track.cover" :alt="track.title" />
-              <span v-if="currentTrackId === track.id && isPlaying" class="cover-hole" aria-hidden="true"></span>
             </div>
 
             <div class="track-meta">
@@ -506,12 +575,12 @@ onUnmounted(() => {
 </div>
 </section>
 <section class="bab3" id="bab3"><div id="track">
-<div class="card c1"><img src="/foto-1.jpg"></div>
-<div class="card c2"><img src="/foto-5.jpg"></div>
-<div class="card c3"><img src="/foto-4.jpg"></div>
-<div class="card c4"><img src="/foto-2.jpg"></div>
-<div class="card c5"><img src="/foto-3.jpg"></div>
-<div class="card c6"><img src="/foto-3.jpg"></div>
+<div class="card c1"><div class="card-enter"><div class="card-3d"><img src="/foto-1.jpg"></div></div></div>
+<div class="card c2"><div class="card-enter"><div class="card-3d"><img src="/foto-5.jpg"></div></div></div>
+<div class="card c3"><div class="card-enter"><div class="card-3d"><img src="/foto-4.jpg"></div></div></div>
+<div class="card c4"><div class="card-enter"><div class="card-3d"><img src="/foto-2.jpg"></div></div></div>
+<div class="card c5"><div class="card-enter"><div class="card-3d"><img src="/foto-3.jpg"></div></div></div>
+<div class="card c6"><div class="card-enter"><div class="card-3d"><img src="/foto-3.jpg"></div></div></div>
 </div><div class="stamp">into the dark,<br>still laughing</div></section>
 <section class="bab4" id="bab4"><div class="stack">
 <div class="vcard"><video autoplay muted loop playsinline src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"></video><span>VIDEO 01</span></div>
@@ -555,9 +624,19 @@ onUnmounted(() => {
 
 .music-popover{position:absolute;top:calc(100% + 14px);right:0;width:min(380px,90vw);padding:14px;border-radius:20px;background:rgba(255,255,255,.97);backdrop-filter:blur(18px);color:#2b2620;border:1px solid rgba(43,38,32,.08);box-shadow:0 20px 44px rgba(43,38,32,.18);transform-origin:top right;opacity:0;transform:translate3d(0,-10px,0) scale(.62);pointer-events:none;transition:opacity .28s cubic-bezier(.22,1,.36,1),transform .34s cubic-bezier(.22,1,.36,1)}
 .music-popover.is-open{opacity:1;transform:translate3d(0,0,0) scale(1);pointer-events:auto}
-.music-search-wrap{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:#f4f4f5;border:1px solid rgba(43,38,32,.08);margin-bottom:10px;color:#5f5549}
+.music-search-wrap{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:#f4f4f5;border:1px solid rgba(43,38,32,.08);margin-bottom:8px;color:#5f5549;transition:border-color .2s ease,box-shadow .2s ease}
+.music-search-wrap:focus-within{border-color:rgba(43,38,32,.42);box-shadow:0 0 0 2px rgba(43,38,32,.1)}
 .music-search{width:100%;border:none;background:transparent;font-family:inherit;font-size:12px;color:#2b2620}
+#island .music-search:focus,#island .music-search:focus-visible{outline:none}
 .music-search::placeholder{color:#7a6f61}
+.music-toolbar{display:flex;align-items:center;justify-content:space-between;padding:0 4px 8px;font-size:11px;color:#6b6052}
+.music-total{letter-spacing:.03em}
+.shuffle-wrap{position:relative;display:inline-flex;align-items:center}
+.shuffle-tip{position:absolute;right:calc(100% + 8px);top:50%;transform:translate3d(8px,-50%,0) scale(.86);transform-origin:right center;padding:4px 9px;border-radius:8px;background:#2b2620;color:#fff;font-size:10px;white-space:nowrap;opacity:0;pointer-events:none;box-shadow:0 6px 14px rgba(43,38,32,.18);transition:opacity .2s ease,transform .24s cubic-bezier(.22,1,.36,1)}
+.shuffle-wrap:hover .shuffle-tip,.shuffle-wrap:focus-within .shuffle-tip{opacity:1;transform:translate3d(0,-50%,0) scale(1)}
+#island .shuffle-btn{width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:#6b6052;background:transparent;transition:background .2s ease,color .2s ease,transform .15s ease}
+#island .shuffle-btn:hover{background:rgba(43,38,32,.08);color:#2b2620}
+#island .shuffle-btn.is-active{background:#2b2620;color:#fff}
 .music-list{list-style:none;padding:4px 6px 6px 2px;margin:0;display:flex;flex-direction:column;gap:8px;max-height:220px;overflow-y:scroll}
 .music-list::-webkit-scrollbar{width:7px}
 .music-list::-webkit-scrollbar-track{background:rgba(43,38,32,.05);border-radius:999px}
@@ -630,8 +709,10 @@ section{position:relative;overflow:hidden}
 /* bab 3 horizontal, background gelap dibedakan */
 .bab3{height:100vh;background:transparent;color:#f5f0e6;overflow:hidden}
 #track{display:flex;align-items:center;gap:6vw;height:100%;padding:0 8vw;width:max-content;will-change:transform}
-.card{flex:0 0 auto;transform:rotate(-2deg);box-shadow:0 24px 54px rgba(0,0,0,.5);cursor:pointer;overflow:hidden;transition:box-shadow .42s cubic-bezier(.22,1,.36,1)}
-.card:hover{box-shadow:0 32px 68px rgba(0,0,0,.72)}
+.card{flex:0 0 auto;transform:rotate(-2deg);cursor:pointer}
+.card-enter,.card-3d{width:100%;height:100%;backface-visibility:hidden;will-change:transform}
+.card-3d{overflow:hidden;outline:1px solid transparent;box-shadow:0 24px 54px rgba(0,0,0,.5);transition:box-shadow .42s cubic-bezier(.22,1,.36,1)}
+.card:hover .card-3d{box-shadow:0 32px 68px rgba(0,0,0,.72)}
 .card img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .55s cubic-bezier(.22,1,.36,1),filter .4s ease}
 .card:hover img{transform:scale(1.05);filter:brightness(1.05) contrast(1.03)}
 .c1{width:36vw;aspect-ratio:16/10;transform:rotate(-2deg)}
