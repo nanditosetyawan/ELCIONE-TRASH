@@ -1,0 +1,978 @@
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ScrollSmoother } from 'gsap/ScrollSmoother';
+import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin';
+import { tracks } from './music/tracks';
+import { ambienceSources } from './ambience/sounds';
+gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin);
+const isIsland = ref(false);
+const isHidden = ref(false);
+const isMusicOpen = ref(false);
+const searchQuery = ref('');
+const currentTrackId = ref(null);
+const isPlaying = ref(false);
+const filteredTracks = computed(() => {
+    const q = searchQuery.value.trim().toLowerCase();
+    if (!q)
+        return tracks;
+    return tracks.filter((t) => t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q));
+});
+const currentTrack = computed(() => tracks.find((t) => t.id === currentTrackId.value) ?? null);
+const stampLines = ['ordinary days,', 'laughter we keep'];
+const isAmbiencePlaying = ref(false);
+let ambienceEl = null;
+let audioEl = null;
+let closeDelayTimer = null;
+const syncNavbarMusicVolume = () => {
+    if (audioEl) {
+        audioEl.volume = isAmbiencePlaying.value ? 0.18 : 1;
+    }
+};
+const toggleAmbience = () => {
+    isAmbiencePlaying.value = !isAmbiencePlaying.value;
+    syncNavbarMusicVolume();
+    const src = ambienceSources[0];
+    if (!src) {
+        return;
+    }
+    if (isAmbiencePlaying.value) {
+        if (!ambienceEl) {
+            ambienceEl = new Audio(src);
+            ambienceEl.onended = () => {
+                isAmbiencePlaying.value = false;
+                syncNavbarMusicVolume();
+            };
+        }
+        ambienceEl.volume = 0.85;
+        ambienceEl.play().catch(() => { });
+    }
+    else if (ambienceEl) {
+        ambienceEl.pause();
+    }
+};
+const stopAudioEngine = () => {
+    if (audioEl) {
+        audioEl.pause();
+        audioEl.onended = null;
+    }
+};
+const advanceNextTrack = (current) => {
+    if (!isPlaying.value)
+        return;
+    const list = filteredTracks.value.length > 0 ? filteredTracks.value : tracks;
+    if (list.length <= 1) {
+        startTrackAudio(current);
+        return;
+    }
+    const idx = list.findIndex((t) => t.id === current.id);
+    const nextTrack = list[(idx + 1) % list.length];
+    currentTrackId.value = nextTrack.id;
+    startTrackAudio(nextTrack);
+};
+const startTrackAudio = (track) => {
+    stopAudioEngine();
+    if (!audioEl) {
+        audioEl = new Audio();
+    }
+    const targetHref = new URL(track.src, window.location.href).href;
+    if (audioEl.src !== targetHref) {
+        audioEl.src = track.src;
+    }
+    else {
+        audioEl.currentTime = 0;
+    }
+    audioEl.onended = () => advanceNextTrack(track);
+    syncNavbarMusicVolume();
+    audioEl.play().catch(() => { });
+};
+const toggleTrackPlay = (track) => {
+    if (currentTrackId.value === track.id) {
+        if (isPlaying.value) {
+            isPlaying.value = false;
+            stopAudioEngine();
+        }
+        else {
+            isPlaying.value = true;
+            startTrackAudio(track);
+        }
+        return;
+    }
+    currentTrackId.value = track.id;
+    isPlaying.value = true;
+    startTrackAudio(track);
+};
+const skipTrack = (dir) => {
+    const list = filteredTracks.value.length > 0 ? filteredTracks.value : tracks;
+    if (list.length === 0)
+        return;
+    if (list.length === 1) {
+        currentTrackId.value = list[0].id;
+        isPlaying.value = true;
+        startTrackAudio(list[0]);
+        return;
+    }
+    const idx = list.findIndex((t) => t.id === currentTrackId.value);
+    const nextIdx = idx === -1 ? 0 : (idx + dir + list.length) % list.length;
+    const next = list[nextIdx];
+    currentTrackId.value = next.id;
+    isPlaying.value = true;
+    startTrackAudio(next);
+};
+const toggleMusicPopover = () => {
+    if (!isIsland.value)
+        return;
+    isMusicOpen.value = !isMusicOpen.value;
+};
+const cancelAutoClose = () => {
+    if (closeDelayTimer !== null) {
+        window.clearTimeout(closeDelayTimer);
+        closeDelayTimer = null;
+    }
+};
+const scheduleAutoClose = () => {
+    cancelAutoClose();
+    closeDelayTimer = window.setTimeout(() => {
+        isMusicOpen.value = false;
+    }, 220);
+};
+const handleKeyDown = (e) => {
+    if (e.key === 'Escape' && isMusicOpen.value) {
+        isMusicOpen.value = false;
+    }
+};
+let smoother = null;
+let ctx;
+let lastScrollY = 0;
+let downStartTime = null;
+const handleScroll = (currentY) => {
+    const nextIsland = currentY > 30;
+    if (!nextIsland && isMusicOpen.value) {
+        isMusicOpen.value = false;
+    }
+    isIsland.value = nextIsland;
+    if (currentY <= 30) {
+        isHidden.value = false;
+        downStartTime = null;
+        lastScrollY = currentY;
+        return;
+    }
+    if (currentY > lastScrollY + 1) {
+        // Scrolling down
+        if (downStartTime === null) {
+            downStartTime = Date.now();
+        }
+        else if (Date.now() - downStartTime >= 5000) {
+            isHidden.value = true;
+            isMusicOpen.value = false;
+        }
+    }
+    else if (currentY < lastScrollY - 2) {
+        // Scrolling up even a little bit
+        isHidden.value = false;
+        downStartTime = null;
+    }
+    lastScrollY = currentY;
+};
+const scrollToTop = () => {
+    if (smoother) {
+        smoother.scrollTo(0, true);
+    }
+    else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+};
+const scrollToPictures = () => {
+    if (smoother) {
+        smoother.scrollTo('#bab2', true, 'top top');
+    }
+    else {
+        document.querySelector('#bab2')?.scrollIntoView({ behavior: 'smooth' });
+    }
+};
+onMounted(() => {
+    window.addEventListener('keydown', handleKeyDown);
+    ctx = gsap.context(() => {
+        // ScrollSmoother: transisi main ke bab 2 mulus berlapis parallax
+        smoother = ScrollSmoother.create({
+            wrapper: '#smooth-wrapper',
+            content: '#smooth-content',
+            smooth: 1.4,
+            effects: true,
+            onUpdate: (self) => handleScroll(self.scrollTop())
+        });
+        // transisi hero ke bab 2: hero diam melambat, teks memudar, mengecil, dan bergerak ke atas
+        gsap.to('#hero .mid', { opacity: 0, y: -120, scale: .72, ease: 'none',
+            scrollTrigger: { trigger: '#hero', start: 'top top', end: 'bottom top', scrub: true } });
+        gsap.to('#hero .scroll', { opacity: 0, y: -60, ease: 'none',
+            scrollTrigger: { trigger: '#hero', start: 'top top', end: 'bottom top', scrub: true } });
+        ScrollTrigger.create({ trigger: '#hero', start: 'top top', end: '+=100%', pin: true, pinSpacing: false });
+        gsap.fromTo('#bab2', { yPercent: 0 }, { yPercent: 0, ease: 'none' });
+        // bab 2: judul "Pictures" muncul smooth di tengah saat halaman kosong, jeda dulu, lalu memudar & mengecil cepat di tempat sambil foto masuk 1 per 1
+        gsap.set('.title2-wrap', { xPercent: -50, yPercent: -50 });
+        gsap.fromTo('.title2-wrap', { opacity: 0, scale: .82, y: 40, filter: 'blur(10px)' }, { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)', ease: 'power2.out',
+            scrollTrigger: { trigger: '#bab2', start: 'top 80%', end: 'top 10%', scrub: 1 } });
+        const order = [1, 2, 3, 4, 5, 6, 8], tilts = { 1: 0, 2: -1, 3: 1, 4: 0, 5: 0, 6: 0, 8: 0 };
+        const enterFrom = {
+            1: { opacity: 0, y: -70, scale: .72, filter: 'blur(12px)' },
+            2: { opacity: 0, x: -140, y: 30, rotate: -6, scale: .85, filter: 'blur(12px)' },
+            3: { opacity: 0, x: 140, y: 30, rotate: 6, scale: .85, filter: 'blur(12px)' },
+            4: { opacity: 0, y: 130, scale: .78, filter: 'blur(12px)' },
+            5: { opacity: 0, x: 90, y: 50, scale: .55, rotate: 5, filter: 'blur(12px)' },
+            6: { opacity: 0, x: -100, y: 100, scale: .75, rotate: -4, filter: 'blur(12px)' },
+            8: { opacity: 0, scale: .55, y: 40, filter: 'blur(16px)' }
+        };
+        const tl2 = gsap.timeline({ scrollTrigger: { trigger: '#bab2', start: 'top top', end: '+=460%', scrub: 1, pin: true } });
+        tl2.to({}, { duration: .8 });
+        tl2.to('#title2', { opacity: 0, scale: .6, filter: 'blur(14px)', duration: 1.4, ease: 'power3.in', immediateRender: false });
+        tl2.to({}, { duration: .6 });
+        order.forEach((n, idx) => {
+            tl2.fromTo('#p' + n, enterFrom[n], { opacity: 1, x: 0, y: 0, scale: 1, rotate: tilts[n], filter: 'blur(0px)', duration: 1, ease: 'power3.out' });
+            if (idx === order.length - 1) {
+                tl2.fromTo('.speaker-icon', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: .9, ease: 'power3.out' }, '<');
+                tl2.fromTo('.bab2 .stamp .ch', { opacity: 0 }, { opacity: 1, stagger: .025, duration: .02, ease: 'none' }, '<');
+            }
+            tl2.to({}, { duration: .45 });
+        });
+        // bab 3 horizontal scrolling, scroll bawah gerak menyamping
+        const track = document.querySelector('#track');
+        if (track) {
+            gsap.to(track, { x: () => -(track.scrollWidth - innerWidth), ease: 'none',
+                scrollTrigger: { trigger: '#bab3', start: 'top top', end: () => '+=' + (track.scrollWidth - innerWidth), scrub: 1, pin: true, invalidateOnRefresh: true } });
+        }
+        // bab 4 stacked cards, kartu video menumpuk dan yang lama mengecil
+        document.querySelectorAll('.vcard').forEach((card, i, cards) => {
+            if (i === cards.length - 1)
+                return;
+            gsap.to(card, { scale: .92, rotate: -1.5, y: -14, filter: 'brightness(.75)', ease: 'none',
+                scrollTrigger: { trigger: cards[i + 1], start: 'top bottom', end: 'top top+=120', scrub: true } });
+        });
+        // bab 5 DrawSVG garis menggambar menuju Our Member
+        gsap.fromTo('#drawPath', { drawSVG: '0%' }, { drawSVG: '100%', ease: 'none',
+            scrollTrigger: { trigger: '#bab5', start: 'top 80%', end: 'bottom 60%', scrub: 1 } });
+    });
+});
+onUnmounted(() => {
+    window.removeEventListener('keydown', handleKeyDown);
+    stopAudioEngine();
+    cancelAutoClose();
+    if (audioEl) {
+        audioEl.src = '';
+        audioEl = null;
+    }
+    if (ambienceEl) {
+        ambienceEl.pause();
+        ambienceEl.src = '';
+        ambienceEl = null;
+    }
+    ctx?.revert();
+});
+debugger; /* PartiallyEnd: #3632/scriptSetup.vue */
+const __VLS_ctx = {};
+let __VLS_components;
+let __VLS_directives;
+// CSS variable injection 
+// CSS variable injection end 
+__VLS_asFunctionalElement(__VLS_intrinsicElements.header, __VLS_intrinsicElements.header)({
+    id: "island",
+    ...{ class: ({ 'is-island': __VLS_ctx.isIsland, 'is-hidden': __VLS_ctx.isHidden }) },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+    ...{ onClick: (__VLS_ctx.scrollToTop) },
+    type: "button",
+    ...{ class: "nav-brand" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "nav-right" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.nav, __VLS_intrinsicElements.nav)({
+    ...{ class: "nav-links" },
+    'aria-label': "Primary",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+    ...{ onClick: (__VLS_ctx.scrollToPictures) },
+    type: "button",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+    type: "button",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+    type: "button",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ onMouseenter: (__VLS_ctx.cancelAutoClose) },
+    ...{ onMouseleave: (__VLS_ctx.scheduleAutoClose) },
+    ...{ class: "music-anchor" },
+    ...{ class: ({ 'is-visible': __VLS_ctx.isIsland }) },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+    ...{ onClick: (__VLS_ctx.toggleMusicPopover) },
+    type: "button",
+    ...{ class: "island-play-btn" },
+    ...{ class: ({ 'is-playing': __VLS_ctx.isPlaying && __VLS_ctx.currentTrack }) },
+    'aria-label': (__VLS_ctx.isMusicOpen ? 'Tutup pemutar musik' : 'Buka pemutar musik'),
+    'aria-expanded': (__VLS_ctx.isMusicOpen),
+    tabindex: (__VLS_ctx.isIsland ? 0 : -1),
+});
+if (__VLS_ctx.currentTrack && __VLS_ctx.isPlaying) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+        ...{ class: "nav-disc-wrap" },
+        'aria-hidden': "true",
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.img)({
+        src: (__VLS_ctx.currentTrack.cover),
+        alt: "",
+        ...{ class: "nav-disc-img" },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+        ...{ class: "nav-disc-hole" },
+    });
+}
+else {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+        width: "14",
+        height: "14",
+        viewBox: "0 0 16 16",
+        fill: "none",
+        'aria-hidden': "true",
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+        d: "M4.5 3.2L13 8L4.5 12.8V3.2Z",
+        fill: "currentColor",
+    });
+}
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "music-popover" },
+    ...{ class: ({ 'is-open': __VLS_ctx.isMusicOpen && __VLS_ctx.isIsland }) },
+    role: "dialog",
+    'aria-label': "Pilihan lagu",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "music-search-wrap" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+    width: "14",
+    height: "14",
+    viewBox: "0 0 16 16",
+    fill: "none",
+    'aria-hidden': "true",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.circle)({
+    cx: "7",
+    cy: "7",
+    r: "4.8",
+    stroke: "currentColor",
+    'stroke-width': "1.6",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    d: "M10.8 10.8L14 14",
+    stroke: "currentColor",
+    'stroke-width': "1.6",
+    'stroke-linecap': "round",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.input)({
+    type: "search",
+    ...{ class: "music-search" },
+    placeholder: "Cari lagu...",
+    'aria-label': "Cari lagu",
+});
+(__VLS_ctx.searchQuery);
+if (__VLS_ctx.filteredTracks.length > 0) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.ul, __VLS_intrinsicElements.ul)({
+        ...{ class: "music-list" },
+    });
+    for (const [track] of __VLS_getVForSourceType((__VLS_ctx.filteredTracks))) {
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.li, __VLS_intrinsicElements.li)({
+            key: (track.id),
+            ...{ class: "music-item" },
+            ...{ class: ({ 'is-active': __VLS_ctx.currentTrackId === track.id }) },
+        });
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+            ...{ class: "track-cover" },
+            ...{ class: ({
+                    'is-circle': __VLS_ctx.currentTrackId === track.id && __VLS_ctx.isPlaying,
+                    'is-spinning': __VLS_ctx.currentTrackId === track.id && __VLS_ctx.isPlaying
+                }) },
+        });
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.img)({
+            src: (track.cover),
+            alt: (track.title),
+        });
+        if (__VLS_ctx.currentTrackId === track.id && __VLS_ctx.isPlaying) {
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+                ...{ class: "cover-hole" },
+                'aria-hidden': "true",
+            });
+        }
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+            ...{ class: "track-meta" },
+        });
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+            ...{ class: "track-title" },
+        });
+        (track.title);
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+            ...{ class: "track-artist" },
+        });
+        (track.artist);
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+            ...{ class: "track-controls" },
+        });
+        if (__VLS_ctx.currentTrackId === track.id) {
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+                ...{ onClick: (...[$event]) => {
+                        if (!(__VLS_ctx.filteredTracks.length > 0))
+                            return;
+                        if (!(__VLS_ctx.currentTrackId === track.id))
+                            return;
+                        __VLS_ctx.skipTrack(-1);
+                    } },
+                type: "button",
+                ...{ class: "mini-ctrl-btn" },
+                'aria-label': "Lagu sebelumnya",
+            });
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+                width: "12",
+                height: "12",
+                viewBox: "0 0 16 16",
+                fill: "none",
+                'aria-hidden': "true",
+            });
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+                d: "M3.5 3.5V12.5",
+                stroke: "currentColor",
+                'stroke-width': "1.8",
+                'stroke-linecap': "round",
+            });
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+                d: "M12.5 3.8L5.8 8L12.5 12.2V3.8Z",
+                fill: "currentColor",
+            });
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+                ...{ onClick: (...[$event]) => {
+                        if (!(__VLS_ctx.filteredTracks.length > 0))
+                            return;
+                        if (!(__VLS_ctx.currentTrackId === track.id))
+                            return;
+                        __VLS_ctx.toggleTrackPlay(track);
+                    } },
+                type: "button",
+                ...{ class: "mini-ctrl-btn is-primary" },
+                'aria-label': (__VLS_ctx.isPlaying ? 'Jeda lagu' : 'Putar lagu'),
+            });
+            if (__VLS_ctx.isPlaying) {
+                __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+                    width: "12",
+                    height: "12",
+                    viewBox: "0 0 16 16",
+                    fill: "none",
+                    'aria-hidden': "true",
+                });
+                __VLS_asFunctionalElement(__VLS_intrinsicElements.rect)({
+                    x: "4",
+                    y: "3.2",
+                    width: "2.8",
+                    height: "9.6",
+                    rx: "1",
+                    fill: "currentColor",
+                });
+                __VLS_asFunctionalElement(__VLS_intrinsicElements.rect)({
+                    x: "9.2",
+                    y: "3.2",
+                    width: "2.8",
+                    height: "9.6",
+                    rx: "1",
+                    fill: "currentColor",
+                });
+            }
+            else {
+                __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+                    width: "12",
+                    height: "12",
+                    viewBox: "0 0 16 16",
+                    fill: "none",
+                    'aria-hidden': "true",
+                });
+                __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+                    d: "M4.5 3.2L13 8L4.5 12.8V3.2Z",
+                    fill: "currentColor",
+                });
+            }
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+                ...{ onClick: (...[$event]) => {
+                        if (!(__VLS_ctx.filteredTracks.length > 0))
+                            return;
+                        if (!(__VLS_ctx.currentTrackId === track.id))
+                            return;
+                        __VLS_ctx.skipTrack(1);
+                    } },
+                type: "button",
+                ...{ class: "mini-ctrl-btn" },
+                'aria-label': "Lagu berikutnya",
+            });
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+                width: "12",
+                height: "12",
+                viewBox: "0 0 16 16",
+                fill: "none",
+                'aria-hidden': "true",
+            });
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+                d: "M12.5 3.5V12.5",
+                stroke: "currentColor",
+                'stroke-width': "1.8",
+                'stroke-linecap': "round",
+            });
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+                d: "M3.5 3.8L10.2 8L3.5 12.2V3.8Z",
+                fill: "currentColor",
+            });
+        }
+        else {
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+                ...{ onClick: (...[$event]) => {
+                        if (!(__VLS_ctx.filteredTracks.length > 0))
+                            return;
+                        if (!!(__VLS_ctx.currentTrackId === track.id))
+                            return;
+                        __VLS_ctx.toggleTrackPlay(track);
+                    } },
+                type: "button",
+                ...{ class: "mini-ctrl-btn is-primary" },
+                'aria-label': ('Putar ' + track.title),
+            });
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+                width: "12",
+                height: "12",
+                viewBox: "0 0 16 16",
+                fill: "none",
+                'aria-hidden': "true",
+            });
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+                d: "M4.5 3.2L13 8L4.5 12.8V3.2Z",
+                fill: "currentColor",
+            });
+        }
+    }
+}
+else {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ class: "music-empty" },
+    });
+}
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    id: "smooth-wrapper",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    id: "smooth-content",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElements.section)({
+    ...{ class: "hero" },
+    id: "hero",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "grid" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-1.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-4.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-3.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-5.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "shade" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "mid" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.h1, __VLS_intrinsicElements.h1)({});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "line" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "sub" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "scroll" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+    width: "22",
+    height: "34",
+    viewBox: "0 0 22 34",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    d: "M11 0v28M3 21l8 9 8-9",
+    stroke: "#fff",
+    'stroke-width': "2.5",
+    fill: "none",
+    'stroke-linecap': "round",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElements.section)({
+    ...{ class: "bab2" },
+    id: "bab2",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "bab2-inner" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "ph" },
+    id: "p1",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-5.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "ph" },
+    id: "p2",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-3.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "ph" },
+    id: "p3",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-3.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "ph" },
+    id: "p4",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-2.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "ph" },
+    id: "p5",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-1.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "ph" },
+    id: "p6",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-1.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "ph" },
+    id: "p8",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-3.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "title2-wrap" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.h2, __VLS_intrinsicElements.h2)({
+    id: "title2",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+    ...{ onClick: (__VLS_ctx.toggleAmbience) },
+    type: "button",
+    ...{ class: "speaker-icon" },
+    ...{ class: ({ 'is-active': __VLS_ctx.isAmbiencePlaying }) },
+    'aria-label': (__VLS_ctx.isAmbiencePlaying ? 'Jeda suara ambience' : 'Putar suara ambience'),
+    'aria-pressed': (__VLS_ctx.isAmbiencePlaying),
+});
+if (__VLS_ctx.isAmbiencePlaying) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+        width: "64",
+        height: "64",
+        viewBox: "0 0 64 64",
+        fill: "none",
+        xmlns: "http://www.w3.org/2000/svg",
+        'aria-hidden': "true",
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.rect)({
+        x: "19",
+        y: "15",
+        width: "9",
+        height: "34",
+        rx: "4.5",
+        fill: "#2b2620",
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.rect)({
+        x: "36",
+        y: "15",
+        width: "9",
+        height: "34",
+        rx: "4.5",
+        fill: "#2b2620",
+    });
+}
+else {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+        ...{ class: "speaker-idle-svg" },
+        width: "64",
+        height: "64",
+        viewBox: "0 0 64 64",
+        fill: "none",
+        xmlns: "http://www.w3.org/2000/svg",
+        'aria-hidden': "true",
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+        d: "M12 25.5C12 23.567 13.567 22 15.5 22H21.5L32.8 13.5C34.45 12.26 36.8 13.44 36.8 15.5V48.5C36.8 50.56 34.45 51.74 32.8 50.5L21.5 42H15.5C13.567 42 12 40.433 12 38.5V25.5Z",
+        fill: "#2b2620",
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+        ...{ class: "wave-1" },
+        d: "M43.5 24C46 26.8 47.2 29.5 47.2 32C47.2 34.5 46 37.2 43.5 40",
+        stroke: "#2b2620",
+        'stroke-width': "4",
+        'stroke-linecap': "round",
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+        ...{ class: "wave-2" },
+        d: "M49.5 18C53.5 22.5 55 27.2 55 32C55 36.8 53.5 41.5 49.5 46",
+        stroke: "#2b2620",
+        'stroke-width': "4",
+        'stroke-linecap': "round",
+    });
+}
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "stamp" },
+    'aria-label': "ordinary days, laughter we keep",
+});
+for (const [line, li] of __VLS_getVForSourceType((__VLS_ctx.stampLines))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+        key: (li),
+        ...{ class: "stamp-line" },
+    });
+    for (const [ch, ci] of __VLS_getVForSourceType((line))) {
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+            key: (ci),
+            ...{ class: "ch" },
+        });
+        (ch === ' ' ? '\u00A0' : ch);
+    }
+}
+__VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElements.section)({
+    ...{ class: "bab3" },
+    id: "bab3",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    id: "track",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card c1" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-1.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card c2" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-5.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card c3" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-4.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card c4" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-2.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card c5" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-3.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card c6" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+    src: "/foto-3.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "stamp" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.br, __VLS_intrinsicElements.br)({});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElements.section)({
+    ...{ class: "bab4" },
+    id: "bab4",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "stack" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "vcard" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.video, __VLS_intrinsicElements.video)({
+    autoplay: true,
+    muted: true,
+    loop: true,
+    playsinline: true,
+    src: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "vcard" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.video, __VLS_intrinsicElements.video)({
+    autoplay: true,
+    muted: true,
+    loop: true,
+    playsinline: true,
+    src: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "vcard" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.video, __VLS_intrinsicElements.video)({
+    autoplay: true,
+    muted: true,
+    loop: true,
+    playsinline: true,
+    src: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "vcard" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.video, __VLS_intrinsicElements.video)({
+    autoplay: true,
+    muted: true,
+    loop: true,
+    playsinline: true,
+    src: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElements.section)({
+    ...{ class: "bab5" },
+    id: "bab5",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+    viewBox: "0 0 1000 520",
+    ...{ style: {} },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    id: "drawPath",
+    d: "M120,60 C60,300 420,420 560,240 C680,90 420,60 520,300 C600,480 900,420 940,140",
+    fill: "none",
+    stroke: "#35d461",
+    'stroke-width': "5",
+    'stroke-linecap': "round",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.h2, __VLS_intrinsicElements.h2)({});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElements.section)({
+    ...{ class: "end" },
+});
+/** @type {__VLS_StyleScopedClasses['nav-brand']} */ ;
+/** @type {__VLS_StyleScopedClasses['nav-right']} */ ;
+/** @type {__VLS_StyleScopedClasses['nav-links']} */ ;
+/** @type {__VLS_StyleScopedClasses['music-anchor']} */ ;
+/** @type {__VLS_StyleScopedClasses['island-play-btn']} */ ;
+/** @type {__VLS_StyleScopedClasses['nav-disc-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['nav-disc-img']} */ ;
+/** @type {__VLS_StyleScopedClasses['nav-disc-hole']} */ ;
+/** @type {__VLS_StyleScopedClasses['music-popover']} */ ;
+/** @type {__VLS_StyleScopedClasses['music-search-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['music-search']} */ ;
+/** @type {__VLS_StyleScopedClasses['music-list']} */ ;
+/** @type {__VLS_StyleScopedClasses['music-item']} */ ;
+/** @type {__VLS_StyleScopedClasses['track-cover']} */ ;
+/** @type {__VLS_StyleScopedClasses['cover-hole']} */ ;
+/** @type {__VLS_StyleScopedClasses['track-meta']} */ ;
+/** @type {__VLS_StyleScopedClasses['track-title']} */ ;
+/** @type {__VLS_StyleScopedClasses['track-artist']} */ ;
+/** @type {__VLS_StyleScopedClasses['track-controls']} */ ;
+/** @type {__VLS_StyleScopedClasses['mini-ctrl-btn']} */ ;
+/** @type {__VLS_StyleScopedClasses['mini-ctrl-btn']} */ ;
+/** @type {__VLS_StyleScopedClasses['is-primary']} */ ;
+/** @type {__VLS_StyleScopedClasses['mini-ctrl-btn']} */ ;
+/** @type {__VLS_StyleScopedClasses['mini-ctrl-btn']} */ ;
+/** @type {__VLS_StyleScopedClasses['is-primary']} */ ;
+/** @type {__VLS_StyleScopedClasses['music-empty']} */ ;
+/** @type {__VLS_StyleScopedClasses['hero']} */ ;
+/** @type {__VLS_StyleScopedClasses['grid']} */ ;
+/** @type {__VLS_StyleScopedClasses['shade']} */ ;
+/** @type {__VLS_StyleScopedClasses['mid']} */ ;
+/** @type {__VLS_StyleScopedClasses['line']} */ ;
+/** @type {__VLS_StyleScopedClasses['sub']} */ ;
+/** @type {__VLS_StyleScopedClasses['scroll']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab2']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab2-inner']} */ ;
+/** @type {__VLS_StyleScopedClasses['ph']} */ ;
+/** @type {__VLS_StyleScopedClasses['ph']} */ ;
+/** @type {__VLS_StyleScopedClasses['ph']} */ ;
+/** @type {__VLS_StyleScopedClasses['ph']} */ ;
+/** @type {__VLS_StyleScopedClasses['ph']} */ ;
+/** @type {__VLS_StyleScopedClasses['ph']} */ ;
+/** @type {__VLS_StyleScopedClasses['ph']} */ ;
+/** @type {__VLS_StyleScopedClasses['title2-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['speaker-icon']} */ ;
+/** @type {__VLS_StyleScopedClasses['speaker-idle-svg']} */ ;
+/** @type {__VLS_StyleScopedClasses['wave-1']} */ ;
+/** @type {__VLS_StyleScopedClasses['wave-2']} */ ;
+/** @type {__VLS_StyleScopedClasses['stamp']} */ ;
+/** @type {__VLS_StyleScopedClasses['stamp-line']} */ ;
+/** @type {__VLS_StyleScopedClasses['ch']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab3']} */ ;
+/** @type {__VLS_StyleScopedClasses['card']} */ ;
+/** @type {__VLS_StyleScopedClasses['c1']} */ ;
+/** @type {__VLS_StyleScopedClasses['card']} */ ;
+/** @type {__VLS_StyleScopedClasses['c2']} */ ;
+/** @type {__VLS_StyleScopedClasses['card']} */ ;
+/** @type {__VLS_StyleScopedClasses['c3']} */ ;
+/** @type {__VLS_StyleScopedClasses['card']} */ ;
+/** @type {__VLS_StyleScopedClasses['c4']} */ ;
+/** @type {__VLS_StyleScopedClasses['card']} */ ;
+/** @type {__VLS_StyleScopedClasses['c5']} */ ;
+/** @type {__VLS_StyleScopedClasses['card']} */ ;
+/** @type {__VLS_StyleScopedClasses['c6']} */ ;
+/** @type {__VLS_StyleScopedClasses['stamp']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab4']} */ ;
+/** @type {__VLS_StyleScopedClasses['stack']} */ ;
+/** @type {__VLS_StyleScopedClasses['vcard']} */ ;
+/** @type {__VLS_StyleScopedClasses['vcard']} */ ;
+/** @type {__VLS_StyleScopedClasses['vcard']} */ ;
+/** @type {__VLS_StyleScopedClasses['vcard']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab5']} */ ;
+/** @type {__VLS_StyleScopedClasses['end']} */ ;
+var __VLS_dollars;
+const __VLS_self = (await import('vue')).defineComponent({
+    setup() {
+        return {
+            isIsland: isIsland,
+            isHidden: isHidden,
+            isMusicOpen: isMusicOpen,
+            searchQuery: searchQuery,
+            currentTrackId: currentTrackId,
+            isPlaying: isPlaying,
+            filteredTracks: filteredTracks,
+            currentTrack: currentTrack,
+            stampLines: stampLines,
+            isAmbiencePlaying: isAmbiencePlaying,
+            toggleAmbience: toggleAmbience,
+            toggleTrackPlay: toggleTrackPlay,
+            skipTrack: skipTrack,
+            toggleMusicPopover: toggleMusicPopover,
+            cancelAutoClose: cancelAutoClose,
+            scheduleAutoClose: scheduleAutoClose,
+            scrollToTop: scrollToTop,
+            scrollToPictures: scrollToPictures,
+        };
+    },
+});
+export default (await import('vue')).defineComponent({
+    setup() {
+        return {};
+    },
+});
+; /* PartiallyEnd: #4569/main.vue */
