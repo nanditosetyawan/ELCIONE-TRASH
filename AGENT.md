@@ -1,0 +1,1 @@
+wajib pakai ponytail, @antislop, @gtstack, @impecable, @agy-fast dalam setiap respone, dan tidak boleh asal bilang selesai wajib dicek dan di pahami.

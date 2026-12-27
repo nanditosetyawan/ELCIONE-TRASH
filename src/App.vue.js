@@ -226,19 +226,50 @@ onMounted(() => {
         tl2.to({}, { duration: .8 });
         tl2.to('#title2', { opacity: 0, scale: .6, filter: 'blur(14px)', duration: 1.4, ease: 'power3.in', immediateRender: false });
         tl2.to({}, { duration: .6 });
+        gsap.set('.bab2 .stamp .ch', { opacity: 0 });
         order.forEach((n, idx) => {
             tl2.fromTo('#p' + n, enterFrom[n], { opacity: 1, x: 0, y: 0, scale: 1, rotate: tilts[n], filter: 'blur(0px)', duration: 1, ease: 'power3.out' });
             if (idx === order.length - 1) {
                 tl2.fromTo('.speaker-icon', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: .9, ease: 'power3.out' }, '<');
-                tl2.fromTo('.bab2 .stamp .ch', { opacity: 0 }, { opacity: 1, stagger: .025, duration: .02, ease: 'none' }, '<');
+                tl2.to('.bab2 .stamp', { opacity: 1, duration: .1,
+                    onStart: () => { gsap.fromTo('.bab2 .stamp .ch', { opacity: 0 }, { opacity: 1, stagger: .03, duration: .02, ease: 'none', overwrite: true }); },
+                    onReverseComplete: () => { gsap.set('.bab2 .stamp .ch', { opacity: 0 }); }
+                }, '<');
             }
             tl2.to({}, { duration: .45 });
         });
+        // transisi bab 2 ke bab 3: parallax menggelinding ke kiri/kanan (atas lebih cepat dari bawah) & background selayar berubah mulus
+        const exitRolls = [
+            { sel: '#p1 .ph-roll', x: -160, y: -220, rot: -32 },
+            { sel: '#p2 .ph-roll', x: -280, y: -200, rot: -45 },
+            { sel: '#p3 .ph-roll', x: 280, y: -210, rot: 44 },
+            { sel: '#p5 .ph-roll', x: 300, y: -140, rot: 48 },
+            { sel: '#p8 .ph-roll', x: 140, y: -160, rot: 26 },
+            { sel: '#p6 .ph-roll', x: -260, y: -95, rot: -38 },
+            { sel: '#p4 .ph-roll', x: 240, y: -80, rot: 36 },
+            { sel: '.speaker-roll', x: -180, y: -55, rot: -42 },
+            { sel: '.stamp-roll', x: 180, y: -55, rot: 24 }
+        ];
+        exitRolls.forEach(({ sel, x, y, rot }) => {
+            gsap.to(sel, {
+                x,
+                y,
+                rotation: rot,
+                opacity: 0,
+                ease: 'none',
+                scrollTrigger: { trigger: '#bab3', start: 'top 95%', end: 'top 20%', scrub: true }
+            });
+        });
+        gsap.fromTo('body, #smooth-wrapper, #bab2', { backgroundColor: '#f7f2e9' }, { backgroundColor: '#17140f', ease: 'none',
+            scrollTrigger: { trigger: '#bab3', start: 'top 80%', end: 'top 20%', scrub: true } });
+        gsap.to('body, #smooth-wrapper, #bab2', { backgroundColor: '#f7f2e9', ease: 'none', immediateRender: false,
+            scrollTrigger: { trigger: '#bab4', start: 'top 80%', end: 'top 20%', scrub: true } });
         // bab 3 horizontal scrolling, scroll bawah gerak menyamping
         const track = document.querySelector('#track');
         if (track) {
-            gsap.to(track, { x: () => -(track.scrollWidth - innerWidth), ease: 'none',
-                scrollTrigger: { trigger: '#bab3', start: 'top top', end: () => '+=' + (track.scrollWidth - innerWidth), scrub: 1, pin: true, invalidateOnRefresh: true } });
+            const getScrollDist = () => Math.max(0, track.scrollWidth - document.documentElement.clientWidth);
+            gsap.to(track, { x: () => -getScrollDist(), ease: 'none',
+                scrollTrigger: { trigger: '#bab3', start: 'top top', end: () => '+=' + getScrollDist(), scrub: 1, pin: true, invalidateOnRefresh: true } });
         }
         // bab 4 stacked cards, kartu video menumpuk dan yang lama mengecil
         document.querySelectorAll('.vcard').forEach((card, i, cards) => {
@@ -624,12 +655,18 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.d
     ...{ class: "ph" },
     id: "p1",
 });
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "ph-roll" },
+});
 __VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
     src: "/foto-5.jpg",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "ph" },
     id: "p2",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "ph-roll" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
     src: "/foto-3.jpg",
@@ -638,12 +675,18 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.d
     ...{ class: "ph" },
     id: "p3",
 });
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "ph-roll" },
+});
 __VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
     src: "/foto-3.jpg",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "ph" },
     id: "p4",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "ph-roll" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
     src: "/foto-2.jpg",
@@ -652,6 +695,9 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.d
     ...{ class: "ph" },
     id: "p5",
 });
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "ph-roll" },
+});
 __VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
     src: "/foto-1.jpg",
 });
@@ -659,12 +705,18 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.d
     ...{ class: "ph" },
     id: "p6",
 });
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "ph-roll" },
+});
 __VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
     src: "/foto-1.jpg",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "ph" },
     id: "p8",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "ph-roll" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
     src: "/foto-3.jpg",
@@ -682,6 +734,9 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElement
     ...{ class: ({ 'is-active': __VLS_ctx.isAmbiencePlaying }) },
     'aria-label': (__VLS_ctx.isAmbiencePlaying ? 'Jeda suara ambience' : 'Putar suara ambience'),
     'aria-pressed': (__VLS_ctx.isAmbiencePlaying),
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+    ...{ class: "speaker-roll" },
 });
 if (__VLS_ctx.isAmbiencePlaying) {
     __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
@@ -741,6 +796,9 @@ else {
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "stamp" },
     'aria-label': "ordinary days, laughter we keep",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "stamp-roll" },
 });
 for (const [line, li] of __VLS_getVForSourceType((__VLS_ctx.stampLines))) {
     __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
@@ -909,18 +967,27 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['bab2']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab2-inner']} */ ;
 /** @type {__VLS_StyleScopedClasses['ph']} */ ;
+/** @type {__VLS_StyleScopedClasses['ph-roll']} */ ;
 /** @type {__VLS_StyleScopedClasses['ph']} */ ;
+/** @type {__VLS_StyleScopedClasses['ph-roll']} */ ;
 /** @type {__VLS_StyleScopedClasses['ph']} */ ;
+/** @type {__VLS_StyleScopedClasses['ph-roll']} */ ;
 /** @type {__VLS_StyleScopedClasses['ph']} */ ;
+/** @type {__VLS_StyleScopedClasses['ph-roll']} */ ;
 /** @type {__VLS_StyleScopedClasses['ph']} */ ;
+/** @type {__VLS_StyleScopedClasses['ph-roll']} */ ;
 /** @type {__VLS_StyleScopedClasses['ph']} */ ;
+/** @type {__VLS_StyleScopedClasses['ph-roll']} */ ;
 /** @type {__VLS_StyleScopedClasses['ph']} */ ;
+/** @type {__VLS_StyleScopedClasses['ph-roll']} */ ;
 /** @type {__VLS_StyleScopedClasses['title2-wrap']} */ ;
 /** @type {__VLS_StyleScopedClasses['speaker-icon']} */ ;
+/** @type {__VLS_StyleScopedClasses['speaker-roll']} */ ;
 /** @type {__VLS_StyleScopedClasses['speaker-idle-svg']} */ ;
 /** @type {__VLS_StyleScopedClasses['wave-1']} */ ;
 /** @type {__VLS_StyleScopedClasses['wave-2']} */ ;
 /** @type {__VLS_StyleScopedClasses['stamp']} */ ;
+/** @type {__VLS_StyleScopedClasses['stamp-roll']} */ ;
 /** @type {__VLS_StyleScopedClasses['stamp-line']} */ ;
 /** @type {__VLS_StyleScopedClasses['ch']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab3']} */ ;

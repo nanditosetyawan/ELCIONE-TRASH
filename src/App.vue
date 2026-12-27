@@ -263,11 +263,38 @@ order.forEach((n, idx)=>{
   }
   tl2.to({},{duration:.45});
 });
+// transisi bab 2 ke bab 3: parallax menggelinding ke kiri/kanan (atas lebih cepat dari bawah) & background selayar berubah mulus
+const exitRolls: Array<{ sel: string; x: number; y: number; rot: number }> = [
+  { sel: '#p1 .ph-roll', x: -160, y: -220, rot: -32 },
+  { sel: '#p2 .ph-roll', x: -280, y: -200, rot: -45 },
+  { sel: '#p3 .ph-roll', x: 280, y: -210, rot: 44 },
+  { sel: '#p5 .ph-roll', x: 300, y: -140, rot: 48 },
+  { sel: '#p8 .ph-roll', x: 140, y: -160, rot: 26 },
+  { sel: '#p6 .ph-roll', x: -260, y: -95, rot: -38 },
+  { sel: '#p4 .ph-roll', x: 240, y: -80, rot: 36 },
+  { sel: '.speaker-roll', x: -180, y: -55, rot: -42 },
+  { sel: '.stamp-roll', x: 180, y: -55, rot: 24 }
+];
+exitRolls.forEach(({ sel, x, y, rot }) => {
+  gsap.to(sel, {
+    x,
+    y,
+    rotation: rot,
+    opacity: 0,
+    ease: 'none',
+    scrollTrigger: { trigger: '#bab3', start: 'top 95%', end: 'top 20%', scrub: true }
+  });
+});
+gsap.fromTo('body, #smooth-wrapper, #bab2',{backgroundColor:'#f7f2e9'},{backgroundColor:'#17140f',ease:'none',
+  scrollTrigger:{trigger:'#bab3',start:'top 80%',end:'top 20%',scrub:true}});
+gsap.to('body, #smooth-wrapper, #bab2',{backgroundColor:'#f7f2e9',ease:'none',immediateRender:false,
+  scrollTrigger:{trigger:'#bab4',start:'top 80%',end:'top 20%',scrub:true}});
 // bab 3 horizontal scrolling, scroll bawah gerak menyamping
 const track=document.querySelector('#track');
 if (track) {
-  gsap.to(track,{x:()=>-(track.scrollWidth-innerWidth),ease:'none',
-    scrollTrigger:{trigger:'#bab3',start:'top top',end:()=>'+='+(track.scrollWidth-innerWidth),scrub:1,pin:true,invalidateOnRefresh:true}});
+  const getScrollDist = () => Math.max(0, track.scrollWidth - document.documentElement.clientWidth);
+  gsap.to(track,{x:()=>-getScrollDist(),ease:'none',
+    scrollTrigger:{trigger:'#bab3',start:'top top',end:()=>'+='+getScrollDist(),scrub:1,pin:true,invalidateOnRefresh:true}});
 }
 // bab 4 stacked cards, kartu video menumpuk dan yang lama mengecil
 document.querySelectorAll('.vcard').forEach((card,i,cards)=>{
@@ -441,13 +468,13 @@ onUnmounted(() => {
 </section>
 <section class="bab2" id="bab2">
 <div class="bab2-inner">
-<div class="ph" id="p1"><img src="/foto-5.jpg"></div>
-<div class="ph" id="p2"><img src="/foto-3.jpg"></div>
-<div class="ph" id="p3"><img src="/foto-3.jpg"></div>
-<div class="ph" id="p4"><img src="/foto-2.jpg"></div>
-<div class="ph" id="p5"><img src="/foto-1.jpg"></div>
-<div class="ph" id="p6"><img src="/foto-1.jpg"></div>
-<div class="ph" id="p8"><img src="/foto-3.jpg"></div>
+<div class="ph" id="p1"><div class="ph-roll"><img src="/foto-5.jpg"></div></div>
+<div class="ph" id="p2"><div class="ph-roll"><img src="/foto-3.jpg"></div></div>
+<div class="ph" id="p3"><div class="ph-roll"><img src="/foto-3.jpg"></div></div>
+<div class="ph" id="p4"><div class="ph-roll"><img src="/foto-2.jpg"></div></div>
+<div class="ph" id="p5"><div class="ph-roll"><img src="/foto-1.jpg"></div></div>
+<div class="ph" id="p6"><div class="ph-roll"><img src="/foto-1.jpg"></div></div>
+<div class="ph" id="p8"><div class="ph-roll"><img src="/foto-3.jpg"></div></div>
 <div class="title2-wrap"><h2 id="title2">Pictures</h2></div>
 <button
   type="button"
@@ -457,20 +484,24 @@ onUnmounted(() => {
   :aria-pressed="isAmbiencePlaying"
   @click="toggleAmbience"
 >
-  <svg v-if="isAmbiencePlaying" width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <rect x="19" y="15" width="9" height="34" rx="4.5" fill="#2b2620"/>
-    <rect x="36" y="15" width="9" height="34" rx="4.5" fill="#2b2620"/>
-  </svg>
-  <svg v-else class="speaker-idle-svg" width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <path d="M12 25.5C12 23.567 13.567 22 15.5 22H21.5L32.8 13.5C34.45 12.26 36.8 13.44 36.8 15.5V48.5C36.8 50.56 34.45 51.74 32.8 50.5L21.5 42H15.5C13.567 42 12 40.433 12 38.5V25.5Z" fill="#2b2620"/>
-    <path class="wave-1" d="M43.5 24C46 26.8 47.2 29.5 47.2 32C47.2 34.5 46 37.2 43.5 40" stroke="#2b2620" stroke-width="4" stroke-linecap="round"/>
-    <path class="wave-2" d="M49.5 18C53.5 22.5 55 27.2 55 32C55 36.8 53.5 41.5 49.5 46" stroke="#2b2620" stroke-width="4" stroke-linecap="round"/>
-  </svg>
+  <span class="speaker-roll">
+    <svg v-if="isAmbiencePlaying" width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="19" y="15" width="9" height="34" rx="4.5" fill="#2b2620"/>
+      <rect x="36" y="15" width="9" height="34" rx="4.5" fill="#2b2620"/>
+    </svg>
+    <svg v-else class="speaker-idle-svg" width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M12 25.5C12 23.567 13.567 22 15.5 22H21.5L32.8 13.5C34.45 12.26 36.8 13.44 36.8 15.5V48.5C36.8 50.56 34.45 51.74 32.8 50.5L21.5 42H15.5C13.567 42 12 40.433 12 38.5V25.5Z" fill="#2b2620"/>
+      <path class="wave-1" d="M43.5 24C46 26.8 47.2 29.5 47.2 32C47.2 34.5 46 37.2 43.5 40" stroke="#2b2620" stroke-width="4" stroke-linecap="round"/>
+      <path class="wave-2" d="M49.5 18C53.5 22.5 55 27.2 55 32C55 36.8 53.5 41.5 49.5 46" stroke="#2b2620" stroke-width="4" stroke-linecap="round"/>
+    </svg>
+  </span>
 </button>
 <div class="stamp" aria-label="ordinary days, laughter we keep">
-  <span v-for="(line, li) in stampLines" :key="li" class="stamp-line">
-    <span v-for="(ch, ci) in line" :key="ci" class="ch">{{ ch === ' ' ? '\u00A0' : ch }}</span>
-  </span>
+  <div class="stamp-roll">
+    <span v-for="(line, li) in stampLines" :key="li" class="stamp-line">
+      <span v-for="(ch, ci) in line" :key="ci" class="ch">{{ ch === ' ' ? '\u00A0' : ch }}</span>
+    </span>
+  </div>
 </div>
 </div>
 </section>
@@ -567,7 +598,7 @@ section{position:relative;overflow:hidden}
 .hero .scroll svg{display:block;margin:6px auto 0;animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{0%,100%{transform:translateY(0);opacity:1}50%{transform:translateY(8px);opacity:.55}}
 /* bab 2 Pictures, susunan acc rusdi tanpa foto 7 dan 9, posisi sisanya tetap */
-.bab2{height:calc(100vh + 150px);z-index:10;box-shadow:0 -30px 80px rgba(43,38,32,.35);background:radial-gradient(120% 90% at 50% 38%,#fdfaf3,#f7f2e9 62%,#efe7d8)}
+.bab2{height:calc(100vh + 150px);z-index:10;background:#f7f2e9}
 .bab2-inner{position:relative;width:100%;height:100vh;top:-4vh}
 .speaker-icon{position:absolute;left:4vw;bottom:4vh;z-index:40;background:none;border:none;padding:0;cursor:pointer;transition:transform .25s cubic-bezier(.22,1,.36,1)}
 .speaker-icon:hover{transform:scale(1.12) rotate(-6deg)}
@@ -579,8 +610,13 @@ section{position:relative;overflow:hidden}
 @keyframes wavePulse{0%,100%{opacity:.45}50%{opacity:1}}
 .stamp-line{display:block}
 .stamp .ch{display:inline-block}
-.ph{position:absolute;box-shadow:0 18px 44px rgba(43,38,32,.24)}
-.ph img{display:block;width:100%;height:100%;object-fit:cover}
+.speaker-roll,.stamp-roll{display:inline-block}
+.ph{position:absolute;cursor:pointer}
+.ph-roll{width:100%;height:100%;overflow:hidden;box-shadow:0 18px 44px rgba(43,38,32,.24);transition:box-shadow .42s cubic-bezier(.22,1,.36,1)}
+.ph:hover{z-index:30}
+.ph:hover .ph-roll{box-shadow:0 28px 60px rgba(43,38,32,.4)}
+.ph img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .55s cubic-bezier(.22,1,.36,1),filter .4s ease}
+.ph:hover img{transform:scale(1.07);filter:brightness(1.05) contrast(1.03)}
 #p1{left:40vw;top:18vh;width:15vw;aspect-ratio:4/3;z-index:1}
 #p2{left:15vw;top:21vh;width:28vw;aspect-ratio:16/10;z-index:2}
 #p3{left:54vw;top:20vh;width:26vw;aspect-ratio:16/10;z-index:3}
@@ -590,17 +626,27 @@ section{position:relative;overflow:hidden}
 #p8{left:34vw;top:34vh;width:32vw;aspect-ratio:16/10;z-index:8}
 .title2-wrap{position:absolute;left:50%;top:43%;z-index:20;pointer-events:none}
 .bab2 h2{font-family:'Bagel Fat One';font-size:clamp(88px,14vw,220px);line-height:1;margin:0}
-.stamp{position:absolute;right:4vw;bottom:4vh;z-index:40;font-size:11px;letter-spacing:.14em;line-height:1.9;text-transform:uppercase;color:#6f6455;text-align:right;background:#f7f2e9;padding:6px 10px}
+.stamp{position:absolute;right:4vw;bottom:4vh;z-index:40;font-size:11px;letter-spacing:.14em;line-height:1.9;text-transform:uppercase;color:#6f6455;text-align:right;background:transparent;padding:6px 10px}
 /* bab 3 horizontal, background gelap dibedakan */
-.bab3{height:100vh;background:#17140f;color:#f5f0e6}
+.bab3{height:100vh;background:transparent;color:#f5f0e6;overflow:hidden}
 #track{display:flex;align-items:center;gap:6vw;height:100%;padding:0 8vw;width:max-content;will-change:transform}
-.card{flex:0 0 auto;transform:rotate(-2deg);box-shadow:0 24px 54px rgba(0,0,0,.5)}
-.card img{display:block;width:100%;height:100%;object-fit:cover}
-.c1{width:36vw;aspect-ratio:16/10}.c2{width:24vw;aspect-ratio:3/4;transform:rotate(2deg)}.c3{width:32vw;aspect-ratio:4/3}
-.c4{width:38vw;aspect-ratio:16/9;transform:rotate(1.5deg)}.c5{width:26vw;aspect-ratio:4/3}.c6{width:34vw;aspect-ratio:16/10}
+.card{flex:0 0 auto;transform:rotate(-2deg);box-shadow:0 24px 54px rgba(0,0,0,.5);cursor:pointer;overflow:hidden;transition:box-shadow .42s cubic-bezier(.22,1,.36,1)}
+.card:hover{box-shadow:0 32px 68px rgba(0,0,0,.72)}
+.card img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .55s cubic-bezier(.22,1,.36,1),filter .4s ease}
+.card:hover img{transform:scale(1.05);filter:brightness(1.05) contrast(1.03)}
+.c1{width:36vw;aspect-ratio:16/10;transform:rotate(-2deg)}
+.c2{width:24vw;aspect-ratio:3/4;transform:rotate(2deg)}
+.c3{width:32vw;aspect-ratio:4/3;transform:rotate(-1deg)}
+.c4{width:38vw;aspect-ratio:16/9;transform:rotate(1.5deg)}
+.c5{width:26vw;aspect-ratio:4/3;transform:rotate(-1.5deg)}
+.c6{width:34vw;aspect-ratio:16/10;transform:rotate(1deg)}
+@media (max-width:768px){
+  .c1,.c3,.c4,.c6{width:72vw}
+  .c2,.c5{width:58vw}
+}
 .bab3 .stamp{background:transparent;color:#a89b8c}
 /* bab 4 stacked cards 4 video */
-.bab4{min-height:100vh;background:#f7f2e9;padding:14vh 0 10vh}
+.bab4{min-height:100vh;background:transparent;padding:14vh 0 10vh}
 .stack{position:relative;width:min(72vw,980px);margin:0 auto}
 .vcard{position:sticky;top:16vh;aspect-ratio:16/9;border-radius:22px;overflow:hidden;box-shadow:0 26px 60px rgba(43,38,32,.3);margin-bottom:8vh;background:#000}
 .vcard video{width:100%;height:100%;object-fit:cover;display:block}
