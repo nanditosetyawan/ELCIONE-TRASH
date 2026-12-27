@@ -363,18 +363,23 @@ const storyTitleLetters = Array.from(document.querySelectorAll('#storiesTitleGro
 
 if (storyTrackEl && storyPlaneEl) {
   const planePathData = 'M -36,-22 L 42,0 L -36,22 L -18,4 L 16,0 L -18,-4 Z';
-  const framePathData = 'M -125,-86 L 125,-86 L 125,86 L -125,86 Z';
 
-  // 7 checkpoint pada kelokan kiri-kanan melandai (tidak menukik tajam)
+  // 7 checkpoint pada kelokan kiri-kanan melandai, tiap checkpoint berisi cluster 3 frame tumpang tindih
   const checkpoints = [
-    { x: 220, y: 480 },
-    { x: 980, y: 900 },
-    { x: 220, y: 1320 },
-    { x: 980, y: 1740 },
-    { x: 220, y: 2160 },
-    { x: 980, y: 2580 },
-    { x: 600, y: 3000 }
+    { x: 470, y: 480, side: 'left' },
+    { x: 730, y: 900, side: 'right' },
+    { x: 470, y: 1320, side: 'left' },
+    { x: 730, y: 1740, side: 'right' },
+    { x: 470, y: 2160, side: 'left' },
+    { x: 730, y: 2580, side: 'right' },
+    { x: 600, y: 3000, side: 'center' }
   ];
+
+  const getFrameMorphTarget = (side: string) => {
+    if (side === 'right') return 'M 55,-65 L 255,-65 L 255,85 L 55,85 Z';
+    if (side === 'center') return 'M -100,-75 L 100,-75 L 100,75 L -100,75 Z';
+    return 'M -255,-65 L -55,-65 L -55,85 L -255,85 Z';
+  };
 
   // Cari progress (0..1) paling dekat di sepanjang path untuk tiap checkpoint
   const totalLen = storyTrackEl.getTotalLength();
@@ -408,7 +413,7 @@ if (storyTrackEl && storyPlaneEl) {
     strokeDashoffset: 420,
     fill: 'rgba(43,38,32,0)'
   });
-  gsap.set('#stories .story-frame', { opacity: 0, scale: 0.96, transformOrigin: 'center center' });
+  gsap.set('#stories .story-frame', { opacity: 0, scale: 0.88, transformOrigin: 'center center' });
   gsap.set(storyPlaneEl, {
     opacity: 0,
     scale: 0.35,
@@ -422,13 +427,21 @@ if (storyTrackEl && storyPlaneEl) {
     }
   });
 
+  const stageEl = document.querySelector('.stories-stage') as HTMLElement | null;
+  const svgEl = document.querySelector('.stories-svg') as SVGSVGElement | null;
+  const getStageY = (svgY: number) => {
+    if (!stageEl) return 0;
+    const scale = stageEl.clientWidth / 1200;
+    return Math.min(0, -(svgY * scale - window.innerHeight * 0.48));
+  };
+
   // Intro tunggal (bebas konflik):
   // 1. Gores huruf demi huruf kiri->kanan -> 2. Diam sejenak di layar -> 3. Memudar dari kiri->kanan hingga pojok kanan bawah huruf S -> 4. Pesawat kertas muncul
   const introTl = gsap.timeline({
     scrollTrigger: {
       trigger: '#storiesTitleGroup',
       start: 'top 85%',
-      end: 'top 6%',
+      end: 'top 20%',
       scrub: 1
     }
   });
@@ -468,26 +481,67 @@ if (storyTrackEl && storyPlaneEl) {
       ease: 'back.out(1.4)'
     }, '-=0.12');
 
-  // 3. Timeline utama perjalanan pesawat kertas menyusuri 7 kelokan & morphing di setiap checkpoint (mulai setelah pesawat muncul di kanan bawah huruf S)
+  // 3. Pin .stories-stage di checkpoint: layar tertahan saat sampai checkpoint & morphing 3 frame jalan otomatis tanpa perlu scroll
+  const builtState = checkpoints.map(() => false);
+  const triggerCluster = (idx: number, show: boolean) => {
+    const clusterSelector = `#story-cluster-${idx + 1} .story-frame`;
+    const cp = checkpoints[idx];
+    if (show) {
+      if (builtState[idx]) return;
+      builtState[idx] = true;
+      gsap.timeline({ overwrite: 'auto' })
+        .to(storyPlaneEl, {
+          rotation: 0,
+          x: cp.x,
+          y: cp.y,
+          duration: 0.16,
+          ease: 'power2.out'
+        })
+        .to(storyPlaneEl, {
+          morphSVG: getFrameMorphTarget(cp.side),
+          duration: 0.38,
+          ease: 'power2.inOut'
+        })
+        .to(clusterSelector, {
+          opacity: 1,
+          scale: 1,
+          stagger: 0.08,
+          duration: 0.32,
+          ease: 'power2.out'
+        }, '-=0.18');
+    } else {
+      if (!builtState[idx]) return;
+      builtState[idx] = false;
+      gsap.to(clusterSelector, {
+        opacity: 0,
+        scale: 0.88,
+        duration: 0.2,
+        overwrite: 'auto'
+      });
+    }
+  };
+
   const storiesTl = gsap.timeline({
     scrollTrigger: {
       trigger: '.stories-stage',
-      start: 'top -14%',
-      end: 'bottom 80%',
-      scrub: 1
+      start: 'top top',
+      end: '+=620%',
+      scrub: 1,
+      pin: true,
+      anticipatePin: 1,
+      invalidateOnRefresh: true
     }
   });
 
   let prevP = 0;
   checkpointProgress.forEach((nextP, idx) => {
-    const frameSelector = `#story-frame-${idx + 1}`;
     const cp = checkpoints[idx];
 
-    // 1. Terbang mengikuti alur & track menggambar dirinya sendiri bersama pesawat
+    // 1. Terbang & geser canvas ke posisi checkpoint (sebelumnya pastikan morph sudah kembali ke pesawat jika mundur)
     storiesTl
       .to(storyTrackEl, {
         drawSVG: `${(nextP * 100).toFixed(2)}%`,
-        duration: 1.4,
+        duration: 1.25,
         ease: 'none'
       })
       .to(storyPlaneEl, {
@@ -499,51 +553,42 @@ if (storyTrackEl && storyPlaneEl) {
           start: prevP,
           end: nextP
         },
-        duration: 1.4,
+        duration: 1.25,
         ease: 'none'
       }, '<');
 
-    // 2. Stop di checkpoint: luruskan orientasi lalu morphing mulus pesawat kertas -> bentuk frame kosong
-    storiesTl
-      .to(storyPlaneEl, {
-        rotation: 0,
-        x: cp.x,
-        y: cp.y,
-        duration: 0.25,
-        ease: 'power2.out'
-      })
-      .to(storyPlaneEl, {
-        morphSVG: framePathData,
-        duration: 0.65,
-        ease: 'power2.inOut'
-      })
-      .set(frameSelector, { opacity: 1, scale: 1 });
+    if (svgEl) {
+      storiesTl.to(svgEl, {
+        y: () => getStageY(cp.y),
+        duration: 1.25,
+        ease: 'none'
+      }, '<');
+    }
 
-    // 3. Scroll lagi (kecuali checkpoint terakhir): frame morphing balik jadi pesawat kertas sebelum lanjut kelokan berikut
+    // 2. Tahan layar di posisi checkpoint sambil otomatis morphing & bangun 3 frame tanpa perlu scroll lagi
+    storiesTl
+      .add(() => {
+        const dir = storiesTl.scrollTrigger?.direction ?? 1;
+        triggerCluster(idx, dir > 0);
+      })
+      .to({}, { duration: 0.85 });
+
+    // 3. Scroll lanjut: cepat morph kembali ke pesawat kertas sebelum kelokan berikutnya
     if (idx < checkpointProgress.length - 1) {
       storiesTl.to(storyPlaneEl, {
         morphSVG: planePathData,
-        duration: 0.55,
-        ease: 'power2.inOut'
+        duration: 0.22,
+        ease: 'power2.inOut',
+        onStart: () => {
+          // Pastikan jika scroll balik melewati titik ini, cluster tetap rapi
+          if ((storiesTl.scrollTrigger?.direction ?? 1) < 0) {
+            triggerCluster(idx, false);
+          }
+        }
       });
     }
 
     prevP = nextP;
-  });
-
-  // Konten yang sudah lewat di atas memudar pelan saat bergerak ke atas
-  document.querySelectorAll('#stories .story-frame-wrap').forEach((el) => {
-    gsap.to(el, {
-      opacity: 0.15,
-      y: -36,
-      ease: 'none',
-      scrollTrigger: {
-        trigger: el,
-        start: 'top 12%',
-        end: 'bottom -10%',
-        scrub: true
-      }
-    });
   });
 }
 // bab 5 DrawSVG garis menggambar menuju Our Member
@@ -791,13 +836,13 @@ onUnmounted(() => {
       <path
         id="storiesTrack"
         d="M 936,304
-           C 860,410 460,470 220,480
-           C 120,486 140,680 980,900
-           C 1060,922 1040,1120 220,1320
-           C 140,1342 140,1540 980,1740
-           C 1060,1762 1040,1960 220,2160
-           C 140,2182 140,2380 980,2580
-           C 1060,2602 1040,2800 600,3000"
+           C 860,395 660,465 470,480
+           C 400,486 420,700 730,900
+           C 800,945 780,1130 470,1320
+           C 400,1360 420,1550 730,1740
+           C 800,1780 780,1970 470,2160
+           C 400,2200 420,2390 730,2580
+           C 800,2620 760,2820 600,3000"
         stroke="rgba(23,20,15,0.85)"
         stroke-width="2.5"
         stroke-linecap="round"
@@ -818,27 +863,41 @@ onUnmounted(() => {
         <text class="story-letter" x="908" y="290">S</text>
       </g>
 
-      <!-- 7 Frame kosong pada tiap checkpoint -->
-      <g class="story-frame-wrap" transform="translate(220, 480)">
-        <path id="story-frame-1" class="story-frame" d="M -125,-86 L 125,-86 L 125,86 L -125,86 Z" />
+      <!-- 7 Checkpoint masing-masing berisi 3 frame foto kosong tumpang tindih -->
+      <g id="story-cluster-1" class="story-frame-wrap" transform="translate(260, 480)">
+        <path class="story-frame" d="M -175,-155 L -5,-155 L -5,45 L -175,45 Z" />
+        <path class="story-frame" d="M -45,-65 L 155,-65 L 155,85 L -45,85 Z" />
+        <path class="story-frame" d="M -135,15 L 45,15 L 45,185 L -135,185 Z" />
       </g>
-      <g class="story-frame-wrap" transform="translate(980, 900)">
-        <path id="story-frame-2" class="story-frame" d="M -125,-86 L 125,-86 L 125,86 L -125,86 Z" />
+      <g id="story-cluster-2" class="story-frame-wrap" transform="translate(940, 900)">
+        <path class="story-frame" d="M 5,-155 L 175,-155 L 175,45 L 5,45 Z" />
+        <path class="story-frame" d="M -155,-65 L 45,-65 L 45,85 L -155,85 Z" />
+        <path class="story-frame" d="M -45,15 L 135,15 L 135,185 L -45,185 Z" />
       </g>
-      <g class="story-frame-wrap" transform="translate(220, 1320)">
-        <path id="story-frame-3" class="story-frame" d="M -125,-86 L 125,-86 L 125,86 L -125,86 Z" />
+      <g id="story-cluster-3" class="story-frame-wrap" transform="translate(260, 1320)">
+        <path class="story-frame" d="M -175,-155 L -5,-155 L -5,45 L -175,45 Z" />
+        <path class="story-frame" d="M -45,-65 L 155,-65 L 155,85 L -45,85 Z" />
+        <path class="story-frame" d="M -135,15 L 45,15 L 45,185 L -135,185 Z" />
       </g>
-      <g class="story-frame-wrap" transform="translate(980, 1740)">
-        <path id="story-frame-4" class="story-frame" d="M -125,-86 L 125,-86 L 125,86 L -125,86 Z" />
+      <g id="story-cluster-4" class="story-frame-wrap" transform="translate(940, 1740)">
+        <path class="story-frame" d="M 5,-155 L 175,-155 L 175,45 L 5,45 Z" />
+        <path class="story-frame" d="M -155,-65 L 45,-65 L 45,85 L -155,85 Z" />
+        <path class="story-frame" d="M -45,15 L 135,15 L 135,185 L -45,185 Z" />
       </g>
-      <g class="story-frame-wrap" transform="translate(220, 2160)">
-        <path id="story-frame-5" class="story-frame" d="M -125,-86 L 125,-86 L 125,86 L -125,86 Z" />
+      <g id="story-cluster-5" class="story-frame-wrap" transform="translate(260, 2160)">
+        <path class="story-frame" d="M -175,-155 L -5,-155 L -5,45 L -175,45 Z" />
+        <path class="story-frame" d="M -45,-65 L 155,-65 L 155,85 L -45,85 Z" />
+        <path class="story-frame" d="M -135,15 L 45,15 L 45,185 L -135,185 Z" />
       </g>
-      <g class="story-frame-wrap" transform="translate(980, 2580)">
-        <path id="story-frame-6" class="story-frame" d="M -125,-86 L 125,-86 L 125,86 L -125,86 Z" />
+      <g id="story-cluster-6" class="story-frame-wrap" transform="translate(940, 2580)">
+        <path class="story-frame" d="M 5,-155 L 175,-155 L 175,45 L 5,45 Z" />
+        <path class="story-frame" d="M -155,-65 L 45,-65 L 45,85 L -155,85 Z" />
+        <path class="story-frame" d="M -45,15 L 135,15 L 135,185 L -45,185 Z" />
       </g>
-      <g class="story-frame-wrap" transform="translate(600, 3000)">
-        <path id="story-frame-7" class="story-frame" d="M -125,-86 L 125,-86 L 125,86 L -125,86 Z" />
+      <g id="story-cluster-7" class="story-frame-wrap" transform="translate(600, 3000)">
+        <path class="story-frame" d="M -165,-145 L 5,-145 L 5,45 L -165,45 Z" />
+        <path class="story-frame" d="M -100,-75 L 100,-75 L 100,75 L -100,75 Z" />
+        <path class="story-frame" d="M -5,15 L 165,15 L 165,185 L -5,185 Z" />
       </g>
 
       <!-- Pesawat kertas yang menyusuri track & berubah morph jadi frame kosong -->
@@ -1005,9 +1064,9 @@ section{position:relative;overflow:hidden}
 .vcard video{width:100%;height:100%;object-fit:cover;display:block}
 .vcard span{position:absolute;left:22px;bottom:18px;color:#fff;font-size:12px;letter-spacing:.2em}
 /* bab OUR STORIES */
-.stories{position:relative;background:transparent;color:#2b2620;padding:12vh 0 8vh}
-.stories-stage{position:relative;width:100%}
-.stories-svg{display:block;width:100%;height:auto;overflow:visible}
+.stories{position:relative;background:transparent;color:#2b2620}
+.stories-stage{position:relative;width:100%;height:100vh;overflow:hidden}
+.stories-svg{display:block;width:100%;height:auto;overflow:visible;will-change:transform}
 .story-frame{fill:#f7f2e9;stroke:#2b2620;stroke-width:3.5;stroke-linejoin:round}
 /* bab DrawSVG */
 .bab5{height:100vh;background:#141414;color:#f5f0e6;display:flex;align-items:center;justify-content:center}
