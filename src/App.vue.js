@@ -330,24 +330,20 @@ onMounted(() => {
         const storyTitleGroup = document.querySelector('#storiesTitleGroup');
         const storyTitleLetters = Array.from(document.querySelectorAll('#storiesTitleGroup .story-letter'));
         if (storyTrackEl && storyPlaneEl) {
-            const planePathData = 'M -36,-22 L 42,0 L -36,22 L -18,4 L 16,0 L -18,-4 Z';
+            // Center simetris di (0,0) agar alignOrigin [0.5, 0.5] tepat di (cp.x, cp.y) tanpa offset
+            const planePathData = 'M -38,-22 L 38,0 L -38,22 L -18,4 L 14,0 L -18,-4 Z';
+            // Frame tengah-kanan dinaikkan sedikit (-35px) sesuai garis merah
+            const frameCenterData = 'M -100,-110 L 100,-110 L 100,40 L -100,40 Z';
             // 7 checkpoint pada kelokan kiri-kanan melandai, tiap checkpoint berisi cluster 3 frame tumpang tindih
             const checkpoints = [
-                { x: 470, y: 480, side: 'left' },
-                { x: 730, y: 900, side: 'right' },
-                { x: 470, y: 1320, side: 'left' },
-                { x: 730, y: 1740, side: 'right' },
-                { x: 470, y: 2160, side: 'left' },
-                { x: 730, y: 2580, side: 'right' },
-                { x: 600, y: 3000, side: 'center' }
+                { x: 320, y: 480 },
+                { x: 880, y: 900 },
+                { x: 320, y: 1320 },
+                { x: 880, y: 1740 },
+                { x: 320, y: 2160 },
+                { x: 880, y: 2580 },
+                { x: 600, y: 3000 }
             ];
-            const getFrameMorphTarget = (side) => {
-                if (side === 'right')
-                    return 'M 55,-65 L 255,-65 L 255,85 L 55,85 Z';
-                if (side === 'center')
-                    return 'M -100,-75 L 100,-75 L 100,75 L -100,75 Z';
-                return 'M -255,-65 L -55,-65 L -55,85 L -255,85 Z';
-            };
             // Cari progress (0..1) paling dekat di sepanjang path untuk tiap checkpoint
             const totalLen = storyTrackEl.getTotalLength();
             const sampleCount = 700;
@@ -445,47 +441,17 @@ onMounted(() => {
                 duration: 0.3,
                 ease: 'back.out(1.4)'
             }, '-=0.12');
-            // 3. Pin .stories-stage di checkpoint: layar tertahan saat sampai checkpoint & morphing 3 frame jalan otomatis tanpa perlu scroll
-            const builtState = checkpoints.map(() => false);
-            const triggerCluster = (idx, show) => {
-                const clusterSelector = `#story-cluster-${idx + 1} .story-frame`;
-                const cp = checkpoints[idx];
-                if (show) {
-                    if (builtState[idx])
-                        return;
-                    builtState[idx] = true;
-                    gsap.timeline({ overwrite: 'auto' })
-                        .to(storyPlaneEl, {
-                        rotation: 0,
-                        x: cp.x,
-                        y: cp.y,
-                        duration: 0.16,
-                        ease: 'power2.out'
-                    })
-                        .to(storyPlaneEl, {
-                        morphSVG: getFrameMorphTarget(cp.side),
-                        duration: 0.38,
-                        ease: 'power2.inOut'
-                    })
-                        .to(clusterSelector, {
-                        opacity: 1,
-                        scale: 1,
-                        stagger: 0.08,
-                        duration: 0.32,
-                        ease: 'power2.out'
-                    }, '-=0.18');
-                }
-                else {
-                    if (!builtState[idx])
-                        return;
-                    builtState[idx] = false;
-                    gsap.to(clusterSelector, {
-                        opacity: 0,
-                        scale: 0.88,
-                        duration: 0.2,
-                        overwrite: 'auto'
-                    });
-                }
+            // 3. Pin .stories-stage di checkpoint: morphing ada DI DALAM storiesTl sehingga 100% sinkron saat maju maupun mundur ke atas
+            const toggleClusterExtras = (idx, show) => {
+                const extrasSelector = `#story-cluster-${idx + 1} .story-frame-extra`;
+                gsap.to(extrasSelector, {
+                    opacity: show ? 1 : 0,
+                    scale: show ? 1 : 0.88,
+                    stagger: show ? 0.08 : 0,
+                    duration: show ? 0.28 : 0.16,
+                    ease: 'power2.out',
+                    overwrite: 'auto'
+                });
             };
             const storiesTl = gsap.timeline({
                 scrollTrigger: {
@@ -501,7 +467,8 @@ onMounted(() => {
             let prevP = 0;
             checkpointProgress.forEach((nextP, idx) => {
                 const cp = checkpoints[idx];
-                // 1. Terbang & geser canvas ke posisi checkpoint (sebelumnya pastikan morph sudah kembali ke pesawat jika mundur)
+                const mainFrameSelector = `#story-cluster-${idx + 1} .story-frame-main`;
+                // 1. Terbang mengikuti track + geser canvas menuju checkpoint
                 storiesTl
                     .to(storyTrackEl, {
                     drawSVG: `${(nextP * 100).toFixed(2)}%`,
@@ -527,28 +494,51 @@ onMounted(() => {
                         ease: 'none'
                     }, '<');
                 }
-                // 2. Tahan layar di posisi checkpoint sambil otomatis morphing & bangun 3 frame tanpa perlu scroll lagi
+                // 2. Stop di checkpoint: luruskan orientasi pesawat di posisi jalur, morphing mulus menjadi frame utama
                 storiesTl
-                    .add(() => {
-                    const dir = storiesTl.scrollTrigger?.direction ?? 1;
-                    triggerCluster(idx, dir > 0);
+                    .to(storyPlaneEl, {
+                    rotation: 0,
+                    duration: 0.16,
+                    ease: 'power2.out'
                 })
-                    .to({}, { duration: 0.85 });
-                // 3. Scroll lanjut: cepat morph kembali ke pesawat kertas sebelum kelokan berikutnya
+                    .to(storyPlaneEl, {
+                    morphSVG: frameCenterData,
+                    duration: 0.35,
+                    ease: 'power2.inOut',
+                    onComplete: () => toggleClusterExtras(idx, true),
+                    onReverseComplete: () => toggleClusterExtras(idx, false)
+                })
+                    .set(mainFrameSelector, { opacity: 1 })
+                    .set(storyPlaneEl, { opacity: 0 })
+                    .to({}, { duration: 0.55 });
+                // 3. Scroll lanjut: kembalikan shape pesawat saat opacity 0, lalu muncul seperti tetesan langsung di jalur keluar kotak (tanpa pernah lompat ke 0,0)
                 if (idx < checkpointProgress.length - 1) {
-                    storiesTl.to(storyPlaneEl, {
+                    const outP = Math.min(1, nextP + 0.018);
+                    storiesTl
+                        .set(storyPlaneEl, {
                         morphSVG: planePathData,
+                        scale: 0.22,
+                        opacity: 0
+                    })
+                        .to(storyPlaneEl, {
+                        motionPath: {
+                            path: storyTrackEl,
+                            align: storyTrackEl,
+                            alignOrigin: [0.5, 0.5],
+                            autoRotate: true,
+                            start: nextP,
+                            end: outP
+                        },
+                        scale: 1,
+                        opacity: 1,
                         duration: 0.22,
-                        ease: 'power2.inOut',
-                        onStart: () => {
-                            // Pastikan jika scroll balik melewati titik ini, cluster tetap rapi
-                            if ((storiesTl.scrollTrigger?.direction ?? 1) < 0) {
-                                triggerCluster(idx, false);
-                            }
-                        }
+                        ease: 'back.out(1.6)'
                     });
+                    prevP = outP;
                 }
-                prevP = nextP;
+                else {
+                    prevP = nextP;
+                }
             });
         }
         // bab 5 DrawSVG garis menggambar menuju Our Member
@@ -1266,7 +1256,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.s
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     id: "storiesTrack",
-    d: "\u004d\u0020\u0039\u0033\u0036\u002c\u0033\u0030\u0034\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0038\u0036\u0030\u002c\u0033\u0039\u0035\u0020\u0036\u0036\u0030\u002c\u0034\u0036\u0035\u0020\u0034\u0037\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0034\u0030\u0030\u002c\u0034\u0038\u0036\u0020\u0034\u0032\u0030\u002c\u0037\u0030\u0030\u0020\u0037\u0033\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0038\u0030\u0030\u002c\u0039\u0034\u0035\u0020\u0037\u0038\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0034\u0037\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0034\u0030\u0030\u002c\u0031\u0033\u0036\u0030\u0020\u0034\u0032\u0030\u002c\u0031\u0035\u0035\u0030\u0020\u0037\u0033\u0030\u002c\u0031\u0037\u0034\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0038\u0030\u0030\u002c\u0031\u0037\u0038\u0030\u0020\u0037\u0038\u0030\u002c\u0031\u0039\u0037\u0030\u0020\u0034\u0037\u0030\u002c\u0032\u0031\u0036\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0034\u0030\u0030\u002c\u0032\u0032\u0030\u0030\u0020\u0034\u0032\u0030\u002c\u0032\u0033\u0039\u0030\u0020\u0037\u0033\u0030\u002c\u0032\u0035\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0038\u0030\u0030\u002c\u0032\u0036\u0032\u0030\u0020\u0037\u0036\u0030\u002c\u0032\u0038\u0032\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0030\u0030\u0030",
+    d: "\u004d\u0020\u0039\u0033\u0036\u002c\u0033\u0030\u0034\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0038\u0032\u0030\u002c\u0033\u0039\u0035\u0020\u0035\u0036\u0030\u002c\u0034\u0036\u0035\u0020\u0033\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0034\u0038\u0036\u0020\u0032\u0036\u0030\u002c\u0037\u0030\u0030\u0020\u0038\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0039\u0034\u0035\u0020\u0039\u0034\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0033\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0031\u0033\u0036\u0030\u0020\u0032\u0036\u0030\u002c\u0031\u0035\u0035\u0030\u0020\u0038\u0038\u0030\u002c\u0031\u0037\u0034\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0031\u0037\u0038\u0030\u0020\u0039\u0034\u0030\u002c\u0031\u0039\u0037\u0030\u0020\u0033\u0032\u0030\u002c\u0032\u0031\u0036\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0032\u0032\u0030\u0030\u0020\u0032\u0036\u0030\u002c\u0032\u0033\u0039\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0035\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0036\u0032\u0030\u0020\u0038\u0032\u0030\u002c\u0032\u0038\u0032\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0030\u0030\u0030",
     stroke: "rgba(23,20,15,0.85)",
     'stroke-width': "2.5",
     'stroke-linecap': "round",
@@ -1335,104 +1325,104 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.
 __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
     id: "story-cluster-1",
     ...{ class: "story-frame-wrap" },
-    transform: "translate(260, 480)",
+    transform: "translate(320, 480)",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M -175,-155 L -5,-155 L -5,45 L -175,45 Z",
+    ...{ class: "story-frame story-frame-extra" },
+    d: "M -215,-160 L -45,-160 L -45,40 L -215,40 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M -45,-65 L 155,-65 L 155,85 L -45,85 Z",
+    ...{ class: "story-frame story-frame-main" },
+    d: "M -100,-110 L 100,-110 L 100,40 L -100,40 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M -135,15 L 45,15 L 45,185 L -135,185 Z",
+    ...{ class: "story-frame story-frame-extra" },
+    d: "M -175,10 L 5,10 L 5,180 L -175,180 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
     id: "story-cluster-2",
     ...{ class: "story-frame-wrap" },
-    transform: "translate(940, 900)",
+    transform: "translate(880, 900)",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M 5,-155 L 175,-155 L 175,45 L 5,45 Z",
+    ...{ class: "story-frame story-frame-extra" },
+    d: "M 45,-160 L 215,-160 L 215,40 L 45,40 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M -155,-65 L 45,-65 L 45,85 L -155,85 Z",
+    ...{ class: "story-frame story-frame-main" },
+    d: "M -100,-110 L 100,-110 L 100,40 L -100,40 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M -45,15 L 135,15 L 135,185 L -45,185 Z",
+    ...{ class: "story-frame story-frame-extra" },
+    d: "M -5,10 L 175,10 L 175,180 L -5,180 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
     id: "story-cluster-3",
     ...{ class: "story-frame-wrap" },
-    transform: "translate(260, 1320)",
+    transform: "translate(320, 1320)",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M -175,-155 L -5,-155 L -5,45 L -175,45 Z",
+    ...{ class: "story-frame story-frame-extra" },
+    d: "M -215,-160 L -45,-160 L -45,40 L -215,40 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M -45,-65 L 155,-65 L 155,85 L -45,85 Z",
+    ...{ class: "story-frame story-frame-main" },
+    d: "M -100,-110 L 100,-110 L 100,40 L -100,40 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M -135,15 L 45,15 L 45,185 L -135,185 Z",
+    ...{ class: "story-frame story-frame-extra" },
+    d: "M -175,10 L 5,10 L 5,180 L -175,180 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
     id: "story-cluster-4",
     ...{ class: "story-frame-wrap" },
-    transform: "translate(940, 1740)",
+    transform: "translate(880, 1740)",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M 5,-155 L 175,-155 L 175,45 L 5,45 Z",
+    ...{ class: "story-frame story-frame-extra" },
+    d: "M 45,-160 L 215,-160 L 215,40 L 45,40 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M -155,-65 L 45,-65 L 45,85 L -155,85 Z",
+    ...{ class: "story-frame story-frame-main" },
+    d: "M -100,-110 L 100,-110 L 100,40 L -100,40 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M -45,15 L 135,15 L 135,185 L -45,185 Z",
+    ...{ class: "story-frame story-frame-extra" },
+    d: "M -5,10 L 175,10 L 175,180 L -5,180 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
     id: "story-cluster-5",
     ...{ class: "story-frame-wrap" },
-    transform: "translate(260, 2160)",
+    transform: "translate(320, 2160)",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M -175,-155 L -5,-155 L -5,45 L -175,45 Z",
+    ...{ class: "story-frame story-frame-extra" },
+    d: "M -215,-160 L -45,-160 L -45,40 L -215,40 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M -45,-65 L 155,-65 L 155,85 L -45,85 Z",
+    ...{ class: "story-frame story-frame-main" },
+    d: "M -100,-110 L 100,-110 L 100,40 L -100,40 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M -135,15 L 45,15 L 45,185 L -135,185 Z",
+    ...{ class: "story-frame story-frame-extra" },
+    d: "M -175,10 L 5,10 L 5,180 L -175,180 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
     id: "story-cluster-6",
     ...{ class: "story-frame-wrap" },
-    transform: "translate(940, 2580)",
+    transform: "translate(880, 2580)",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M 5,-155 L 175,-155 L 175,45 L 5,45 Z",
+    ...{ class: "story-frame story-frame-extra" },
+    d: "M 45,-160 L 215,-160 L 215,40 L 45,40 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M -155,-65 L 45,-65 L 45,85 L -155,85 Z",
+    ...{ class: "story-frame story-frame-main" },
+    d: "M -100,-110 L 100,-110 L 100,40 L -100,40 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M -45,15 L 135,15 L 135,185 L -45,185 Z",
+    ...{ class: "story-frame story-frame-extra" },
+    d: "M -5,10 L 175,10 L 175,180 L -5,180 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
     id: "story-cluster-7",
@@ -1440,20 +1430,20 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)(
     transform: "translate(600, 3000)",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
+    ...{ class: "story-frame story-frame-extra" },
     d: "M -165,-145 L 5,-145 L 5,45 L -165,45 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
-    d: "M -100,-75 L 100,-75 L 100,75 L -100,75 Z",
+    ...{ class: "story-frame story-frame-main" },
+    d: "M -100,-110 L 100,-110 L 100,40 L -100,40 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    ...{ class: "story-frame" },
+    ...{ class: "story-frame story-frame-extra" },
     d: "M -5,15 L 165,15 L 165,185 L -5,185 Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     id: "storiesPlane",
-    d: "M -36,-22 L 42,0 L -36,22 L -18,4 L 16,0 L -18,-4 Z",
+    d: "M -38,-22 L 38,0 L -38,22 L -18,4 L 14,0 L -18,-4 Z",
     fill: "#f7f2e9",
     stroke: "#2b2620",
     'stroke-width': "3.5",
@@ -1633,32 +1623,53 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-extra']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-main']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-extra']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-extra']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-main']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-extra']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-extra']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-main']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-extra']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-extra']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-main']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-extra']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-extra']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-main']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-extra']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-extra']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-main']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-extra']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-extra']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-main']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-frame-extra']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab4']} */ ;
 /** @type {__VLS_StyleScopedClasses['stack']} */ ;
 /** @type {__VLS_StyleScopedClasses['vcard']} */ ;
