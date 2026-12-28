@@ -10,6 +10,7 @@ import { tracks, type Track } from './music/tracks'
 import { ambienceSources } from './ambience/sounds'
 import { storyLeadLetters, storyFinalS } from './stories/letters'
 import { storyClusters, buildPiguraData } from './stories/pigura'
+import { storyCaptions } from './stories/captions'
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin)
 
 const isIsland = ref(false)
@@ -670,6 +671,20 @@ if (storyTrackEl && storyPlaneEl) {
 
   const stageEl = document.querySelector('.stories-stage') as HTMLElement | null;
   const svgEl = document.querySelector('.stories-svg') as SVGSVGElement | null;
+  const storyCaptionsEl = document.querySelector('.stories-captions') as HTMLElement | null;
+  const reduceStoryMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const storyCaptionMap = new Map<number, HTMLElement>();
+  if (storyCaptionsEl) {
+    gsap.set(storyCaptionsEl, { y: 0, force3D: true });
+    storyCaptionsEl.querySelectorAll<HTMLElement>('.story-caption-slot').forEach((el) => {
+      const cid = Number(el.dataset.cluster);
+      if (!Number.isNaN(cid)) {
+        storyCaptionMap.set(cid, el);
+      }
+      gsap.set(el, { opacity: 0, y: reduceStoryMotion ? 0 : 12, force3D: true });
+    });
+  }
+  const stageLayers = [svgEl, storyCaptionsEl].filter((el): el is SVGSVGElement | HTMLElement => el !== null);
   const getStageY = (svgY: number) => {
     if (!stageEl) return 0;
     const scale = stageEl.clientWidth / 1200;
@@ -911,8 +926,8 @@ if (storyTrackEl && storyPlaneEl) {
         ease: 'none'
       }, '<');
 
-    if (svgEl) {
-      storiesTl.to(svgEl, {
+    if (stageLayers.length) {
+      storiesTl.to(stageLayers, {
         y: () => getStageY(cp.y),
         duration: flightDur,
         ease: 'none'
@@ -1020,7 +1035,25 @@ if (storyTrackEl && storyPlaneEl) {
       });
     });
 
-    storiesTl.to({}, { duration: 0.35 }, morphStartT + 0.76);
+    const framesDoneOffset = (Math.max(1, clusterBundle.items.length) - 1) * 0.025 + 0.71;
+    const captionEl = storyCaptionMap.get(storyClusterList[idx]?.clusterId ?? -1);
+    if (captionEl) {
+      storiesTl.fromTo(
+        captionEl,
+        { opacity: 0, y: reduceStoryMotion ? 0 : 12 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.28,
+          ease: 'power2.out',
+          immediateRender: false
+        },
+        morphStartT + framesDoneOffset
+      );
+      storiesTl.to({}, { duration: 0.52 }, morphStartT + framesDoneOffset);
+    } else {
+      storiesTl.to({}, { duration: 0.35 }, morphStartT + framesDoneOffset);
+    }
 
     // 3. Scroll lanjut: pesawat muncul di jalur keluar kotak (mulai jejak baru dari outP)
     if (idx < checkpointProgress.length - 1) {
@@ -1306,8 +1339,9 @@ onUnmounted(() => {
 <div class="card c6"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-3.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
 </div><div class="stamp" aria-label="into the dark, still laughing"><span v-for="(line, li) in bab3StampLines" :key="'b3-' + li" class="stamp-line"><span v-for="(ch, ci) in line" :key="ci" class="ch">{{ ch === ' ' ? '\u00A0' : ch }}</span></span></div></section>
 <section class="stories" id="stories">
+  <h2 class="sr-only">Our Stories</h2>
   <div class="stories-stage">
-    <svg class="stories-svg" viewBox="0 0 1200 3260" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet">
+    <svg class="stories-svg" viewBox="0 0 1200 3260" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
       <defs>
         <!-- Mask DrawSVG untuk jejak putus-putus di belakang bagian solid pesawat (mulai tepat di ujung trackHeadCurve 759,372) -->
         <mask id="trailDashMask">
@@ -1476,6 +1510,28 @@ onUnmounted(() => {
         stroke-linejoin="round"
       />
     </svg>
+    <ol class="stories-captions" aria-label="Our Stories chapters">
+      <li
+        v-for="cap in storyCaptions"
+        :key="'cap-' + cap.clusterId"
+        :data-cluster="cap.clusterId"
+        class="story-caption-slot"
+        :style="{
+          left: cap.leftPct + '%',
+          top: cap.topPct + '%',
+          width: cap.widthPct + '%',
+          textAlign: cap.align
+        }"
+      >
+        <p class="story-caption">
+          <span
+            v-for="(line, li) in cap.lines"
+            :key="li"
+            class="story-caption-line"
+          >{{ line }}<template v-if="li === 0">{{ ' ' }}</template></span>
+        </p>
+      </li>
+    </ol>
   </div>
 </section>
 <section class="bab4" id="bab4"><div class="stack">
@@ -1635,9 +1691,14 @@ section{position:relative;overflow:hidden}
 .vcard video{width:100%;height:100%;object-fit:cover;display:block}
 .vcard span{position:absolute;left:22px;bottom:18px;color:#fff;font-size:12px;letter-spacing:.2em}
 /* bab OUR STORIES */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .stories{position:relative;background:transparent;color:#2b2620}
 .stories-stage{position:relative;width:100%;height:100vh;overflow:hidden}
 .stories-svg{display:block;width:100%;height:auto;overflow:visible;will-change:transform}
+.stories-captions{position:absolute;top:0;left:0;width:100%;aspect-ratio:1200/3260;list-style:none;padding:0;margin:0;pointer-events:none;will-change:transform;z-index:2}
+.story-caption-slot{position:absolute;will-change:opacity,transform}
+.story-caption{margin:0;font-family:'Bagel Fat One';font-weight:400;font-size:clamp(14px,3.9vw,76px);line-height:1.12;letter-spacing:.015em;color:#2b2620;transform:translateY(-50%)}
+.story-caption-line{display:block;white-space:nowrap}
 .story-frame{fill:#f7f2e9;stroke:#2b2620;stroke-width:3.5;stroke-linejoin:round}
 /* bab DrawSVG */
 .bab5{height:100vh;background:#141414;color:#f5f0e6;display:flex;align-items:center;justify-content:center}

@@ -7,7 +7,7 @@ export const cluster1Piguras = [
     // Paling depan: Kotak (Putih Galeri)
     { id: 'c1-front', photoSlot: 3, variant: 'putih', x: -175, y: 10, w: 200, h: 192 }
 ];
-// Cluster 2..7 masing-masing independen (ukuran, susunan warna belakang->tengah->depan, & slot foto terpisah 4..21)
+// Cluster 2..7 masing-masing independen (ukuran, susunan warna belakang->tengah->depan, & slot foto terpisah 4..24)
 export const cluster2Piguras = [
     { id: 'c2-back', photoSlot: 4, variant: 'besi', x: 45, y: -165, w: 185, h: 205 },
     { id: 'c2-mid', photoSlot: 5, variant: 'putih', x: -120, y: -115, w: 220, h: 162 },
@@ -33,10 +33,13 @@ export const cluster6Piguras = [
     { id: 'c6-mid', photoSlot: 17, variant: 'kayu', x: -115, y: -112, w: 220, h: 164 },
     { id: 'c6-front', photoSlot: 18, variant: 'besi', x: -12, y: 12, w: 195, h: 188 }
 ];
+// Cluster 7 (penutup): 5 pigura independen (belakang->depan, slot foto 19..23)
 export const cluster7Piguras = [
-    { id: 'c7-back', photoSlot: 19, variant: 'besi', x: -175, y: -150, w: 182, h: 198 },
-    { id: 'c7-mid', photoSlot: 20, variant: 'kayu', x: -45, y: -115, w: 224, h: 165 },
-    { id: 'c7-front', photoSlot: 21, variant: 'putih', x: -10, y: 15, w: 192, h: 186 }
+    { id: 'c7-left', photoSlot: 19, variant: 'putih', x: -452, y: -91, w: 279, h: 201 },
+    { id: 'c7-top-left', photoSlot: 21, variant: 'besi', x: -200, y: -181, w: 348, h: 229 },
+    { id: 'c7-top-right', photoSlot: 20, variant: 'kayu', x: 132, y: -160, w: 259, h: 163 },
+    { id: 'c7-bottom-right', photoSlot: 23, variant: 'besi', x: 76, y: -15, w: 291, h: 239 },
+    { id: 'c7-bottom-left', photoSlot: 22, variant: 'kayu', x: -213, y: 28, w: 315, h: 209 }
 ];
 export const storyClusters = [
     { clusterId: 1, cx: 320, cy: 480, piguras: cluster1Piguras },

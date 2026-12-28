@@ -9,6 +9,7 @@ import { tracks } from './music/tracks';
 import { ambienceSources } from './ambience/sounds';
 import { storyLeadLetters, storyFinalS } from './stories/letters';
 import { storyClusters, buildPiguraData } from './stories/pigura';
+import { storyCaptions } from './stories/captions';
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin);
 const isIsland = ref(false);
 const isHidden = ref(false);
@@ -630,6 +631,20 @@ onMounted(() => {
             });
             const stageEl = document.querySelector('.stories-stage');
             const svgEl = document.querySelector('.stories-svg');
+            const storyCaptionsEl = document.querySelector('.stories-captions');
+            const reduceStoryMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const storyCaptionMap = new Map();
+            if (storyCaptionsEl) {
+                gsap.set(storyCaptionsEl, { y: 0, force3D: true });
+                storyCaptionsEl.querySelectorAll('.story-caption-slot').forEach((el) => {
+                    const cid = Number(el.dataset.cluster);
+                    if (!Number.isNaN(cid)) {
+                        storyCaptionMap.set(cid, el);
+                    }
+                    gsap.set(el, { opacity: 0, y: reduceStoryMotion ? 0 : 12, force3D: true });
+                });
+            }
+            const stageLayers = [svgEl, storyCaptionsEl].filter((el) => el !== null);
             const getStageY = (svgY) => {
                 if (!stageEl)
                     return 0;
@@ -818,8 +833,8 @@ onMounted(() => {
                     duration: flightDur,
                     ease: 'none'
                 }, '<');
-                if (svgEl) {
-                    storiesTl.to(svgEl, {
+                if (stageLayers.length) {
+                    storiesTl.to(stageLayers, {
                         y: () => getStageY(cp.y),
                         duration: flightDur,
                         ease: 'none'
@@ -899,7 +914,21 @@ onMounted(() => {
                         }, tItem);
                     });
                 });
-                storiesTl.to({}, { duration: 0.35 }, morphStartT + 0.76);
+                const framesDoneOffset = (Math.max(1, clusterBundle.items.length) - 1) * 0.025 + 0.71;
+                const captionEl = storyCaptionMap.get(storyClusterList[idx]?.clusterId ?? -1);
+                if (captionEl) {
+                    storiesTl.fromTo(captionEl, { opacity: 0, y: reduceStoryMotion ? 0 : 12 }, {
+                        opacity: 1,
+                        y: 0,
+                        duration: 0.28,
+                        ease: 'power2.out',
+                        immediateRender: false
+                    }, morphStartT + framesDoneOffset);
+                    storiesTl.to({}, { duration: 0.52 }, morphStartT + framesDoneOffset);
+                }
+                else {
+                    storiesTl.to({}, { duration: 0.35 }, morphStartT + framesDoneOffset);
+                }
                 // 3. Scroll lanjut: pesawat muncul di jalur keluar kotak (mulai jejak baru dari outP)
                 if (idx < checkpointProgress.length - 1) {
                     const outP = Math.min(1, nextP + 0.018);
@@ -1820,6 +1849,9 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
     ...{ class: "stories" },
     id: "stories",
 });
+__VLS_asFunctionalElement(__VLS_intrinsicElements.h2, __VLS_intrinsicElements.h2)({
+    ...{ class: "sr-only" },
+});
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "stories-stage" },
 });
@@ -1829,6 +1861,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.s
     fill: "none",
     xmlns: "http://www.w3.org/2000/svg",
     preserveAspectRatio: "xMidYMin meet",
+    'aria-hidden': "true",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.defs, __VLS_intrinsicElements.defs)({});
 __VLS_asFunctionalElement(__VLS_intrinsicElements.mask, __VLS_intrinsicElements.mask)({
@@ -2025,6 +2058,36 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     'stroke-width': "3.5",
     'stroke-linejoin': "round",
 });
+__VLS_asFunctionalElement(__VLS_intrinsicElements.ol, __VLS_intrinsicElements.ol)({
+    ...{ class: "stories-captions" },
+    'aria-label': "Our Stories chapters",
+});
+for (const [cap] of __VLS_getVForSourceType((__VLS_ctx.storyCaptions))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.li, __VLS_intrinsicElements.li)({
+        key: ('cap-' + cap.clusterId),
+        'data-cluster': (cap.clusterId),
+        ...{ class: "story-caption-slot" },
+        ...{ style: ({
+                left: cap.leftPct + '%',
+                top: cap.topPct + '%',
+                width: cap.widthPct + '%',
+                textAlign: cap.align
+            }) },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.p, __VLS_intrinsicElements.p)({
+        ...{ class: "story-caption" },
+    });
+    for (const [line, li] of __VLS_getVForSourceType((cap.lines))) {
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+            key: (li),
+            ...{ class: "story-caption-line" },
+        });
+        (line);
+        if (li === 0) {
+            (' ');
+        }
+    }
+}
 __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElements.section)({
     ...{ class: "bab4" },
     id: "bab4",
@@ -2233,6 +2296,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['stamp-line']} */ ;
 /** @type {__VLS_StyleScopedClasses['ch']} */ ;
 /** @type {__VLS_StyleScopedClasses['stories']} */ ;
+/** @type {__VLS_StyleScopedClasses['sr-only']} */ ;
 /** @type {__VLS_StyleScopedClasses['stories-stage']} */ ;
 /** @type {__VLS_StyleScopedClasses['stories-svg']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-intro-wrap']} */ ;
@@ -2249,6 +2313,10 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['c-pigura-group']} */ ;
 /** @type {__VLS_StyleScopedClasses['c-pigura-base']} */ ;
 /** @type {__VLS_StyleScopedClasses['c-pigura-edge']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories-captions']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-caption-slot']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-caption']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-caption-line']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab4']} */ ;
 /** @type {__VLS_StyleScopedClasses['stack']} */ ;
 /** @type {__VLS_StyleScopedClasses['vcard']} */ ;
@@ -2263,6 +2331,7 @@ const __VLS_self = (await import('vue')).defineComponent({
         return {
             storyLeadLetters: storyLeadLetters,
             storyFinalS: storyFinalS,
+            storyCaptions: storyCaptions,
             isIsland: isIsland,
             isHidden: isHidden,
             isMusicOpen: isMusicOpen,

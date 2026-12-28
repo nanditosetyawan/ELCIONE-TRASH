@@ -1,0 +1,75 @@
+export interface StoryCaptionSpec {
+  clusterId: number
+  side: 'left' | 'right'
+  lines: readonly [string, string]
+  leftPct: number
+  topPct: number
+  widthPct: number
+  align: 'left' | 'right'
+}
+
+export const storyCaptions: StoryCaptionSpec[] = [
+  {
+    clusterId: 1,
+    side: 'right',
+    lines: ['Same desks,', 'louder mornings'],
+    leftPct: 55.0,
+    topPct: 15.37,
+    widthPct: 36.0,
+    align: 'left'
+  },
+  {
+    clusterId: 2,
+    side: 'left',
+    lines: ['Notes passed', 'under the bell'],
+    leftPct: 5.0,
+    topPct: 28.08,
+    widthPct: 36.0,
+    align: 'right'
+  },
+  {
+    clusterId: 3,
+    side: 'right',
+    lines: ['Rainy waits', 'by the gate'],
+    leftPct: 55.0,
+    topPct: 41.17,
+    widthPct: 36.0,
+    align: 'left'
+  },
+  {
+    clusterId: 4,
+    side: 'left',
+    lines: ['Staying late', 'in empty halls'],
+    leftPct: 5.0,
+    topPct: 53.96,
+    widthPct: 36.0,
+    align: 'right'
+  },
+  {
+    clusterId: 5,
+    side: 'right',
+    lines: ['Every shortcut', 'home together'],
+    leftPct: 55.0,
+    topPct: 66.9,
+    widthPct: 36.0,
+    align: 'left'
+  },
+  {
+    clusterId: 6,
+    side: 'left',
+    lines: ['Amber skies,', 'slow goodbyes'],
+    leftPct: 5.0,
+    topPct: 79.79,
+    widthPct: 36.0,
+    align: 'right'
+  },
+  {
+    clusterId: 7,
+    side: 'left',
+    lines: ['Still us,', 'all along'],
+    leftPct: 4.0,
+    topPct: 97.6,
+    widthPct: 23.0,
+    align: 'right'
+  }
+]
