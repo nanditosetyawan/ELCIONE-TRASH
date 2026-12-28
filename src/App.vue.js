@@ -1,4 +1,4 @@
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ScrollSmoother } from 'gsap/ScrollSmoother';
@@ -10,6 +10,7 @@ import { ambienceSources } from './ambience/sounds';
 import { storyLeadLetters, storyFinalS } from './stories/letters';
 import { storyClusters, buildPiguraData } from './stories/pigura';
 import { storyCaptions } from './stories/captions';
+import { bab4VideoList } from './videos/list';
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin);
 const isIsland = ref(false);
 const isHidden = ref(false);
@@ -71,6 +72,196 @@ const bab3CardsData = [
         note: 'Sore terakhir di halaman, semua masih tertawa seperti biasa.'
     }
 ];
+const bab4Videos = bab4VideoList;
+const videoStates = reactive(Object.fromEntries(bab4Videos.map((v) => [
+    v.id,
+    { isPlaying: false, currentTime: 0, duration: 0, controlsVisible: false, isScrubbing: false }
+])));
+const fullscreenVideoId = ref(null);
+const videoElMap = new Map();
+const playerElMap = new Map();
+const videoIdleTimers = new Map();
+const setVideoEl = (id, el) => {
+    if (el instanceof HTMLVideoElement)
+        videoElMap.set(id, el);
+    else
+        videoElMap.delete(id);
+};
+const setPlayerEl = (id, el) => {
+    if (el instanceof HTMLElement)
+        playerElMap.set(id, el);
+    else
+        playerElMap.delete(id);
+};
+const clearVideoIdleTimer = (id) => {
+    const timer = videoIdleTimers.get(id);
+    if (timer !== undefined) {
+        window.clearTimeout(timer);
+        videoIdleTimers.delete(id);
+    }
+};
+const scheduleVideoIdleHide = (id) => {
+    clearVideoIdleTimer(id);
+    const st = videoStates[id];
+    if (!st || st.isScrubbing)
+        return;
+    const timer = window.setTimeout(() => {
+        videoIdleTimers.delete(id);
+        if (!st.isScrubbing) {
+            st.controlsVisible = false;
+        }
+    }, 4000);
+    videoIdleTimers.set(id, timer);
+};
+const revealVideoControls = (id) => {
+    const st = videoStates[id];
+    if (!st || (!st.isPlaying && fullscreenVideoId.value !== id))
+        return;
+    st.controlsVisible = true;
+    scheduleVideoIdleHide(id);
+};
+const hideVideoControlsOnLeave = (id) => {
+    const st = videoStates[id];
+    if (!st || st.isScrubbing || fullscreenVideoId.value === id)
+        return;
+    clearVideoIdleTimer(id);
+    st.controlsVisible = false;
+};
+const toggleVideoPlay = (id) => {
+    const vid = videoElMap.get(id);
+    const st = videoStates[id];
+    if (!vid || !st)
+        return;
+    if (vid.paused || vid.ended) {
+        videoElMap.forEach((otherVid, otherId) => {
+            if (otherId !== id && !otherVid.paused) {
+                otherVid.pause();
+            }
+        });
+        vid.play().catch(() => { });
+        revealVideoControls(id);
+    }
+    else {
+        vid.pause();
+        clearVideoIdleTimer(id);
+        st.controlsVisible = true;
+        scheduleVideoIdleHide(id);
+    }
+};
+const onVideoPlayState = (id, playing) => {
+    const st = videoStates[id];
+    if (!st)
+        return;
+    st.isPlaying = playing;
+    if (playing) {
+        scheduleVideoIdleHide(id);
+    }
+};
+const onVideoLoadedMeta = (id, e) => {
+    const vid = e.target;
+    const st = videoStates[id];
+    if (st && Number.isFinite(vid.duration)) {
+        st.duration = vid.duration;
+    }
+};
+const onVideoTimeUpdate = (id, e) => {
+    const vid = e.target;
+    const st = videoStates[id];
+    if (!st || st.isScrubbing)
+        return;
+    st.currentTime = vid.currentTime;
+    if (Number.isFinite(vid.duration) && vid.duration > 0) {
+        st.duration = vid.duration;
+    }
+};
+const getVideoProgressPct = (id) => {
+    const st = videoStates[id];
+    if (!st || !st.duration)
+        return 0;
+    return Math.max(0, Math.min(100, (st.currentTime / st.duration) * 100));
+};
+const seekVideoFromPointer = (id, e) => {
+    const track = e.currentTarget;
+    const vid = videoElMap.get(id);
+    const st = videoStates[id];
+    if (!track || !vid || !st)
+        return;
+    const rect = track.getBoundingClientRect();
+    if (rect.width <= 0)
+        return;
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const dur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : st.duration;
+    if (dur > 0) {
+        const nextTime = ratio * dur;
+        vid.currentTime = nextTime;
+        st.currentTime = nextTime;
+    }
+};
+const startVideoScrub = (id, e) => {
+    const track = e.currentTarget;
+    const st = videoStates[id];
+    if (!track || !st)
+        return;
+    e.stopPropagation();
+    track.setPointerCapture(e.pointerId);
+    st.isScrubbing = true;
+    st.controlsVisible = true;
+    clearVideoIdleTimer(id);
+    seekVideoFromPointer(id, e);
+};
+const moveVideoScrub = (id, e) => {
+    const st = videoStates[id];
+    if (!st || !st.isScrubbing)
+        return;
+    e.stopPropagation();
+    seekVideoFromPointer(id, e);
+};
+const endVideoScrub = (id, e) => {
+    const track = e.currentTarget;
+    const st = videoStates[id];
+    if (!st || !st.isScrubbing)
+        return;
+    e.stopPropagation();
+    if (track?.hasPointerCapture(e.pointerId)) {
+        track.releasePointerCapture(e.pointerId);
+    }
+    st.isScrubbing = false;
+    scheduleVideoIdleHide(id);
+};
+const toggleVideoFullscreen = (id) => {
+    const player = playerElMap.get(id);
+    if (!player)
+        return;
+    if (document.fullscreenElement === player) {
+        document.exitFullscreen?.().catch(() => { });
+    }
+    else {
+        player.requestFullscreen?.().catch(() => { });
+    }
+    revealVideoControls(id);
+};
+const handleFullscreenChange = () => {
+    const fsEl = document.fullscreenElement;
+    let activeId = null;
+    if (fsEl) {
+        playerElMap.forEach((el, id) => {
+            if (el === fsEl)
+                activeId = id;
+        });
+    }
+    fullscreenVideoId.value = activeId;
+    if (activeId) {
+        revealVideoControls(activeId);
+    }
+};
+const formatVideoTime = (sec) => {
+    if (!Number.isFinite(sec) || sec <= 0)
+        return '0:00';
+    const total = Math.floor(sec);
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
+};
 const isAmbiencePlaying = ref(false);
 let ambienceEl = null;
 let audioEl = null;
@@ -269,6 +460,7 @@ const getViewportWidth = () => document.documentElement.clientWidth || window.in
 const getUiScale = () => Math.min(getViewportWidth() / REF_STAGE_W, window.innerHeight / REF_STAGE_H);
 onMounted(() => {
     window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
     let removeRefreshInitListener = null;
     let resizeRafId = null;
     const syncRootViewportVars = () => {
@@ -278,6 +470,13 @@ onMounted(() => {
         rootStyle.setProperty('--vw', `${vw}px`);
         rootStyle.setProperty('--vh', `${vh}px`);
     };
+    // Ambil warna cerah & gelap proyek langsung dari elemen proyek tanpa menulis kode warna baru
+    const bodyStyles = window.getComputedStyle(document.body);
+    const cardShadeEl = document.querySelector('.card-shade');
+    const lightSectionBg = bodyStyles.backgroundColor;
+    const darkSectionBg = cardShadeEl ? window.getComputedStyle(cardShadeEl).backgroundColor : bodyStyles.color;
+    document.documentElement.style.setProperty('--surface-light', lightSectionBg);
+    document.documentElement.style.setProperty('--surface-dark', darkSectionBg);
     let onLiveResizeSync = syncRootViewportVars;
     const handleWindowResize = () => {
         if (resizeRafId !== null)
@@ -540,13 +739,6 @@ onMounted(() => {
             }
             updateCards3D();
         }
-        // bab 4 stacked cards, kartu video menumpuk dan yang lama mengecil
-        document.querySelectorAll('.vcard').forEach((card, i, cards) => {
-            if (i === cards.length - 1)
-                return;
-            gsap.to(card, { scale: .92, rotate: -1.5, y: () => -14 * getUiScale(), filter: 'brightness(.75)', ease: 'none',
-                scrollTrigger: { trigger: cards[i + 1], start: 'top bottom', end: 'top top+=120', scrub: true, invalidateOnRefresh: true } });
-        });
         // bab OUR STORIES: DrawSVG tulisan tangan -> S morph jadi pesawat kertas -> MotionPath + DrawSVG track + MorphSVG 7 checkpoint
         const storyTrackEl = document.querySelector('#storiesTrack');
         const storyTrackDashedEl = document.querySelector('#storiesTrackDashed');
@@ -1162,6 +1354,164 @@ onMounted(() => {
                 }
             });
             syncKincirPlayback();
+            // Parallax exit cepat untuk Cluster 7 (#stories) saat masuk #bab4: font kiri-atas, tengah ke atas, kanan ke kanan-atas
+            const c7ExitMap = {
+                'c7-left': { x: -220, y: -420 },
+                'c7-top-left': { x: 0, y: -460 },
+                'c7-bottom-left': { x: 0, y: -420 },
+                'c7-top-right': { x: 220, y: -440 },
+                'c7-bottom-right': { x: 200, y: -400 }
+            };
+            Object.entries(c7ExitMap).forEach(([pid, vec]) => {
+                const el = document.querySelector(`.c-pigura-exit[data-pigura-exit="${pid}"]`);
+                if (!el)
+                    return;
+                gsap.set(el, { x: 0, y: 0, opacity: 1 });
+                gsap.fromTo(el, { x: 0, y: 0, opacity: 1 }, {
+                    x: reduceStoryMotion ? 0 : vec.x,
+                    y: reduceStoryMotion ? 0 : vec.y,
+                    opacity: 0,
+                    ease: 'power1.in',
+                    immediateRender: false,
+                    scrollTrigger: {
+                        trigger: '#bab4',
+                        start: 'top 98%',
+                        end: 'top 32%',
+                        scrub: true,
+                        invalidateOnRefresh: true
+                    }
+                });
+            });
+            const c7CaptionExit = document.querySelector('.story-caption-slot[data-cluster="7"] .story-caption-exit');
+            if (c7CaptionExit) {
+                gsap.fromTo(c7CaptionExit, { x: 0, y: 0, opacity: 1 }, {
+                    x: () => (reduceStoryMotion ? 0 : -240 * getUiScale()),
+                    y: () => (reduceStoryMotion ? 0 : -440 * getUiScale()),
+                    opacity: 0,
+                    ease: 'power1.in',
+                    immediateRender: false,
+                    scrollTrigger: {
+                        trigger: '#bab4',
+                        start: 'top 98%',
+                        end: 'top 32%',
+                        scrub: true,
+                        invalidateOnRefresh: true
+                    }
+                });
+            }
+        }
+        // Transisi background mulus dari #stories (cerah) ke #bab4 (gelap), identik seperti bab 2 -> bab 3
+        gsap.fromTo('body, #smooth-wrapper', { backgroundColor: lightSectionBg }, {
+            backgroundColor: darkSectionBg,
+            ease: 'none',
+            immediateRender: false,
+            scrollTrigger: {
+                trigger: '#bab4',
+                start: 'top 80%',
+                end: 'top 20%',
+                scrub: true
+            }
+        });
+        // bab 4 stacked cards: GSAP ScrollTrigger pin + scrub, kartu video landscape 16:9 naik bertumpuk berundak dengan efek recoil terdorong ke atas
+        const bab4El = document.querySelector('#bab4');
+        const vcards = Array.from(document.querySelectorAll('#bab4 .vcard'));
+        if (bab4El && vcards.length > 1) {
+            const vcardDims = vcards.map((card) => card.querySelector('.vcard-dim'));
+            const getBaseY = () => 28 * getUiScale();
+            const getStopStepY = () => 6 * getUiScale();
+            const getRecoilY = (depth) => (depth === 1 ? 8 : depth === 2 ? 15 : 21) * getUiScale();
+            const getOffscreenY = () => window.innerHeight;
+            const pauseBab4VideoById = (id) => {
+                const vid = videoElMap.get(id);
+                if (vid && !vid.paused) {
+                    vid.pause();
+                }
+                const st = videoStates[id];
+                if (st) {
+                    st.controlsVisible = false;
+                }
+                clearVideoIdleTimer(id);
+            };
+            const syncBab4VideoPlayback = () => {
+                const bab4Rect = bab4El.getBoundingClientRect();
+                const isBab4Visible = bab4Rect.bottom > 60 && bab4Rect.top < window.innerHeight - 60;
+                const rects = vcards.map((el) => el.getBoundingClientRect());
+                bab4Videos.forEach((item, i) => {
+                    if (fullscreenVideoId.value === item.id)
+                        return;
+                    const vid = videoElMap.get(item.id);
+                    if (!vid || vid.paused)
+                        return;
+                    const r = rects[i];
+                    const isOffscreen = !isBab4Visible || r.bottom <= 40 || r.top >= window.innerHeight * 0.9;
+                    let isCoveredByUpperCard = false;
+                    for (let j = i + 1; j < rects.length; j++) {
+                        // Hanya stop otomatis jika kartu di atasnya sudah menutup hampir seluruh kartu ini (strip tipis atas saja)
+                        if (rects[j].top <= r.top + r.height * 0.08) {
+                            isCoveredByUpperCard = true;
+                            break;
+                        }
+                    }
+                    if (isOffscreen || isCoveredByUpperCard) {
+                        pauseBab4VideoById(item.id);
+                    }
+                });
+            };
+            vcards.forEach((card, i) => {
+                gsap.set(card, {
+                    zIndex: i + 1,
+                    transformOrigin: '50% 0%',
+                    y: i === 0 ? getBaseY() : getOffscreenY(),
+                    scale: 1,
+                    force3D: true
+                });
+                if (vcardDims[i]) {
+                    gsap.set(vcardDims[i], { opacity: 0 });
+                }
+            });
+            const bab4Tl = gsap.timeline({
+                scrollTrigger: {
+                    trigger: bab4El,
+                    start: 'top top',
+                    end: () => '+=' + Math.round((vcards.length - 1) * 1.15 * REF_STAGE_H * getUiScale()),
+                    scrub: true,
+                    pin: true,
+                    anticipatePin: 1,
+                    invalidateOnRefresh: true,
+                    onUpdate: syncBab4VideoPlayback,
+                    onLeave: syncBab4VideoPlayback,
+                    onLeaveBack: syncBab4VideoPlayback
+                }
+            });
+            bab4Tl.fromTo(vcards[0], { y: () => getBaseY() }, { y: () => getBaseY(), duration: 0.14, ease: 'none' });
+            for (let i = 1; i < vcards.length; i++) {
+                const segLabel = `card-${i}`;
+                bab4Tl.addLabel(segLabel);
+                bab4Tl.fromTo(vcards[i], { y: () => getOffscreenY() }, {
+                    y: () => getBaseY() + i * getStopStepY(),
+                    duration: 1,
+                    ease: 'none'
+                }, segLabel);
+                for (let prev = 0; prev < i; prev++) {
+                    const depth = i - prev;
+                    const targetScale = 1 - depth * 0.055;
+                    const targetDim = Math.min(0.52, depth * 0.18);
+                    bab4Tl.to(vcards[prev], {
+                        y: () => getBaseY() + prev * getStopStepY() - getRecoilY(depth),
+                        scale: targetScale,
+                        duration: 1,
+                        ease: 'none'
+                    }, segLabel);
+                    if (vcardDims[prev]) {
+                        bab4Tl.to(vcardDims[prev], {
+                            opacity: targetDim,
+                            duration: 1,
+                            ease: 'none'
+                        }, segLabel);
+                    }
+                }
+                bab4Tl.to({}, { duration: 0.18 });
+            }
         }
         // bab 5 DrawSVG garis menggambar menuju Our Member
         gsap.fromTo('#drawPath', { drawSVG: '0%' }, { drawSVG: '100%', ease: 'none',
@@ -1178,6 +1528,9 @@ onMounted(() => {
 });
 onUnmounted(() => {
     window.removeEventListener('keydown', handleKeyDown);
+    document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    videoIdleTimers.forEach((timer) => window.clearTimeout(timer));
+    videoIdleTimers.clear();
     hoverCleanups.splice(0).forEach((fn) => fn());
     stopAudioEngine();
     cancelAutoClose();
@@ -2156,6 +2509,10 @@ for (const [cl] of __VLS_getVForSourceType((__VLS_ctx.storyClusterList))) {
     for (const [p] of __VLS_getVForSourceType((cl.piguras))) {
         __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
             key: (p.id),
+            ...{ class: "c-pigura-exit" },
+            'data-pigura-exit': (p.id),
+        });
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
             ...{ class: "c-pigura-group" },
             'data-pigura': (p.id),
         });
@@ -2236,50 +2593,200 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "stack" },
 });
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "vcard" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.video, __VLS_intrinsicElements.video)({
-    autoplay: true,
-    muted: true,
-    loop: true,
-    playsinline: true,
-    src: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "vcard" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.video, __VLS_intrinsicElements.video)({
-    autoplay: true,
-    muted: true,
-    loop: true,
-    playsinline: true,
-    src: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "vcard" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.video, __VLS_intrinsicElements.video)({
-    autoplay: true,
-    muted: true,
-    loop: true,
-    playsinline: true,
-    src: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "vcard" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.video, __VLS_intrinsicElements.video)({
-    autoplay: true,
-    muted: true,
-    loop: true,
-    playsinline: true,
-    src: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({});
+for (const [vid] of __VLS_getVForSourceType((__VLS_ctx.bab4Videos))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.article, __VLS_intrinsicElements.article)({
+        key: (vid.id),
+        ...{ class: "vcard" },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ onPointerenter: (...[$event]) => {
+                __VLS_ctx.revealVideoControls(vid.id);
+            } },
+        ...{ onPointermove: (...[$event]) => {
+                __VLS_ctx.revealVideoControls(vid.id);
+            } },
+        ...{ onPointerleave: (...[$event]) => {
+                __VLS_ctx.hideVideoControlsOnLeave(vid.id);
+            } },
+        ...{ onClick: (...[$event]) => {
+                __VLS_ctx.toggleVideoPlay(vid.id);
+            } },
+        ref: ((el) => __VLS_ctx.setPlayerEl(vid.id, el)),
+        ...{ class: "vcard-player" },
+        ...{ class: ({
+                'is-playing': __VLS_ctx.videoStates[vid.id]?.isPlaying,
+                'is-controls-visible': __VLS_ctx.videoStates[vid.id]?.controlsVisible,
+                'is-fullscreen': __VLS_ctx.fullscreenVideoId === vid.id
+            }) },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.video, __VLS_intrinsicElements.video)({
+        ...{ onPlay: (...[$event]) => {
+                __VLS_ctx.onVideoPlayState(vid.id, true);
+            } },
+        ...{ onPause: (...[$event]) => {
+                __VLS_ctx.onVideoPlayState(vid.id, false);
+            } },
+        ...{ onEnded: (...[$event]) => {
+                __VLS_ctx.onVideoPlayState(vid.id, false);
+            } },
+        ...{ onLoadedmetadata: (...[$event]) => {
+                __VLS_ctx.onVideoLoadedMeta(vid.id, $event);
+            } },
+        ...{ onTimeupdate: (...[$event]) => {
+                __VLS_ctx.onVideoTimeUpdate(vid.id, $event);
+            } },
+        ref: ((el) => __VLS_ctx.setVideoEl(vid.id, el)),
+        loop: true,
+        playsinline: true,
+        preload: "metadata",
+        src: (vid.src),
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+        ...{ onClick: (...[$event]) => {
+                __VLS_ctx.toggleVideoPlay(vid.id);
+            } },
+        type: "button",
+        ...{ class: "vcard-center-btn" },
+        ...{ class: ({
+                'is-visible': !__VLS_ctx.videoStates[vid.id]?.isPlaying || __VLS_ctx.videoStates[vid.id]?.controlsVisible
+            }) },
+        'aria-label': (__VLS_ctx.videoStates[vid.id]?.isPlaying ? 'Jeda video' : 'Putar video'),
+    });
+    if (__VLS_ctx.videoStates[vid.id]?.isPlaying) {
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+            width: "26",
+            height: "26",
+            viewBox: "0 0 26 26",
+            fill: "none",
+            'aria-hidden': "true",
+        });
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.rect)({
+            x: "6.6",
+            y: "5.2",
+            width: "4.8",
+            height: "15.6",
+            rx: "2.4",
+            fill: "currentColor",
+        });
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.rect)({
+            x: "14.6",
+            y: "5.2",
+            width: "4.8",
+            height: "15.6",
+            rx: "2.4",
+            fill: "currentColor",
+        });
+    }
+    else {
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+            width: "26",
+            height: "26",
+            viewBox: "0 0 26 26",
+            fill: "none",
+            'aria-hidden': "true",
+        });
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+            d: "M8.8 7.1C8.8 5.5 10.6 4.5 12 5.3L20.1 10.2C21.5 11 21.5 13 20.1 13.8L12 18.7C10.6 19.5 8.8 18.5 8.8 16.9V7.1Z",
+            fill: "currentColor",
+        });
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+            d: "M12.2 7.5C13.6 8.3 15.1 9.2 16.4 10",
+            stroke: "var(--surface-dark)",
+            'stroke-width': "1.4",
+            'stroke-linecap': "round",
+            'stroke-opacity': "0.3",
+        });
+    }
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ onClick: () => { } },
+        ...{ class: "vcard-controls" },
+        ...{ class: ({ 'is-visible': (__VLS_ctx.videoStates[vid.id]?.isPlaying || __VLS_ctx.fullscreenVideoId === vid.id) && __VLS_ctx.videoStates[vid.id]?.controlsVisible }) },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+        ...{ class: "vcard-time" },
+    });
+    (__VLS_ctx.formatVideoTime(__VLS_ctx.videoStates[vid.id]?.currentTime ?? 0));
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ onPointerdown: (...[$event]) => {
+                __VLS_ctx.startVideoScrub(vid.id, $event);
+            } },
+        ...{ onPointermove: (...[$event]) => {
+                __VLS_ctx.moveVideoScrub(vid.id, $event);
+            } },
+        ...{ onPointerup: (...[$event]) => {
+                __VLS_ctx.endVideoScrub(vid.id, $event);
+            } },
+        ...{ onPointercancel: (...[$event]) => {
+                __VLS_ctx.endVideoScrub(vid.id, $event);
+            } },
+        ...{ class: "vcard-scrub" },
+        role: "slider",
+        tabindex: "0",
+        'aria-label': "Geser durasi video",
+        'aria-valuemin': (0),
+        'aria-valuemax': (Math.round(__VLS_ctx.videoStates[vid.id]?.duration ?? 0)),
+        'aria-valuenow': (Math.round(__VLS_ctx.videoStates[vid.id]?.currentTime ?? 0)),
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ class: "vcard-scrub-rail" },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ class: "vcard-scrub-fill" },
+        ...{ style: ({ width: __VLS_ctx.getVideoProgressPct(vid.id) + '%' }) },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ class: "vcard-scrub-thumb" },
+        ...{ style: ({ left: __VLS_ctx.getVideoProgressPct(vid.id) + '%' }) },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+        ...{ class: "vcard-time" },
+    });
+    (__VLS_ctx.formatVideoTime(__VLS_ctx.videoStates[vid.id]?.duration ?? 0));
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+        ...{ onClick: (...[$event]) => {
+                __VLS_ctx.toggleVideoFullscreen(vid.id);
+            } },
+        type: "button",
+        ...{ class: "vcard-fs-btn" },
+        'aria-label': (__VLS_ctx.fullscreenVideoId === vid.id ? 'Keluar layar penuh' : 'Perbesar video'),
+    });
+    if (__VLS_ctx.fullscreenVideoId === vid.id) {
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+            width: "18",
+            height: "18",
+            viewBox: "0 0 24 24",
+            fill: "none",
+            'aria-hidden': "true",
+        });
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+            d: "M9.5 4.5V7.5C9.5 8.6 8.6 9.5 7.5 9.5H4.5M14.5 4.5V7.5C14.5 8.6 15.4 9.5 16.5 9.5H19.5M9.5 19.5V16.5C9.5 15.4 8.6 14.5 7.5 14.5H4.5M14.5 19.5V16.5C14.5 15.4 15.4 14.5 16.5 14.5H19.5",
+            stroke: "currentColor",
+            'stroke-width': "2.4",
+            'stroke-linecap': "round",
+            'stroke-linejoin': "round",
+        });
+    }
+    else {
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+            width: "18",
+            height: "18",
+            viewBox: "0 0 24 24",
+            fill: "none",
+            'aria-hidden': "true",
+        });
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+            d: "M4.5 9.5V6.5C4.5 5.4 5.4 4.5 6.5 4.5H9.5M19.5 9.5V6.5C19.5 5.4 18.6 4.5 17.5 4.5H14.5M4.5 14.5V17.5C4.5 18.6 5.4 19.5 6.5 19.5H9.5M19.5 14.5V17.5C19.5 18.6 18.6 19.5 17.5 19.5H14.5",
+            stroke: "currentColor",
+            'stroke-width': "2.4",
+            'stroke-linecap': "round",
+            'stroke-linejoin': "round",
+        });
+    }
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ class: "vcard-dim" },
+        'aria-hidden': "true",
+    });
+}
 __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElements.section)({
     ...{ class: "bab5" },
     id: "bab5",
@@ -2407,6 +2914,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['story-exit-branch']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-cluster-exit']} */ ;
+/** @type {__VLS_StyleScopedClasses['c-pigura-exit']} */ ;
 /** @type {__VLS_StyleScopedClasses['c-pigura-group']} */ ;
 /** @type {__VLS_StyleScopedClasses['c-pigura-base']} */ ;
 /** @type {__VLS_StyleScopedClasses['c-pigura-edge']} */ ;
@@ -2418,9 +2926,17 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['bab4']} */ ;
 /** @type {__VLS_StyleScopedClasses['stack']} */ ;
 /** @type {__VLS_StyleScopedClasses['vcard']} */ ;
-/** @type {__VLS_StyleScopedClasses['vcard']} */ ;
-/** @type {__VLS_StyleScopedClasses['vcard']} */ ;
-/** @type {__VLS_StyleScopedClasses['vcard']} */ ;
+/** @type {__VLS_StyleScopedClasses['vcard-player']} */ ;
+/** @type {__VLS_StyleScopedClasses['vcard-center-btn']} */ ;
+/** @type {__VLS_StyleScopedClasses['vcard-controls']} */ ;
+/** @type {__VLS_StyleScopedClasses['vcard-time']} */ ;
+/** @type {__VLS_StyleScopedClasses['vcard-scrub']} */ ;
+/** @type {__VLS_StyleScopedClasses['vcard-scrub-rail']} */ ;
+/** @type {__VLS_StyleScopedClasses['vcard-scrub-fill']} */ ;
+/** @type {__VLS_StyleScopedClasses['vcard-scrub-thumb']} */ ;
+/** @type {__VLS_StyleScopedClasses['vcard-time']} */ ;
+/** @type {__VLS_StyleScopedClasses['vcard-fs-btn']} */ ;
+/** @type {__VLS_StyleScopedClasses['vcard-dim']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab5']} */ ;
 /** @type {__VLS_StyleScopedClasses['end']} */ ;
 var __VLS_dollars;
@@ -2442,6 +2958,23 @@ const __VLS_self = (await import('vue')).defineComponent({
             stampLines: stampLines,
             bab3StampLines: bab3StampLines,
             bab3CardsData: bab3CardsData,
+            bab4Videos: bab4Videos,
+            videoStates: videoStates,
+            fullscreenVideoId: fullscreenVideoId,
+            setVideoEl: setVideoEl,
+            setPlayerEl: setPlayerEl,
+            revealVideoControls: revealVideoControls,
+            hideVideoControlsOnLeave: hideVideoControlsOnLeave,
+            toggleVideoPlay: toggleVideoPlay,
+            onVideoPlayState: onVideoPlayState,
+            onVideoLoadedMeta: onVideoLoadedMeta,
+            onVideoTimeUpdate: onVideoTimeUpdate,
+            getVideoProgressPct: getVideoProgressPct,
+            startVideoScrub: startVideoScrub,
+            moveVideoScrub: moveVideoScrub,
+            endVideoScrub: endVideoScrub,
+            toggleVideoFullscreen: toggleVideoFullscreen,
+            formatVideoTime: formatVideoTime,
             isAmbiencePlaying: isAmbiencePlaying,
             toggleAmbience: toggleAmbience,
             toggleTrackPlay: toggleTrackPlay,

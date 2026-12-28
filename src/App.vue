@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { ScrollSmoother } from 'gsap/ScrollSmoother'
@@ -11,6 +11,7 @@ import { ambienceSources } from './ambience/sounds'
 import { storyLeadLetters, storyFinalS } from './stories/letters'
 import { storyClusters, buildPiguraData } from './stories/pigura'
 import { storyCaptions } from './stories/captions'
+import { bab4VideoList } from './videos/list'
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin)
 
 const isIsland = ref(false)
@@ -79,6 +80,187 @@ const bab3CardsData: Array<{ id: string; cls: string; src: string; ratio: string
     note: 'Sore terakhir di halaman, semua masih tertawa seperti biasa.'
   }
 ]
+const bab4Videos = bab4VideoList
+interface VideoPlayerState {
+  isPlaying: boolean
+  currentTime: number
+  duration: number
+  controlsVisible: boolean
+  isScrubbing: boolean
+}
+const videoStates = reactive<Record<string, VideoPlayerState>>(
+  Object.fromEntries(
+    bab4Videos.map((v) => [
+      v.id,
+      { isPlaying: false, currentTime: 0, duration: 0, controlsVisible: false, isScrubbing: false }
+    ])
+  )
+)
+const fullscreenVideoId = ref<string | null>(null)
+const videoElMap = new Map<string, HTMLVideoElement>()
+const playerElMap = new Map<string, HTMLElement>()
+const videoIdleTimers = new Map<string, number>()
+
+const setVideoEl = (id: string, el: unknown) => {
+  if (el instanceof HTMLVideoElement) videoElMap.set(id, el)
+  else videoElMap.delete(id)
+}
+const setPlayerEl = (id: string, el: unknown) => {
+  if (el instanceof HTMLElement) playerElMap.set(id, el)
+  else playerElMap.delete(id)
+}
+const clearVideoIdleTimer = (id: string) => {
+  const timer = videoIdleTimers.get(id)
+  if (timer !== undefined) {
+    window.clearTimeout(timer)
+    videoIdleTimers.delete(id)
+  }
+}
+const scheduleVideoIdleHide = (id: string) => {
+  clearVideoIdleTimer(id)
+  const st = videoStates[id]
+  if (!st || st.isScrubbing) return
+  const timer = window.setTimeout(() => {
+    videoIdleTimers.delete(id)
+    if (!st.isScrubbing) {
+      st.controlsVisible = false
+    }
+  }, 4000)
+  videoIdleTimers.set(id, timer)
+}
+const revealVideoControls = (id: string) => {
+  const st = videoStates[id]
+  if (!st || (!st.isPlaying && fullscreenVideoId.value !== id)) return
+  st.controlsVisible = true
+  scheduleVideoIdleHide(id)
+}
+const hideVideoControlsOnLeave = (id: string) => {
+  const st = videoStates[id]
+  if (!st || st.isScrubbing || fullscreenVideoId.value === id) return
+  clearVideoIdleTimer(id)
+  st.controlsVisible = false
+}
+const toggleVideoPlay = (id: string) => {
+  const vid = videoElMap.get(id)
+  const st = videoStates[id]
+  if (!vid || !st) return
+  if (vid.paused || vid.ended) {
+    videoElMap.forEach((otherVid, otherId) => {
+      if (otherId !== id && !otherVid.paused) {
+        otherVid.pause()
+      }
+    })
+    vid.play().catch(() => {})
+    revealVideoControls(id)
+  } else {
+    vid.pause()
+    clearVideoIdleTimer(id)
+    st.controlsVisible = true
+    scheduleVideoIdleHide(id)
+  }
+}
+const onVideoPlayState = (id: string, playing: boolean) => {
+  const st = videoStates[id]
+  if (!st) return
+  st.isPlaying = playing
+  if (playing) {
+    scheduleVideoIdleHide(id)
+  }
+}
+const onVideoLoadedMeta = (id: string, e: Event) => {
+  const vid = e.target as HTMLVideoElement
+  const st = videoStates[id]
+  if (st && Number.isFinite(vid.duration)) {
+    st.duration = vid.duration
+  }
+}
+const onVideoTimeUpdate = (id: string, e: Event) => {
+  const vid = e.target as HTMLVideoElement
+  const st = videoStates[id]
+  if (!st || st.isScrubbing) return
+  st.currentTime = vid.currentTime
+  if (Number.isFinite(vid.duration) && vid.duration > 0) {
+    st.duration = vid.duration
+  }
+}
+const getVideoProgressPct = (id: string) => {
+  const st = videoStates[id]
+  if (!st || !st.duration) return 0
+  return Math.max(0, Math.min(100, (st.currentTime / st.duration) * 100))
+}
+const seekVideoFromPointer = (id: string, e: PointerEvent) => {
+  const track = e.currentTarget as HTMLElement | null
+  const vid = videoElMap.get(id)
+  const st = videoStates[id]
+  if (!track || !vid || !st) return
+  const rect = track.getBoundingClientRect()
+  if (rect.width <= 0) return
+  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+  const dur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : st.duration
+  if (dur > 0) {
+    const nextTime = ratio * dur
+    vid.currentTime = nextTime
+    st.currentTime = nextTime
+  }
+}
+const startVideoScrub = (id: string, e: PointerEvent) => {
+  const track = e.currentTarget as HTMLElement | null
+  const st = videoStates[id]
+  if (!track || !st) return
+  e.stopPropagation()
+  track.setPointerCapture(e.pointerId)
+  st.isScrubbing = true
+  st.controlsVisible = true
+  clearVideoIdleTimer(id)
+  seekVideoFromPointer(id, e)
+}
+const moveVideoScrub = (id: string, e: PointerEvent) => {
+  const st = videoStates[id]
+  if (!st || !st.isScrubbing) return
+  e.stopPropagation()
+  seekVideoFromPointer(id, e)
+}
+const endVideoScrub = (id: string, e: PointerEvent) => {
+  const track = e.currentTarget as HTMLElement | null
+  const st = videoStates[id]
+  if (!st || !st.isScrubbing) return
+  e.stopPropagation()
+  if (track?.hasPointerCapture(e.pointerId)) {
+    track.releasePointerCapture(e.pointerId)
+  }
+  st.isScrubbing = false
+  scheduleVideoIdleHide(id)
+}
+const toggleVideoFullscreen = (id: string) => {
+  const player = playerElMap.get(id)
+  if (!player) return
+  if (document.fullscreenElement === player) {
+    document.exitFullscreen?.().catch(() => {})
+  } else {
+    player.requestFullscreen?.().catch(() => {})
+  }
+  revealVideoControls(id)
+}
+const handleFullscreenChange = () => {
+  const fsEl = document.fullscreenElement
+  let activeId: string | null = null
+  if (fsEl) {
+    playerElMap.forEach((el, id) => {
+      if (el === fsEl) activeId = id
+    })
+  }
+  fullscreenVideoId.value = activeId
+  if (activeId) {
+    revealVideoControls(activeId)
+  }
+}
+const formatVideoTime = (sec: number) => {
+  if (!Number.isFinite(sec) || sec <= 0) return '0:00'
+  const total = Math.floor(sec)
+  const m = Math.floor(total / 60)
+  const s = total % 60
+  return `${m}:${s < 10 ? '0' : ''}${s}`
+}
 const isAmbiencePlaying = ref(false)
 let ambienceEl: HTMLAudioElement | null = null
 
@@ -289,6 +471,7 @@ const getUiScale = () => Math.min(getViewportWidth() / REF_STAGE_W, window.inner
 
 onMounted(() => {
   window.addEventListener('keydown', handleKeyDown)
+  document.addEventListener('fullscreenchange', handleFullscreenChange)
   let removeRefreshInitListener: (() => void) | null = null
   let resizeRafId: number | null = null
   const syncRootViewportVars = () => {
@@ -298,6 +481,13 @@ onMounted(() => {
     rootStyle.setProperty('--vw', `${vw}px`)
     rootStyle.setProperty('--vh', `${vh}px`)
   }
+  // Ambil warna cerah & gelap proyek langsung dari elemen proyek tanpa menulis kode warna baru
+  const bodyStyles = window.getComputedStyle(document.body)
+  const cardShadeEl = document.querySelector('.card-shade') as HTMLElement | null
+  const lightSectionBg = bodyStyles.backgroundColor
+  const darkSectionBg = cardShadeEl ? window.getComputedStyle(cardShadeEl).backgroundColor : bodyStyles.color
+  document.documentElement.style.setProperty('--surface-light', lightSectionBg)
+  document.documentElement.style.setProperty('--surface-dark', darkSectionBg)
   let onLiveResizeSync: () => void = syncRootViewportVars
   const handleWindowResize = () => {
     if (resizeRafId !== null) return
@@ -590,12 +780,6 @@ if (track) {
 
   updateCards3D();
 }
-// bab 4 stacked cards, kartu video menumpuk dan yang lama mengecil
-document.querySelectorAll('.vcard').forEach((card,i,cards)=>{
-  if(i===cards.length-1)return;
-  gsap.to(card,{scale:.92,rotate:-1.5,y:()=>-14*getUiScale(),filter:'brightness(.75)',ease:'none',
-    scrollTrigger:{trigger:cards[i+1],start:'top bottom',end:'top top+=120',scrub:true,invalidateOnRefresh:true}});
-});
 
 // bab OUR STORIES: DrawSVG tulisan tangan -> S morph jadi pesawat kertas -> MotionPath + DrawSVG track + MorphSVG 7 checkpoint
 const storyTrackEl = document.querySelector('#storiesTrack') as SVGPathElement | null;
@@ -1301,6 +1485,204 @@ if (storyTrackEl && storyPlaneEl) {
   });
 
   syncKincirPlayback();
+
+  // Parallax exit cepat untuk Cluster 7 (#stories) saat masuk #bab4: font kiri-atas, tengah ke atas, kanan ke kanan-atas
+  const c7ExitMap: Record<string, { x: number; y: number }> = {
+    'c7-left': { x: -220, y: -420 },
+    'c7-top-left': { x: 0, y: -460 },
+    'c7-bottom-left': { x: 0, y: -420 },
+    'c7-top-right': { x: 220, y: -440 },
+    'c7-bottom-right': { x: 200, y: -400 }
+  };
+  Object.entries(c7ExitMap).forEach(([pid, vec]) => {
+    const el = document.querySelector(`.c-pigura-exit[data-pigura-exit="${pid}"]`) as SVGGElement | null;
+    if (!el) return;
+    gsap.set(el, { x: 0, y: 0, opacity: 1 });
+    gsap.fromTo(
+      el,
+      { x: 0, y: 0, opacity: 1 },
+      {
+        x: reduceStoryMotion ? 0 : vec.x,
+        y: reduceStoryMotion ? 0 : vec.y,
+        opacity: 0,
+        ease: 'power1.in',
+        immediateRender: false,
+        scrollTrigger: {
+          trigger: '#bab4',
+          start: 'top 98%',
+          end: 'top 32%',
+          scrub: true,
+          invalidateOnRefresh: true
+        }
+      }
+    );
+  });
+  const c7CaptionExit = document.querySelector('.story-caption-slot[data-cluster="7"] .story-caption-exit') as HTMLElement | null;
+  if (c7CaptionExit) {
+    gsap.fromTo(
+      c7CaptionExit,
+      { x: 0, y: 0, opacity: 1 },
+      {
+        x: () => (reduceStoryMotion ? 0 : -240 * getUiScale()),
+        y: () => (reduceStoryMotion ? 0 : -440 * getUiScale()),
+        opacity: 0,
+        ease: 'power1.in',
+        immediateRender: false,
+        scrollTrigger: {
+          trigger: '#bab4',
+          start: 'top 98%',
+          end: 'top 32%',
+          scrub: true,
+          invalidateOnRefresh: true
+        }
+      }
+    );
+  }
+}
+// Transisi background mulus dari #stories (cerah) ke #bab4 (gelap), identik seperti bab 2 -> bab 3
+gsap.fromTo(
+  'body, #smooth-wrapper',
+  { backgroundColor: lightSectionBg },
+  {
+    backgroundColor: darkSectionBg,
+    ease: 'none',
+    immediateRender: false,
+    scrollTrigger: {
+      trigger: '#bab4',
+      start: 'top 80%',
+      end: 'top 20%',
+      scrub: true
+    }
+  }
+);
+// bab 4 stacked cards: GSAP ScrollTrigger pin + scrub, kartu video landscape 16:9 naik bertumpuk berundak dengan efek recoil terdorong ke atas
+const bab4El = document.querySelector('#bab4') as HTMLElement | null;
+const vcards = Array.from(document.querySelectorAll('#bab4 .vcard')) as HTMLElement[];
+if (bab4El && vcards.length > 1) {
+  const vcardDims = vcards.map((card) => card.querySelector('.vcard-dim') as HTMLElement | null);
+  const getBaseY = () => 28 * getUiScale();
+  const getStopStepY = () => 6 * getUiScale();
+  const getRecoilY = (depth: number) => (depth === 1 ? 8 : depth === 2 ? 15 : 21) * getUiScale();
+  const getOffscreenY = () => window.innerHeight;
+
+  const pauseBab4VideoById = (id: string) => {
+    const vid = videoElMap.get(id);
+    if (vid && !vid.paused) {
+      vid.pause();
+    }
+    const st = videoStates[id];
+    if (st) {
+      st.controlsVisible = false;
+    }
+    clearVideoIdleTimer(id);
+  };
+
+  const syncBab4VideoPlayback = () => {
+    const bab4Rect = bab4El.getBoundingClientRect();
+    const isBab4Visible = bab4Rect.bottom > 60 && bab4Rect.top < window.innerHeight - 60;
+    const rects = vcards.map((el) => el.getBoundingClientRect());
+
+    bab4Videos.forEach((item, i) => {
+      if (fullscreenVideoId.value === item.id) return;
+      const vid = videoElMap.get(item.id);
+      if (!vid || vid.paused) return;
+
+      const r = rects[i];
+      const isOffscreen = !isBab4Visible || r.bottom <= 40 || r.top >= window.innerHeight * 0.9;
+      let isCoveredByUpperCard = false;
+      for (let j = i + 1; j < rects.length; j++) {
+        // Hanya stop otomatis jika kartu di atasnya sudah menutup hampir seluruh kartu ini (strip tipis atas saja)
+        if (rects[j].top <= r.top + r.height * 0.08) {
+          isCoveredByUpperCard = true;
+          break;
+        }
+      }
+      if (isOffscreen || isCoveredByUpperCard) {
+        pauseBab4VideoById(item.id);
+      }
+    });
+  };
+
+  vcards.forEach((card, i) => {
+    gsap.set(card, {
+      zIndex: i + 1,
+      transformOrigin: '50% 0%',
+      y: i === 0 ? getBaseY() : getOffscreenY(),
+      scale: 1,
+      force3D: true
+    });
+    if (vcardDims[i]) {
+      gsap.set(vcardDims[i], { opacity: 0 });
+    }
+  });
+
+  const bab4Tl = gsap.timeline({
+    scrollTrigger: {
+      trigger: bab4El,
+      start: 'top top',
+      end: () => '+=' + Math.round((vcards.length - 1) * 1.15 * REF_STAGE_H * getUiScale()),
+      scrub: true,
+      pin: true,
+      anticipatePin: 1,
+      invalidateOnRefresh: true,
+      onUpdate: syncBab4VideoPlayback,
+      onLeave: syncBab4VideoPlayback,
+      onLeaveBack: syncBab4VideoPlayback
+    }
+  });
+
+  bab4Tl.fromTo(
+    vcards[0],
+    { y: () => getBaseY() },
+    { y: () => getBaseY(), duration: 0.14, ease: 'none' }
+  );
+
+  for (let i = 1; i < vcards.length; i++) {
+    const segLabel = `card-${i}`;
+    bab4Tl.addLabel(segLabel);
+
+    bab4Tl.fromTo(
+      vcards[i],
+      { y: () => getOffscreenY() },
+      {
+        y: () => getBaseY() + i * getStopStepY(),
+        duration: 1,
+        ease: 'none'
+      },
+      segLabel
+    );
+
+    for (let prev = 0; prev < i; prev++) {
+      const depth = i - prev;
+      const targetScale = 1 - depth * 0.055;
+      const targetDim = Math.min(0.52, depth * 0.18);
+
+      bab4Tl.to(
+        vcards[prev],
+        {
+          y: () => getBaseY() + prev * getStopStepY() - getRecoilY(depth),
+          scale: targetScale,
+          duration: 1,
+          ease: 'none'
+        },
+        segLabel
+      );
+
+      if (vcardDims[prev]) {
+        bab4Tl.to(
+          vcardDims[prev],
+          {
+            opacity: targetDim,
+            duration: 1,
+            ease: 'none'
+          },
+          segLabel
+        );
+      }
+    }
+
+    bab4Tl.to({}, { duration: 0.18 });
+  }
 }
 // bab 5 DrawSVG garis menggambar menuju Our Member
 gsap.fromTo('#drawPath',{drawSVG:'0%'},{drawSVG:'100%',ease:'none',
@@ -1318,6 +1700,9 @@ gsap.fromTo('#drawPath',{drawSVG:'0%'},{drawSVG:'100%',ease:'none',
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown)
+  document.removeEventListener('fullscreenchange', handleFullscreenChange)
+  videoIdleTimers.forEach((timer) => window.clearTimeout(timer))
+  videoIdleTimers.clear()
   hoverCleanups.splice(0).forEach((fn) => fn())
   stopAudioEngine()
   cancelAutoClose()
@@ -1731,7 +2116,8 @@ onUnmounted(() => {
         :transform="`translate(${cl.cx}, ${cl.cy})`"
       >
         <g class="story-cluster-exit">
-        <g v-for="p in cl.piguras" :key="p.id" class="c-pigura-group" :data-pigura="p.id">
+        <g v-for="p in cl.piguras" :key="p.id" class="c-pigura-exit" :data-pigura-exit="p.id">
+        <g class="c-pigura-group" :data-pigura="p.id">
           <path
             class="c-pigura-base"
             d="M -38,-22 L 38,0 L -38,22 L -18,4 L 14,0 L -18,-4 Z"
@@ -1758,6 +2144,7 @@ onUnmounted(() => {
             :stroke-opacity="p.edgeOpacity"
             stroke-width="0.9"
           />
+        </g>
         </g>
         </g>
       </g>
@@ -1799,12 +2186,102 @@ onUnmounted(() => {
     </div>
   </div>
 </section>
-<section class="bab4" id="bab4"><div class="stack">
-<div class="vcard"><video autoplay muted loop playsinline src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"></video><span>VIDEO 01</span></div>
-<div class="vcard"><video autoplay muted loop playsinline src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"></video><span>VIDEO 02</span></div>
-<div class="vcard"><video autoplay muted loop playsinline src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"></video><span>VIDEO 03</span></div>
-<div class="vcard"><video autoplay muted loop playsinline src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"></video><span>VIDEO 04</span></div>
-</div></section>
+<section class="bab4" id="bab4">
+  <div class="stack">
+    <article
+      v-for="vid in bab4Videos"
+      :key="vid.id"
+      class="vcard"
+    >
+      <div
+        :ref="(el) => setPlayerEl(vid.id, el)"
+        class="vcard-player"
+        :class="{
+          'is-playing': videoStates[vid.id]?.isPlaying,
+          'is-controls-visible': videoStates[vid.id]?.controlsVisible,
+          'is-fullscreen': fullscreenVideoId === vid.id
+        }"
+        @pointerenter="revealVideoControls(vid.id)"
+        @pointermove="revealVideoControls(vid.id)"
+        @pointerleave="hideVideoControlsOnLeave(vid.id)"
+        @click="toggleVideoPlay(vid.id)"
+      >
+        <video
+          :ref="(el) => setVideoEl(vid.id, el)"
+          loop
+          playsinline
+          preload="metadata"
+          :src="vid.src"
+          @play="onVideoPlayState(vid.id, true)"
+          @pause="onVideoPlayState(vid.id, false)"
+          @ended="onVideoPlayState(vid.id, false)"
+          @loadedmetadata="onVideoLoadedMeta(vid.id, $event)"
+          @timeupdate="onVideoTimeUpdate(vid.id, $event)"
+        ></video>
+
+        <button
+          type="button"
+          class="vcard-center-btn"
+          :class="{
+            'is-visible': !videoStates[vid.id]?.isPlaying || videoStates[vid.id]?.controlsVisible
+          }"
+          :aria-label="videoStates[vid.id]?.isPlaying ? 'Jeda video' : 'Putar video'"
+          @click.stop="toggleVideoPlay(vid.id)"
+        >
+          <svg v-if="videoStates[vid.id]?.isPlaying" width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+            <rect x="6.6" y="5.2" width="4.8" height="15.6" rx="2.4" fill="currentColor"/>
+            <rect x="14.6" y="5.2" width="4.8" height="15.6" rx="2.4" fill="currentColor"/>
+          </svg>
+          <svg v-else width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+            <path d="M8.8 7.1C8.8 5.5 10.6 4.5 12 5.3L20.1 10.2C21.5 11 21.5 13 20.1 13.8L12 18.7C10.6 19.5 8.8 18.5 8.8 16.9V7.1Z" fill="currentColor"/>
+            <path d="M12.2 7.5C13.6 8.3 15.1 9.2 16.4 10" stroke="var(--surface-dark)" stroke-width="1.4" stroke-linecap="round" stroke-opacity="0.3"/>
+          </svg>
+        </button>
+
+        <div
+          class="vcard-controls"
+          :class="{ 'is-visible': (videoStates[vid.id]?.isPlaying || fullscreenVideoId === vid.id) && videoStates[vid.id]?.controlsVisible }"
+          @click.stop
+        >
+          <span class="vcard-time">{{ formatVideoTime(videoStates[vid.id]?.currentTime ?? 0) }}</span>
+          <div
+            class="vcard-scrub"
+            role="slider"
+            tabindex="0"
+            aria-label="Geser durasi video"
+            :aria-valuemin="0"
+            :aria-valuemax="Math.round(videoStates[vid.id]?.duration ?? 0)"
+            :aria-valuenow="Math.round(videoStates[vid.id]?.currentTime ?? 0)"
+            @pointerdown="startVideoScrub(vid.id, $event)"
+            @pointermove="moveVideoScrub(vid.id, $event)"
+            @pointerup="endVideoScrub(vid.id, $event)"
+            @pointercancel="endVideoScrub(vid.id, $event)"
+          >
+            <div class="vcard-scrub-rail">
+              <div class="vcard-scrub-fill" :style="{ width: getVideoProgressPct(vid.id) + '%' }"></div>
+              <div class="vcard-scrub-thumb" :style="{ left: getVideoProgressPct(vid.id) + '%' }"></div>
+            </div>
+          </div>
+          <span class="vcard-time">{{ formatVideoTime(videoStates[vid.id]?.duration ?? 0) }}</span>
+          <button
+            type="button"
+            class="vcard-fs-btn"
+            :aria-label="fullscreenVideoId === vid.id ? 'Keluar layar penuh' : 'Perbesar video'"
+            @click.stop="toggleVideoFullscreen(vid.id)"
+          >
+            <svg v-if="fullscreenVideoId === vid.id" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M9.5 4.5V7.5C9.5 8.6 8.6 9.5 7.5 9.5H4.5M14.5 4.5V7.5C14.5 8.6 15.4 9.5 16.5 9.5H19.5M9.5 19.5V16.5C9.5 15.4 8.6 14.5 7.5 14.5H4.5M14.5 19.5V16.5C14.5 15.4 15.4 14.5 16.5 14.5H19.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4.5 9.5V6.5C4.5 5.4 5.4 4.5 6.5 4.5H9.5M19.5 9.5V6.5C19.5 5.4 18.6 4.5 17.5 4.5H14.5M4.5 14.5V17.5C4.5 18.6 5.4 19.5 6.5 19.5H9.5M19.5 14.5V17.5C19.5 18.6 18.6 19.5 17.5 19.5H14.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="vcard-dim" aria-hidden="true"></div>
+    </article>
+  </div>
+</section>
 <section class="bab5" id="bab5">
 <svg viewBox="0 0 1000 520"><path id="drawPath" d="M120,60 C60,300 420,420 560,240 C680,90 420,60 520,300 C600,480 900,420 940,140" fill="none" stroke="#35d461" stroke-width="5" stroke-linecap="round"/></svg>
 <h2>Our Member</h2>
@@ -2034,11 +2511,156 @@ section{position:relative;overflow:hidden}
 .c6{width:calc(0.34 * var(--stage-w));aspect-ratio:16/10;transform:rotate(1deg)}
 .bab3 .stamp{right:calc(0.04 * var(--stage-w));bottom:calc(0.04 * var(--stage-h));background:transparent;color:#a89b8c}
 /* bab 4 stacked cards 4 video */
-.bab4{min-height:100vh;background:transparent;padding:calc(0.14 * var(--stage-h)) 0 calc(0.1 * var(--stage-h))}
-.stack{position:relative;width:calc(980 * var(--u));margin:0 auto}
-.vcard{position:sticky;top:16vh;aspect-ratio:16/9;border-radius:calc(22 * var(--u));overflow:hidden;box-shadow:0 calc(26 * var(--u)) calc(60 * var(--u)) rgba(43,38,32,.3);margin-bottom:calc(0.08 * var(--stage-h));background:#000}
-.vcard video{width:100%;height:100%;object-fit:cover;display:block}
-.vcard span{position:absolute;left:calc(22 * var(--u));bottom:calc(18 * var(--u));color:#fff;font-size:max(11px,calc(12 * var(--u)));letter-spacing:.2em}
+.bab4{position:relative;width:100%;height:100vh;background:transparent;overflow:hidden}
+.stack{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.vcard{
+  position:absolute;
+  width:min(calc(1000 * var(--u)),calc(var(--stage-w) * 0.68));
+  aspect-ratio:16/9;
+  border-radius:calc(20 * var(--u));
+  overflow:hidden;
+  background:var(--surface-dark);
+  border:1px solid color-mix(in srgb,var(--surface-light) 14%,transparent);
+  will-change:transform;
+  box-shadow:0 calc(20 * var(--u)) calc(48 * var(--u)) color-mix(in srgb,var(--surface-dark) 58%,transparent);
+}
+.vcard-player{position:relative;width:100%;height:100%;background:var(--surface-dark);cursor:pointer;user-select:none}
+.vcard-player.is-fullscreen{width:100vw;height:100vh;border-radius:0}
+.vcard-player.is-fullscreen.is-playing:not(.is-controls-visible){cursor:none}
+.vcard-player video{width:100%;height:100%;object-fit:cover;display:block}
+.vcard-player.is-fullscreen video{object-fit:contain}
+.vcard-center-btn{
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%) scale(.82);
+  width:max(58px,calc(72 * var(--u)));
+  height:max(58px,calc(72 * var(--u)));
+  border-radius:36%;
+  border:max(2px,calc(2.5 * var(--u))) solid color-mix(in srgb,var(--surface-light) 36%,transparent);
+  outline:max(2px,calc(2.5 * var(--u))) solid color-mix(in srgb,var(--surface-dark) 52%,transparent);
+  background:color-mix(in srgb,var(--surface-dark) 78%,transparent);
+  color:var(--surface-light);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:0;
+  cursor:pointer;
+  opacity:0;
+  pointer-events:none;
+  z-index:3;
+  box-shadow:0 calc(12 * var(--u)) calc(26 * var(--u)) color-mix(in srgb,var(--surface-dark) 48%,transparent);
+  transition:opacity .26s ease,transform .32s cubic-bezier(.16,1,.3,1),background .2s ease,border-radius .3s ease;
+}
+.vcard-center-btn.is-visible{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
+.vcard-center-btn:hover{
+  transform:translate(-50%,-50%) scale(1.1) rotate(-4deg);
+  border-radius:42%;
+  background:color-mix(in srgb,var(--surface-dark) 92%,transparent);
+}
+.vcard-center-btn:active{transform:translate(-50%,-50%) scale(.93) rotate(0deg)}
+.vcard-center-btn:focus-visible{outline:2px solid var(--surface-light);outline-offset:4px}
+.vcard-center-btn svg{width:max(24px,calc(28 * var(--u)));height:max(24px,calc(28 * var(--u)))}
+.vcard-controls{
+  position:absolute;
+  left:max(14px,calc(20 * var(--u)));
+  right:max(14px,calc(20 * var(--u)));
+  bottom:max(12px,calc(16 * var(--u)));
+  display:flex;
+  align-items:center;
+  gap:max(10px,calc(13 * var(--u)));
+  padding:max(7px,calc(9 * var(--u))) max(10px,calc(12 * var(--u))) max(7px,calc(9 * var(--u))) max(14px,calc(18 * var(--u)));
+  border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--surface-light) 20%,transparent);
+  background:color-mix(in srgb,var(--surface-dark) 80%,transparent);
+  backdrop-filter:blur(10px);
+  color:var(--surface-light);
+  opacity:0;
+  transform:translateY(calc(12 * var(--u))) scale(.96);
+  pointer-events:none;
+  z-index:3;
+  box-shadow:0 calc(10 * var(--u)) calc(24 * var(--u)) color-mix(in srgb,var(--surface-dark) 44%,transparent);
+  transition:opacity .26s ease,transform .3s cubic-bezier(.16,1,.3,1);
+}
+.vcard-controls.is-visible{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+.vcard-time{
+  font-size:max(11px,calc(12 * var(--u)));
+  font-variant-numeric:tabular-nums;
+  letter-spacing:.04em;
+  color:color-mix(in srgb,var(--surface-light) 90%,transparent);
+  flex-shrink:0;
+}
+.vcard-scrub{
+  position:relative;
+  flex:1;
+  height:max(24px,calc(28 * var(--u)));
+  display:flex;
+  align-items:center;
+  cursor:pointer;
+  touch-action:none;
+}
+.vcard-scrub:focus-visible{outline:2px solid var(--surface-light);outline-offset:2px;border-radius:999px}
+.vcard-scrub-rail{
+  position:relative;
+  width:100%;
+  height:max(5px,calc(6 * var(--u)));
+  border-radius:999px;
+  background:color-mix(in srgb,var(--surface-light) 24%,transparent);
+  transition:height .22s cubic-bezier(.16,1,.3,1);
+}
+.vcard-scrub:hover .vcard-scrub-rail{height:max(7px,calc(8 * var(--u)))}
+.vcard-scrub-fill{
+  position:absolute;
+  top:0;
+  left:0;
+  bottom:0;
+  border-radius:999px;
+  background:var(--surface-light);
+}
+.vcard-scrub-thumb{
+  position:absolute;
+  top:50%;
+  width:max(15px,calc(17 * var(--u)));
+  height:max(15px,calc(17 * var(--u)));
+  border-radius:50%;
+  background:var(--surface-light);
+  border:max(2px,calc(2.5 * var(--u))) solid var(--surface-dark);
+  transform:translate(-50%,-50%) scale(1);
+  box-shadow:0 2px 8px color-mix(in srgb,var(--surface-dark) 55%,transparent);
+  transition:transform .24s cubic-bezier(.16,1,.3,1);
+}
+.vcard-scrub-thumb::after{
+  content:'';
+  position:absolute;
+  top:50%;
+  left:50%;
+  width:max(4px,calc(5 * var(--u)));
+  height:max(4px,calc(5 * var(--u)));
+  border-radius:50%;
+  background:var(--surface-dark);
+  transform:translate(-50%,-50%);
+}
+.vcard-scrub:hover .vcard-scrub-thumb{transform:translate(-50%,-50%) scale(1.26)}
+.vcard-fs-btn{
+  width:max(32px,calc(36 * var(--u)));
+  height:max(32px,calc(36 * var(--u)));
+  border-radius:50%;
+  border:none;
+  background:color-mix(in srgb,var(--surface-light) 12%,transparent);
+  color:var(--surface-light);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:0;
+  flex-shrink:0;
+  cursor:pointer;
+  transition:background .2s ease,transform .26s cubic-bezier(.16,1,.3,1);
+}
+.vcard-fs-btn:hover{background:color-mix(in srgb,var(--surface-light) 22%,transparent);transform:scale(1.12) rotate(6deg)}
+.vcard-fs-btn:active{transform:scale(.92)}
+.vcard-fs-btn:focus-visible{outline:2px solid var(--surface-light);outline-offset:2px}
+.vcard-fs-btn svg{width:max(16px,calc(18 * var(--u)));height:max(16px,calc(18 * var(--u)))}
+.vcard-dim{position:absolute;inset:0;background:var(--surface-dark);opacity:0;pointer-events:none;z-index:4;will-change:opacity}
 /* bab OUR STORIES */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .stories{position:relative;background:transparent;color:#2b2620}
