@@ -9,6 +9,7 @@ import { MotionPathPlugin } from 'gsap/MotionPathPlugin'
 import { tracks, type Track } from './music/tracks'
 import { ambienceSources } from './ambience/sounds'
 import { storyLeadLetters, storyFinalS } from './stories/letters'
+import { cluster1Piguras, buildPiguraData } from './stories/pigura'
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin)
 
 const isIsland = ref(false)
@@ -160,8 +161,7 @@ const scheduleAutoClose = () => {
   }, 220)
 }
 
-const clampScroll = (v: number) => Math.max(0, v)
-void clampScroll
+const c1PiguraList = cluster1Piguras.map((p) => buildPiguraData(p))
 const hoverCleanups: Array<() => void> = []
 
 const handleKeyDown = (e: KeyboardEvent) => {
@@ -619,7 +619,24 @@ if (storyTrackEl && storyPlaneEl) {
   gsap.set(storyTrackEl, { drawSVG: `${ovPctStr} ${ovPctStr}`, opacity: 0 });
   if (storyTrackDashedEl) gsap.set(storyTrackDashedEl, { opacity: 0 });
   if (storyTrailMaskEl) gsap.set(storyTrailMaskEl, { drawSVG: '0% 0%' });
+  const c1PiguraGroups = Array.from(document.querySelectorAll('#story-cluster-1 .c1-pigura-group')) as SVGGElement[];
+  const c1PiguraBundles = c1PiguraList.map((pig, pi) => {
+    const group = c1PiguraGroups[pi];
+    const baseEl = group?.querySelector('.c1-pigura-base') as SVGPathElement | null;
+    const edgeEl = group?.querySelector('.c1-pigura-edge') as SVGPathElement | null;
+    const detailEls = group ? (Array.from(group.querySelectorAll('.c1-pigura-detail')) as SVGPathElement[]) : [];
+    const basePair = MorphSVGPlugin.normalizeStrings(planePathData, pig.rectD, {});
+    const itemPairs = pig.items.map((item) => MorphSVGPlugin.normalizeStrings(item.seedD, item.targetD, { shapeIndex: 0 }));
+    return { group, baseEl, edgeEl, detailEls, pig, basePair, itemPairs };
+  });
+
   gsap.set('#stories .story-frame', { opacity: 0, scale: 0.88, transformOrigin: 'center center' });
+  gsap.set(c1PiguraGroups, { opacity: 0 });
+  c1PiguraBundles.forEach(({ baseEl, edgeEl, detailEls, pig }) => {
+    if (baseEl) gsap.set(baseEl, { attr: { d: planePathData }, strokeWidth: 3.5, strokeOpacity: 1 });
+    if (edgeEl) gsap.set(edgeEl, { opacity: 0 });
+    detailEls.forEach((el, i) => gsap.set(el, { attr: { d: pig.items[i].seedD }, opacity: 0 }));
+  });
   gsap.set(storyPlaneEl, {
     attr: { d: centerSeedData },
     strokeWidth: 2.5,
@@ -898,68 +915,131 @@ if (storyTrackEl && storyPlaneEl) {
       }, '<');
     }
 
-    // 2. Stop di checkpoint: garis solid dipecah bertahap jadi garis putus-putus sambil menghabiskan diri masuk ke pesawat yang morphing jadi frame (tanpa titik sisa)
+    // 2. Stop di checkpoint: garis solid dipecah bertahap jadi garis putus-putus sambil menghabiskan diri masuk ke pesawat yang morphing jadi pigura
     const arriveSolidStart = Math.max(segStart, nextP - 0.046);
     const arriveDashStart = Math.max(segStart, arriveSolidStart - 0.012);
     const arriveProxy = { p: 0 };
 
-    storiesTl
-      .to(storyPlaneEl, {
-        rotation: 0,
-        duration: 0.15,
-        ease: 'power2.out'
-      })
-      .to(arriveProxy, {
-        p: 1,
-        duration: 0.52,
-        ease: 'power2.in',
-        onUpdate: () => {
-          const t = arriveProxy.p;
-          const curSolidStart = arriveSolidStart + (nextP - arriveSolidStart) * Math.min(1, t * 1.12);
-          const curDashStart = arriveDashStart + (nextP - arriveDashStart) * Math.pow(t, 1.35);
-          const hasSolid = nextP - curSolidStart > 0.001;
-          const hasDash = curSolidStart - curDashStart > 0.001;
+    storiesTl.to(storyPlaneEl, {
+      rotation: 0,
+      duration: 0.15,
+      ease: 'power2.out'
+    });
 
-          gsap.set(storyTrackEl, {
-            opacity: hasSolid ? 1 : 0,
-            drawSVG: `${(curSolidStart * 100).toFixed(2)}% ${(nextP * 100).toFixed(2)}%`
+    const morphStartT = Math.max(0, storiesTl.duration() - 0.15);
+
+    storiesTl.to(arriveProxy, {
+      p: 1,
+      duration: 0.52,
+      ease: 'power2.in',
+      onUpdate: () => {
+        const t = arriveProxy.p;
+        const curSolidStart = arriveSolidStart + (nextP - arriveSolidStart) * Math.min(1, t * 1.12);
+        const curDashStart = arriveDashStart + (nextP - arriveDashStart) * Math.pow(t, 1.35);
+        const hasSolid = nextP - curSolidStart > 0.001;
+        const hasDash = curSolidStart - curDashStart > 0.001;
+
+        gsap.set(storyTrackEl, {
+          opacity: hasSolid ? 1 : 0,
+          drawSVG: `${(curSolidStart * 100).toFixed(2)}% ${(nextP * 100).toFixed(2)}%`
+        });
+        if (storyTrailMaskEl && storyTrackDashedEl) {
+          gsap.set(storyTrackDashedEl, { opacity: hasDash ? 1 : 0 });
+          gsap.set(storyTrailMaskEl, {
+            drawSVG: `${(curDashStart * 100).toFixed(2)}% ${(curSolidStart * 100).toFixed(2)}%`
           });
-          if (storyTrailMaskEl && storyTrackDashedEl) {
-            gsap.set(storyTrackDashedEl, { opacity: hasDash ? 1 : 0 });
-            gsap.set(storyTrailMaskEl, {
-              drawSVG: `${(curDashStart * 100).toFixed(2)}% ${(curSolidStart * 100).toFixed(2)}%`
-            });
-          }
         }
-      }, '<')
-      .fromTo(storyPlaneEl,
-        { attr: { d: planePathData } },
-        {
-          morphSVG: { shape: frameCenterData, precompile: planeToFramePair },
-          duration: 0.6,
-          ease: 'power2.inOut',
-          immediateRender: false,
-          onComplete: () => toggleClusterExtras(idx, true),
-          onReverseComplete: () => toggleClusterExtras(idx, false)
-        },
-        '<'
-      );
+      }
+    }, morphStartT);
 
-    storiesTl
-      .set(mainFrameSelector, { opacity: 1 })
-      .set(storyPlaneEl, { opacity: 0 })
-      .to({}, { duration: 0.35 });
+    if (idx === 0) {
+      // Swapping atomik tepat di bentuk pesawat agar 0% bayangan transparan:
+      // 1) 3 garis pesawat mengembang simetris menjadi 3 kotak simetris (belakang -> tengah -> depan)
+      // 2) Tepat dari tepi & pusat masing-masing kotak, bingkai 3D & placeholder hijau mengekstrusi masuk secara geometris tanpa shadow & tanpa ghost fade
+      storiesTl
+        .fromTo(storyPlaneEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, morphStartT)
+        .fromTo(c1PiguraGroups, { opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, morphStartT);
+
+      c1PiguraBundles.forEach(({ baseEl, edgeEl, detailEls, pig, basePair, itemPairs }, pi) => {
+        const tA = morphStartT + pi * 0.025;
+        const tB = tA + 0.34;
+        if (baseEl) {
+          storiesTl
+            .fromTo(
+              baseEl,
+              { attr: { d: planePathData }, strokeWidth: 3.5, strokeOpacity: 1 },
+              {
+                morphSVG: { shape: pig.rectD, precompile: basePair },
+                duration: 0.34,
+                ease: 'power2.inOut',
+                immediateRender: false
+              },
+              tA
+            )
+            .fromTo(
+              baseEl,
+              { strokeWidth: 3.5, strokeOpacity: 1 },
+              { strokeWidth: 0, strokeOpacity: 0, duration: 0.14, ease: 'power1.out', immediateRender: false },
+              tB
+            );
+        }
+        if (edgeEl) {
+          storiesTl.fromTo(edgeEl, { opacity: 0 }, { opacity: 1, duration: 0.04, ease: 'none', immediateRender: false }, tB + 0.02);
+        }
+        detailEls.forEach((el, ki) => {
+          const item = pig.items[ki];
+          const isDetail = item.phaseGroup === 'detail';
+          const tItem = isDetail ? tB + 0.09 : tB;
+          const dur = item.phaseGroup === 'bg' ? 0.28 : isDetail ? 0.26 : 0.36;
+          storiesTl
+            .fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.001, ease: 'none', immediateRender: false }, tItem)
+            .fromTo(
+              el,
+              { attr: { d: item.seedD } },
+              {
+                morphSVG: { shape: item.targetD, precompile: itemPairs[ki] },
+                duration: dur,
+                ease: isDetail ? 'back.out(1.15)' : 'power2.out',
+                immediateRender: false
+              },
+              tItem
+            );
+        });
+      });
+
+      storiesTl.to({}, { duration: 0.35 }, morphStartT + 0.76);
+    } else {
+      storiesTl
+        .fromTo(storyPlaneEl,
+          { attr: { d: planePathData } },
+          {
+            morphSVG: { shape: frameCenterData, precompile: planeToFramePair },
+            duration: 0.6,
+            ease: 'power2.inOut',
+            immediateRender: false,
+            onComplete: () => toggleClusterExtras(idx, true),
+            onReverseComplete: () => toggleClusterExtras(idx, false)
+          },
+          morphStartT
+        );
+
+      storiesTl
+        .set(mainFrameSelector, { opacity: 1 })
+        .set(storyPlaneEl, { opacity: 0 })
+        .to({}, { duration: 0.35 });
+    }
 
     // 3. Scroll lanjut: pesawat muncul di jalur keluar kotak (mulai jejak baru dari outP)
     if (idx < checkpointProgress.length - 1) {
       const outP = Math.min(1, nextP + 0.018);
-      storiesTl
-        .set(storyPlaneEl, {
+      storiesTl.fromTo(
+        storyPlaneEl,
+        {
           attr: { d: planePathData },
           scale: 0.22,
           opacity: 0
-        })
-        .to(storyPlaneEl, {
+        },
+        {
           motionPath: {
             path: storyTrackEl,
             align: storyTrackEl,
@@ -971,8 +1051,10 @@ if (storyTrackEl && storyPlaneEl) {
           scale: 1,
           opacity: 1,
           duration: 0.22,
-          ease: 'back.out(1.6)'
-        });
+          ease: 'back.out(1.6)',
+          immediateRender: false
+        }
+      );
       prevP = outP;
     } else {
       prevP = nextP;
@@ -1353,11 +1435,36 @@ onUnmounted(() => {
         </g>
       </g>
 
-      <!-- 7 Checkpoint masing-masing berisi tepat 3 frame foto kosong tumpang tindih; frame utama di lapisan tengah (kotak kanan dinaikkan) -->
+      <!-- Checkpoint 1: Pesawat membuka simetris menjadi 3 kotak lalu bingkai 3D & placeholder hijau mengekstrusi mulus tanpa shadow & tanpa ghost transparan -->
       <g id="story-cluster-1" class="story-frame-wrap" transform="translate(320, 480)">
-        <path class="story-frame story-frame-extra" d="M -215,-160 L -45,-160 L -45,40 L -215,40 Z" />
-        <path class="story-frame story-frame-main" d="M -100,-110 L 100,-110 L 100,40 L -100,40 Z" />
-        <path class="story-frame story-frame-extra" d="M -175,10 L 5,10 L 5,180 L -175,180 Z" />
+        <g v-for="p in c1PiguraList" :key="p.id" class="c1-pigura-group" :data-pigura="p.id">
+          <path
+            class="c1-pigura-base"
+            d="M -38,-22 L 38,0 L -38,22 L -18,4 L 14,0 L -18,-4 Z"
+            fill="#f7f2e9"
+            stroke="#2b2620"
+            stroke-width="3.5"
+            stroke-linejoin="round"
+          />
+          <path
+            v-for="item in p.items"
+            :key="item.id"
+            :class="['c1-pigura-detail', 'phase-' + item.phaseGroup]"
+            :d="item.seedD"
+            :fill="item.fill"
+            :stroke="item.stroke || 'none'"
+            :stroke-opacity="item.strokeOpacity ?? 1"
+            :stroke-width="item.strokeWidth ?? 0"
+          />
+          <path
+            class="c1-pigura-edge"
+            :d="p.rectD"
+            fill="none"
+            :stroke="p.edgeStroke"
+            :stroke-opacity="p.edgeOpacity"
+            stroke-width="0.9"
+          />
+        </g>
       </g>
       <g id="story-cluster-2" class="story-frame-wrap" transform="translate(880, 900)">
         <path class="story-frame story-frame-extra" d="M 45,-160 L 215,-160 L 215,40 L 45,40 Z" />
