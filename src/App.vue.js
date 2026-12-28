@@ -27,6 +27,50 @@ const filteredTracks = computed(() => {
 const currentTrack = computed(() => tracks.find((t) => t.id === currentTrackId.value) ?? null);
 const stampLines = ['ordinary days,', 'laughter we keep'];
 const bab3StampLines = ['into the dark,', 'still laughing'];
+const bab3CardsData = [
+    {
+        id: 'c1',
+        cls: 'c1',
+        src: '/foto-1.jpg',
+        ratio: '16 / 10',
+        note: 'Lorong kelas jam istirahat, tawa yang selalu bikin lupa waktu.'
+    },
+    {
+        id: 'c2',
+        cls: 'c2',
+        src: '/foto-5.jpg',
+        ratio: '3 / 4',
+        note: 'Gerbang sekolah sore itu, langkah pelan sebelum pulang sendiri.'
+    },
+    {
+        id: 'c3',
+        cls: 'c3',
+        src: '/foto-4.jpg',
+        ratio: '4 / 3',
+        note: 'Meja kayu penuh coretan, tempat obrolan receh tak ada habisnya.'
+    },
+    {
+        id: 'c4',
+        cls: 'c4',
+        src: '/foto-2.jpg',
+        ratio: '16 / 9',
+        note: 'Tangga belakang yang hangat, duduk lama sambil menunggu hujan.'
+    },
+    {
+        id: 'c5',
+        cls: 'c5',
+        src: '/foto-3.jpg',
+        ratio: '4 / 3',
+        note: 'Tengah lapangan siang terik, tetap kumpul demi satu cerita lucu.'
+    },
+    {
+        id: 'c6',
+        cls: 'c6',
+        src: '/foto-3.jpg',
+        ratio: '16 / 10',
+        note: 'Sore terakhir di halaman, semua masih tertawa seperti biasa.'
+    }
+];
 const isAmbiencePlaying = ref(false);
 let ambienceEl = null;
 let audioEl = null;
@@ -1838,168 +1882,49 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     id: "track",
 });
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card c1" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-exit" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-enter" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-3d" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-flip" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-face card-front" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
-    src: "/foto-1.jpg",
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-shade" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-face card-back" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card c2" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-exit" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-enter" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-3d" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-flip" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-face card-front" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
-    src: "/foto-5.jpg",
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-shade" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-face card-back" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card c3" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-exit" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-enter" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-3d" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-flip" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-face card-front" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
-    src: "/foto-4.jpg",
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-shade" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-face card-back" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card c4" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-exit" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-enter" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-3d" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-flip" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-face card-front" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
-    src: "/foto-2.jpg",
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-shade" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-face card-back" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card c5" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-exit" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-enter" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-3d" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-flip" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-face card-front" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
-    src: "/foto-3.jpg",
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-shade" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-face card-back" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card c6" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-exit" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-enter" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-3d" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-flip" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-face card-front" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
-    src: "/foto-3.jpg",
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-shade" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "card-face card-back" },
-});
+for (const [item] of __VLS_getVForSourceType((__VLS_ctx.bab3CardsData))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        key: (item.id),
+        ...{ class: (['card', item.cls]) },
+        ...{ style: ({ aspectRatio: item.ratio }) },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ class: "card-exit" },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ class: "card-enter" },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ class: "card-3d" },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ class: "card-flip" },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ class: "card-face card-front" },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
+        src: (item.src),
+        alt: "",
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ class: "card-shade" },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ class: "card-face card-back" },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ class: "card-back-note" },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+        ...{ class: "card-back-rule" },
+        'aria-hidden': "true",
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.p, __VLS_intrinsicElements.p)({
+        ...{ class: "card-back-text" },
+    });
+    (item.note);
+}
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "stamp" },
     'aria-label': "into the dark, still laughing",
@@ -2442,8 +2367,6 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['stamp-line']} */ ;
 /** @type {__VLS_StyleScopedClasses['ch']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab3']} */ ;
-/** @type {__VLS_StyleScopedClasses['card']} */ ;
-/** @type {__VLS_StyleScopedClasses['c1']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-exit']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-enter']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-3d']} */ ;
@@ -2453,61 +2376,9 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['card-shade']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-face']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-back']} */ ;
-/** @type {__VLS_StyleScopedClasses['card']} */ ;
-/** @type {__VLS_StyleScopedClasses['c2']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-exit']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-enter']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-3d']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-flip']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-front']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-shade']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-back']} */ ;
-/** @type {__VLS_StyleScopedClasses['card']} */ ;
-/** @type {__VLS_StyleScopedClasses['c3']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-exit']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-enter']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-3d']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-flip']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-front']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-shade']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-back']} */ ;
-/** @type {__VLS_StyleScopedClasses['card']} */ ;
-/** @type {__VLS_StyleScopedClasses['c4']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-exit']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-enter']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-3d']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-flip']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-front']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-shade']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-back']} */ ;
-/** @type {__VLS_StyleScopedClasses['card']} */ ;
-/** @type {__VLS_StyleScopedClasses['c5']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-exit']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-enter']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-3d']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-flip']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-front']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-shade']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-back']} */ ;
-/** @type {__VLS_StyleScopedClasses['card']} */ ;
-/** @type {__VLS_StyleScopedClasses['c6']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-exit']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-enter']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-3d']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-flip']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-front']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-shade']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
-/** @type {__VLS_StyleScopedClasses['card-back']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-back-note']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-back-rule']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-back-text']} */ ;
 /** @type {__VLS_StyleScopedClasses['stamp']} */ ;
 /** @type {__VLS_StyleScopedClasses['stamp-line']} */ ;
 /** @type {__VLS_StyleScopedClasses['ch']} */ ;
@@ -2570,6 +2441,7 @@ const __VLS_self = (await import('vue')).defineComponent({
             currentTrack: currentTrack,
             stampLines: stampLines,
             bab3StampLines: bab3StampLines,
+            bab3CardsData: bab3CardsData,
             isAmbiencePlaying: isAmbiencePlaying,
             toggleAmbience: toggleAmbience,
             toggleTrackPlay: toggleTrackPlay,

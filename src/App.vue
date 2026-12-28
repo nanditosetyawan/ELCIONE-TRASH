@@ -35,6 +35,50 @@ const currentTrack = computed(
 
 const stampLines = ['ordinary days,', 'laughter we keep']
 const bab3StampLines = ['into the dark,', 'still laughing']
+const bab3CardsData: Array<{ id: string; cls: string; src: string; ratio: string; note: string }> = [
+  {
+    id: 'c1',
+    cls: 'c1',
+    src: '/foto-1.jpg',
+    ratio: '16 / 10',
+    note: 'Lorong kelas jam istirahat, tawa yang selalu bikin lupa waktu.'
+  },
+  {
+    id: 'c2',
+    cls: 'c2',
+    src: '/foto-5.jpg',
+    ratio: '3 / 4',
+    note: 'Gerbang sekolah sore itu, langkah pelan sebelum pulang sendiri.'
+  },
+  {
+    id: 'c3',
+    cls: 'c3',
+    src: '/foto-4.jpg',
+    ratio: '4 / 3',
+    note: 'Meja kayu penuh coretan, tempat obrolan receh tak ada habisnya.'
+  },
+  {
+    id: 'c4',
+    cls: 'c4',
+    src: '/foto-2.jpg',
+    ratio: '16 / 9',
+    note: 'Tangga belakang yang hangat, duduk lama sambil menunggu hujan.'
+  },
+  {
+    id: 'c5',
+    cls: 'c5',
+    src: '/foto-3.jpg',
+    ratio: '4 / 3',
+    note: 'Tengah lapangan siang terik, tetap kumpul demi satu cerita lucu.'
+  },
+  {
+    id: 'c6',
+    cls: 'c6',
+    src: '/foto-3.jpg',
+    ratio: '16 / 10',
+    note: 'Sore terakhir di halaman, semua masih tertawa seperti biasa.'
+  }
+]
 const isAmbiencePlaying = ref(false)
 let ambienceEl: HTMLAudioElement | null = null
 
@@ -1513,12 +1557,17 @@ onUnmounted(() => {
 </div>
 </section>
 <section class="bab3" id="bab3"><div id="track">
-<div class="card c1"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-1.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
-<div class="card c2"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-5.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
-<div class="card c3"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-4.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
-<div class="card c4"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-2.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
-<div class="card c5"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-3.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
-<div class="card c6"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-3.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
+<div v-for="item in bab3CardsData" :key="item.id" :class="['card', item.cls]" :style="{ aspectRatio: item.ratio }">
+  <div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip">
+    <div class="card-face card-front"><img :src="item.src" alt=""><div class="card-shade"></div></div>
+    <div class="card-face card-back">
+      <div class="card-back-note">
+        <span class="card-back-rule" aria-hidden="true"></span>
+        <p class="card-back-text">{{ item.note }}</p>
+      </div>
+    </div>
+  </div></div></div></div>
+</div>
 </div><div class="stamp" aria-label="into the dark, still laughing"><span v-for="(line, li) in bab3StampLines" :key="'b3-' + li" class="stamp-line"><span v-for="(ch, ci) in line" :key="ci" class="ch">{{ ch === ' ' ? '\u00A0' : ch }}</span></span></div></section>
 <section class="stories" id="stories">
   <h2 class="sr-only">Our Stories</h2>
@@ -1766,6 +1815,22 @@ onUnmounted(() => {
 </template>
 <style>
 @font-face { font-family:'Bagel Fat One'; src:url('/BagelFatOne-Regular.ttf'); font-weight:400; }
+@font-face {
+  font-family:'Kalam';
+  font-style:normal;
+  font-weight:400;
+  font-display:swap;
+  src:url('/fonts/kalam-400-latin-ext.woff2') format('woff2');
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family:'Kalam';
+  font-style:normal;
+  font-weight:400;
+  font-display:swap;
+  src:url('/fonts/kalam-400-latin.woff2') format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
 
 /* Keamanan viewport desktop (patokan 1520x731 CSS px = 1900x914 fisik @ 125% DPI, wajib untuk semua section saat ini & pengembangan selanjutnya) */
 :root{
@@ -1903,7 +1968,64 @@ section{position:relative;overflow:hidden}
 .card-face{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;backface-visibility:hidden;outline:1px solid transparent;box-shadow:0 calc(24 * var(--u)) calc(54 * var(--u)) rgba(0,0,0,.5)}
 .card-front img{display:block;width:100%;height:100%;object-fit:cover}
 .card-shade{position:absolute;inset:0;background:#17140f;opacity:0;pointer-events:none}
-.card-back{background:#ffffff;transform:rotateY(180deg)}
+.card-back{
+  transform:rotateY(180deg);
+  background-color:#fdfdfa;
+  background-image:linear-gradient(135deg,#ffffff 0%,#fdfdfa 45%,#f4f4ef 70%,#ffffff 100%);
+  box-shadow:
+    0 calc(24 * var(--u)) calc(54 * var(--u)) rgba(0,0,0,.5),
+    inset 0 0 0 1px #e3e3da,
+    inset 0 1px 0 rgba(255,255,255,.95),
+    inset 0 -1.5px 3px rgba(60,62,56,.09);
+}
+.card-back::before{
+  content:'';
+  position:absolute;
+  inset:0;
+  background-image:url('/photo-paper-backprint.svg');
+  background-size:calc(170 * var(--u)) calc(130 * var(--u));
+  background-repeat:repeat;
+  pointer-events:none;
+  z-index:1;
+}
+.card-back::after{
+  content:'';
+  position:absolute;
+  inset:0;
+  background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.35) 42%,rgba(255,255,255,.08) 55%,rgba(255,255,255,0) 100%);
+  pointer-events:none;
+  z-index:2;
+}
+.card-back-note{
+  position:absolute;
+  right:7%;
+  bottom:8%;
+  max-width:66%;
+  text-align:right;
+  z-index:3;
+  pointer-events:none;
+}
+.c2 .card-back-note{max-width:78%;bottom:7%}
+.card-back-rule{
+  display:block;
+  width:calc(28 * var(--u));
+  height:1px;
+  margin-left:auto;
+  margin-bottom:calc(8 * var(--u));
+  background:rgba(92,98,92,.32);
+}
+.card-back-text{
+  margin:0;
+  font-family:'Kalam',cursive;
+  font-weight:400;
+  font-size:max(12px,calc(15.5 * var(--u)));
+  line-height:1.45;
+  letter-spacing:.01em;
+  color:#433b33;
+  transform:rotate(-.8deg);
+  transform-origin:bottom right;
+  text-wrap:balance;
+}
 .c1{width:calc(0.36 * var(--stage-w));aspect-ratio:16/10;transform:rotate(-2deg)}
 .c2{width:calc(0.24 * var(--stage-w));aspect-ratio:3/4;transform:rotate(2deg)}
 .c3{width:calc(0.32 * var(--stage-w));aspect-ratio:4/3;transform:rotate(-1deg)}
