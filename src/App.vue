@@ -553,15 +553,7 @@ if (storyTrackEl && storyPlaneEl) {
   const planeEmergePair = MorphSVGPlugin.normalizeStrings(centerSeedData, planePathData, { shapeIndex: 0 });
 
   // 7 checkpoint pada kelokan kiri-kanan melandai, tiap checkpoint berisi cluster 3 frame tumpang tindih
-  const checkpoints = [
-    { x: 320, y: 480 },
-    { x: 880, y: 900 },
-    { x: 320, y: 1320 },
-    { x: 880, y: 1740 },
-    { x: 320, y: 2160 },
-    { x: 880, y: 2580 },
-    { x: 600, y: 3000 }
-  ];
+  const checkpoints = storyClusters.map((c) => ({ x: c.cx, y: c.cy }));
 
   // Cari progress (0..1) paling dekat di sepanjang path untuk tiap checkpoint
   const totalLen = storyTrackEl.getTotalLength();
@@ -671,8 +663,27 @@ if (storyTrackEl && storyPlaneEl) {
 
   const stageEl = document.querySelector('.stories-stage') as HTMLElement | null;
   const svgEl = document.querySelector('.stories-svg') as SVGSVGElement | null;
+  const storyDecorEl = document.querySelector('.stories-decor') as HTMLElement | null;
+  const storyKincirWrapEl = document.querySelector('.stories-kincir-wrap') as HTMLElement | null;
+  const storyKincirSpinEl = document.querySelector('.stories-kincir-spin') as HTMLElement | null;
   const storyCaptionsEl = document.querySelector('.stories-captions') as HTMLElement | null;
   const reduceStoryMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (storyDecorEl) {
+    gsap.set(storyDecorEl, { y: 0, force3D: true });
+  }
+  if (storyKincirWrapEl) {
+    gsap.set(storyKincirWrapEl, { opacity: 0, scale: reduceStoryMotion ? 1 : 0.92, transformOrigin: '50.12% 49.89%', force3D: true });
+  }
+  if (storyKincirSpinEl) {
+    gsap.set(storyKincirSpinEl, { transformOrigin: '50.12% 49.89%', rotation: 0, force3D: true });
+    gsap.to(storyKincirSpinEl, {
+      rotation: -360,
+      duration: 9,
+      ease: 'none',
+      repeat: -1,
+      force3D: true
+    });
+  }
   const storyCaptionMap = new Map<number, HTMLElement>();
   if (storyCaptionsEl) {
     gsap.set(storyCaptionsEl, { y: 0, force3D: true });
@@ -684,7 +695,7 @@ if (storyTrackEl && storyPlaneEl) {
       gsap.set(el, { opacity: 0, y: reduceStoryMotion ? 0 : 12, force3D: true });
     });
   }
-  const stageLayers = [svgEl, storyCaptionsEl].filter((el): el is SVGSVGElement | HTMLElement => el !== null);
+  const stageLayers = [svgEl, storyDecorEl, storyCaptionsEl].filter((el): el is SVGSVGElement | HTMLElement => el !== null);
   const getStageY = (svgY: number) => {
     if (!stageEl) return 0;
     const scale = stageEl.clientWidth / 1200;
@@ -899,6 +910,7 @@ if (storyTrackEl && storyPlaneEl) {
       );
     }
 
+    const segFlightStartT = idx === 0 ? 1.22 : storiesTl.duration();
     storiesTl
       .to(flightProxy, {
         t: 1,
@@ -932,6 +944,21 @@ if (storyTrackEl && storyPlaneEl) {
         duration: flightDur,
         ease: 'none'
       }, '<');
+    }
+
+    if (idx === 2 && storyKincirWrapEl) {
+      storiesTl.fromTo(
+        storyKincirWrapEl,
+        { opacity: 0, scale: reduceStoryMotion ? 1 : 0.92 },
+        {
+          opacity: 1,
+          scale: 1,
+          duration: 0.65,
+          ease: 'power2.out',
+          immediateRender: false
+        },
+        segFlightStartT + 0.2
+      );
     }
 
     // 2. Stop di checkpoint: garis solid dipecah bertahap jadi garis putus-putus sambil menghabiskan diri masuk ke pesawat yang morphing jadi pigura
@@ -1341,7 +1368,7 @@ onUnmounted(() => {
 <section class="stories" id="stories">
   <h2 class="sr-only">Our Stories</h2>
   <div class="stories-stage">
-    <svg class="stories-svg" viewBox="0 0 1200 3260" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
+    <svg class="stories-svg" viewBox="0 0 1200 3590" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
       <defs>
         <!-- Mask DrawSVG untuk jejak putus-putus di belakang bagian solid pesawat (mulai tepat di ujung trackHeadCurve 759,372) -->
         <mask id="trailDashMask">
@@ -1351,10 +1378,10 @@ onUnmounted(() => {
                C 636,427 476,467 320,480
                C 230,486 260,700 880,900
                C 960,945 940,1130 320,1320
-               C 230,1360 260,1550 880,1740
-               C 960,1780 940,1970 320,2160
-               C 230,2200 260,2390 880,2580
-               C 960,2620 820,2820 600,3000"
+               C 230,1370 260,1880 880,2070
+               C 960,2110 940,2300 320,2490
+               C 230,2530 260,2720 880,2910
+               C 960,2950 820,3150 600,3330"
             stroke="#fff"
             stroke-width="12"
             stroke-linecap="butt"
@@ -1381,10 +1408,10 @@ onUnmounted(() => {
            C 636,427 476,467 320,480
            C 230,486 260,700 880,900
            C 960,945 940,1130 320,1320
-           C 230,1360 260,1550 880,1740
-           C 960,1780 940,1970 320,2160
-           C 230,2200 260,2390 880,2580
-           C 960,2620 820,2820 600,3000"
+           C 230,1370 260,1880 880,2070
+           C 960,2110 940,2300 320,2490
+           C 230,2530 260,2720 880,2910
+           C 960,2950 820,3150 600,3330"
         stroke="#2b2620"
         stroke-width="2.5"
         stroke-dasharray="9 14"
@@ -1400,10 +1427,10 @@ onUnmounted(() => {
            C 636,427 476,467 320,480
            C 230,486 260,700 880,900
            C 960,945 940,1130 320,1320
-           C 230,1360 260,1550 880,1740
-           C 960,1780 940,1970 320,2160
-           C 230,2200 260,2390 880,2580
-           C 960,2620 820,2820 600,3000"
+           C 230,1370 260,1880 880,2070
+           C 960,2110 940,2300 320,2490
+           C 230,2530 260,2720 880,2910
+           C 960,2950 820,3150 600,3330"
         stroke="#2b2620"
         stroke-width="2.5"
         stroke-linecap="round"
@@ -1510,6 +1537,20 @@ onUnmounted(() => {
         stroke-linejoin="round"
       />
     </svg>
+    <div class="stories-decor" aria-hidden="true">
+      <div class="stories-kincir-wrap">
+        <div class="stories-kincir-spin">
+          <img
+            class="stories-kincir"
+            src="/kincir-merah.png"
+            alt=""
+            width="1402"
+            height="1402"
+            decoding="async"
+          />
+        </div>
+      </div>
+    </div>
     <ol class="stories-captions" aria-label="Our Stories chapters">
       <li
         v-for="cap in storyCaptions"
@@ -1695,7 +1736,11 @@ section{position:relative;overflow:hidden}
 .stories{position:relative;background:transparent;color:#2b2620}
 .stories-stage{position:relative;width:100%;height:100vh;overflow:hidden}
 .stories-svg{display:block;width:100%;height:auto;overflow:visible;will-change:transform}
-.stories-captions{position:absolute;top:0;left:0;width:100%;aspect-ratio:1200/3260;list-style:none;padding:0;margin:0;pointer-events:none;will-change:transform;z-index:2}
+.stories-decor{position:absolute;top:0;left:0;width:100%;aspect-ratio:1200/3590;pointer-events:none;overflow:hidden;will-change:transform;z-index:1}
+.stories-kincir-wrap{position:absolute;left:74.5%;top:36.49%;width:45%;aspect-ratio:1/1;transform-origin:50.12% 49.89%;will-change:transform,opacity}
+.stories-kincir-spin{width:100%;height:100%;transform-origin:50.12% 49.89%;will-change:transform}
+.stories-kincir{display:block;width:100%;height:100%;object-fit:contain;transform:scaleX(-1);transform-origin:50% 50%}
+.stories-captions{position:absolute;top:0;left:0;width:100%;aspect-ratio:1200/3590;list-style:none;padding:0;margin:0;pointer-events:none;will-change:transform;z-index:2}
 .story-caption-slot{position:absolute;will-change:opacity,transform}
 .story-caption{margin:0;font-family:'Bagel Fat One';font-weight:400;font-size:clamp(14px,3.9vw,76px);line-height:1.12;letter-spacing:.015em;color:#2b2620;transform:translateY(-50%)}
 .story-caption-line{display:block;white-space:nowrap}

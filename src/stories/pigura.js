@@ -45,10 +45,10 @@ export const storyClusters = [
     { clusterId: 1, cx: 320, cy: 480, piguras: cluster1Piguras },
     { clusterId: 2, cx: 880, cy: 900, piguras: cluster2Piguras },
     { clusterId: 3, cx: 320, cy: 1320, piguras: cluster3Piguras },
-    { clusterId: 4, cx: 880, cy: 1740, piguras: cluster4Piguras },
-    { clusterId: 5, cx: 320, cy: 2160, piguras: cluster5Piguras },
-    { clusterId: 6, cx: 880, cy: 2580, piguras: cluster6Piguras },
-    { clusterId: 7, cx: 600, cy: 3000, piguras: cluster7Piguras }
+    { clusterId: 4, cx: 880, cy: 2070, piguras: cluster4Piguras },
+    { clusterId: 5, cx: 320, cy: 2490, piguras: cluster5Piguras },
+    { clusterId: 6, cx: 880, cy: 2910, piguras: cluster6Piguras },
+    { clusterId: 7, cx: 600, cy: 3330, piguras: cluster7Piguras }
 ];
 const PALETTES = {
     besi: {

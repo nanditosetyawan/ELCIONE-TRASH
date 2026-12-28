@@ -502,15 +502,7 @@ onMounted(() => {
             const sUncurlPair = MorphSVGPlugin.normalizeStrings(storyFinalS.morphOpen, extendedHeadCurve, { shapeIndex: 0 });
             const planeEmergePair = MorphSVGPlugin.normalizeStrings(centerSeedData, planePathData, { shapeIndex: 0 });
             // 7 checkpoint pada kelokan kiri-kanan melandai, tiap checkpoint berisi cluster 3 frame tumpang tindih
-            const checkpoints = [
-                { x: 320, y: 480 },
-                { x: 880, y: 900 },
-                { x: 320, y: 1320 },
-                { x: 880, y: 1740 },
-                { x: 320, y: 2160 },
-                { x: 880, y: 2580 },
-                { x: 600, y: 3000 }
-            ];
+            const checkpoints = storyClusters.map((c) => ({ x: c.cx, y: c.cy }));
             // Cari progress (0..1) paling dekat di sepanjang path untuk tiap checkpoint
             const totalLen = storyTrackEl.getTotalLength();
             const sampleCount = 700;
@@ -631,8 +623,27 @@ onMounted(() => {
             });
             const stageEl = document.querySelector('.stories-stage');
             const svgEl = document.querySelector('.stories-svg');
+            const storyDecorEl = document.querySelector('.stories-decor');
+            const storyKincirWrapEl = document.querySelector('.stories-kincir-wrap');
+            const storyKincirSpinEl = document.querySelector('.stories-kincir-spin');
             const storyCaptionsEl = document.querySelector('.stories-captions');
             const reduceStoryMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (storyDecorEl) {
+                gsap.set(storyDecorEl, { y: 0, force3D: true });
+            }
+            if (storyKincirWrapEl) {
+                gsap.set(storyKincirWrapEl, { opacity: 0, scale: reduceStoryMotion ? 1 : 0.92, transformOrigin: '50.12% 49.89%', force3D: true });
+            }
+            if (storyKincirSpinEl) {
+                gsap.set(storyKincirSpinEl, { transformOrigin: '50.12% 49.89%', rotation: 0, force3D: true });
+                gsap.to(storyKincirSpinEl, {
+                    rotation: -360,
+                    duration: 9,
+                    ease: 'none',
+                    repeat: -1,
+                    force3D: true
+                });
+            }
             const storyCaptionMap = new Map();
             if (storyCaptionsEl) {
                 gsap.set(storyCaptionsEl, { y: 0, force3D: true });
@@ -644,7 +655,7 @@ onMounted(() => {
                     gsap.set(el, { opacity: 0, y: reduceStoryMotion ? 0 : 12, force3D: true });
                 });
             }
-            const stageLayers = [svgEl, storyCaptionsEl].filter((el) => el !== null);
+            const stageLayers = [svgEl, storyDecorEl, storyCaptionsEl].filter((el) => el !== null);
             const getStageY = (svgY) => {
                 if (!stageEl)
                     return 0;
@@ -807,6 +818,7 @@ onMounted(() => {
                         immediateRender: false
                     }, 1.23);
                 }
+                const segFlightStartT = idx === 0 ? 1.22 : storiesTl.duration();
                 storiesTl
                     .to(flightProxy, {
                     t: 1,
@@ -839,6 +851,15 @@ onMounted(() => {
                         duration: flightDur,
                         ease: 'none'
                     }, '<');
+                }
+                if (idx === 2 && storyKincirWrapEl) {
+                    storiesTl.fromTo(storyKincirWrapEl, { opacity: 0, scale: reduceStoryMotion ? 1 : 0.92 }, {
+                        opacity: 1,
+                        scale: 1,
+                        duration: 0.65,
+                        ease: 'power2.out',
+                        immediateRender: false
+                    }, segFlightStartT + 0.2);
                 }
                 // 2. Stop di checkpoint: garis solid dipecah bertahap jadi garis putus-putus sambil menghabiskan diri masuk ke pesawat yang morphing jadi pigura
                 const arriveSolidStart = Math.max(segStart, nextP - 0.046);
@@ -1857,7 +1878,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.d
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
     ...{ class: "stories-svg" },
-    viewBox: "0 0 1200 3260",
+    viewBox: "0 0 1200 3590",
     fill: "none",
     xmlns: "http://www.w3.org/2000/svg",
     preserveAspectRatio: "xMidYMin meet",
@@ -1869,7 +1890,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.mask, __VLS_intrinsicElements.
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     id: "storiesTrailMaskPath",
-    d: "\u004d\u0020\u0037\u0035\u0039\u002c\u0033\u0037\u0032\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0036\u0033\u0036\u002c\u0034\u0032\u0037\u0020\u0034\u0037\u0036\u002c\u0034\u0036\u0037\u0020\u0033\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0034\u0038\u0036\u0020\u0032\u0036\u0030\u002c\u0037\u0030\u0030\u0020\u0038\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0039\u0034\u0035\u0020\u0039\u0034\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0033\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0031\u0033\u0036\u0030\u0020\u0032\u0036\u0030\u002c\u0031\u0035\u0035\u0030\u0020\u0038\u0038\u0030\u002c\u0031\u0037\u0034\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0031\u0037\u0038\u0030\u0020\u0039\u0034\u0030\u002c\u0031\u0039\u0037\u0030\u0020\u0033\u0032\u0030\u002c\u0032\u0031\u0036\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0032\u0032\u0030\u0030\u0020\u0032\u0036\u0030\u002c\u0032\u0033\u0039\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0035\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0036\u0032\u0030\u0020\u0038\u0032\u0030\u002c\u0032\u0038\u0032\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0030\u0030\u0030",
+    d: "\u004d\u0020\u0037\u0035\u0039\u002c\u0033\u0037\u0032\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0036\u0033\u0036\u002c\u0034\u0032\u0037\u0020\u0034\u0037\u0036\u002c\u0034\u0036\u0037\u0020\u0033\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0034\u0038\u0036\u0020\u0032\u0036\u0030\u002c\u0037\u0030\u0030\u0020\u0038\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0039\u0034\u0035\u0020\u0039\u0034\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0033\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0031\u0033\u0037\u0030\u0020\u0032\u0036\u0030\u002c\u0031\u0038\u0038\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0030\u0037\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0031\u0031\u0030\u0020\u0039\u0034\u0030\u002c\u0032\u0033\u0030\u0030\u0020\u0033\u0032\u0030\u002c\u0032\u0034\u0039\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0032\u0035\u0033\u0030\u0020\u0032\u0036\u0030\u002c\u0032\u0037\u0032\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0039\u0031\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0039\u0035\u0030\u0020\u0038\u0032\u0030\u002c\u0033\u0031\u0035\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0033\u0033\u0030",
     stroke: "#fff",
     'stroke-width': "12",
     'stroke-linecap': "butt",
@@ -1896,7 +1917,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     id: "storiesTrackDashed",
-    d: "\u004d\u0020\u0037\u0035\u0039\u002c\u0033\u0037\u0032\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0036\u0033\u0036\u002c\u0034\u0032\u0037\u0020\u0034\u0037\u0036\u002c\u0034\u0036\u0037\u0020\u0033\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0034\u0038\u0036\u0020\u0032\u0036\u0030\u002c\u0037\u0030\u0030\u0020\u0038\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0039\u0034\u0035\u0020\u0039\u0034\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0033\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0031\u0033\u0036\u0030\u0020\u0032\u0036\u0030\u002c\u0031\u0035\u0035\u0030\u0020\u0038\u0038\u0030\u002c\u0031\u0037\u0034\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0031\u0037\u0038\u0030\u0020\u0039\u0034\u0030\u002c\u0031\u0039\u0037\u0030\u0020\u0033\u0032\u0030\u002c\u0032\u0031\u0036\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0032\u0032\u0030\u0030\u0020\u0032\u0036\u0030\u002c\u0032\u0033\u0039\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0035\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0036\u0032\u0030\u0020\u0038\u0032\u0030\u002c\u0032\u0038\u0032\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0030\u0030\u0030",
+    d: "\u004d\u0020\u0037\u0035\u0039\u002c\u0033\u0037\u0032\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0036\u0033\u0036\u002c\u0034\u0032\u0037\u0020\u0034\u0037\u0036\u002c\u0034\u0036\u0037\u0020\u0033\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0034\u0038\u0036\u0020\u0032\u0036\u0030\u002c\u0037\u0030\u0030\u0020\u0038\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0039\u0034\u0035\u0020\u0039\u0034\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0033\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0031\u0033\u0037\u0030\u0020\u0032\u0036\u0030\u002c\u0031\u0038\u0038\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0030\u0037\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0031\u0031\u0030\u0020\u0039\u0034\u0030\u002c\u0032\u0033\u0030\u0030\u0020\u0033\u0032\u0030\u002c\u0032\u0034\u0039\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0032\u0035\u0033\u0030\u0020\u0032\u0036\u0030\u002c\u0032\u0037\u0032\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0039\u0031\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0039\u0035\u0030\u0020\u0038\u0032\u0030\u002c\u0033\u0031\u0035\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0033\u0033\u0030",
     stroke: "#2b2620",
     'stroke-width': "2.5",
     'stroke-dasharray': "9 14",
@@ -1906,7 +1927,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     id: "storiesTrack",
-    d: "\u004d\u0020\u0037\u0035\u0039\u002c\u0033\u0037\u0032\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0036\u0033\u0036\u002c\u0034\u0032\u0037\u0020\u0034\u0037\u0036\u002c\u0034\u0036\u0037\u0020\u0033\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0034\u0038\u0036\u0020\u0032\u0036\u0030\u002c\u0037\u0030\u0030\u0020\u0038\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0039\u0034\u0035\u0020\u0039\u0034\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0033\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0031\u0033\u0036\u0030\u0020\u0032\u0036\u0030\u002c\u0031\u0035\u0035\u0030\u0020\u0038\u0038\u0030\u002c\u0031\u0037\u0034\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0031\u0037\u0038\u0030\u0020\u0039\u0034\u0030\u002c\u0031\u0039\u0037\u0030\u0020\u0033\u0032\u0030\u002c\u0032\u0031\u0036\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0032\u0032\u0030\u0030\u0020\u0032\u0036\u0030\u002c\u0032\u0033\u0039\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0035\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0036\u0032\u0030\u0020\u0038\u0032\u0030\u002c\u0032\u0038\u0032\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0030\u0030\u0030",
+    d: "\u004d\u0020\u0037\u0035\u0039\u002c\u0033\u0037\u0032\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0036\u0033\u0036\u002c\u0034\u0032\u0037\u0020\u0034\u0037\u0036\u002c\u0034\u0036\u0037\u0020\u0033\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0034\u0038\u0036\u0020\u0032\u0036\u0030\u002c\u0037\u0030\u0030\u0020\u0038\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0039\u0034\u0035\u0020\u0039\u0034\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0033\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0031\u0033\u0037\u0030\u0020\u0032\u0036\u0030\u002c\u0031\u0038\u0038\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0030\u0037\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0031\u0031\u0030\u0020\u0039\u0034\u0030\u002c\u0032\u0033\u0030\u0030\u0020\u0033\u0032\u0030\u002c\u0032\u0034\u0039\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0032\u0035\u0033\u0030\u0020\u0032\u0036\u0030\u002c\u0032\u0037\u0032\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0039\u0031\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0039\u0035\u0030\u0020\u0038\u0032\u0030\u002c\u0033\u0031\u0035\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0033\u0033\u0030",
     stroke: "#2b2620",
     'stroke-width': "2.5",
     'stroke-linecap': "round",
@@ -2057,6 +2078,24 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     stroke: "#2b2620",
     'stroke-width': "3.5",
     'stroke-linejoin': "round",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "stories-decor" },
+    'aria-hidden': "true",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "stories-kincir-wrap" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "stories-kincir-spin" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img)({
+    ...{ class: "stories-kincir" },
+    src: "/kincir-merah.png",
+    alt: "",
+    width: "1402",
+    height: "1402",
+    decoding: "async",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.ol, __VLS_intrinsicElements.ol)({
     ...{ class: "stories-captions" },
@@ -2313,6 +2352,10 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['c-pigura-group']} */ ;
 /** @type {__VLS_StyleScopedClasses['c-pigura-base']} */ ;
 /** @type {__VLS_StyleScopedClasses['c-pigura-edge']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories-decor']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories-kincir-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories-kincir-spin']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories-kincir']} */ ;
 /** @type {__VLS_StyleScopedClasses['stories-captions']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-caption-slot']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-caption']} */ ;

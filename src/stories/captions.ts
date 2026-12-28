@@ -14,7 +14,7 @@ export const storyCaptions: StoryCaptionSpec[] = [
     side: 'right',
     lines: ['Same desks,', 'louder mornings'],
     leftPct: 55.0,
-    topPct: 15.37,
+    topPct: 13.96,
     widthPct: 36.0,
     align: 'left'
   },
@@ -23,7 +23,7 @@ export const storyCaptions: StoryCaptionSpec[] = [
     side: 'left',
     lines: ['Notes passed', 'under the bell'],
     leftPct: 5.0,
-    topPct: 28.08,
+    topPct: 25.5,
     widthPct: 36.0,
     align: 'right'
   },
@@ -31,8 +31,8 @@ export const storyCaptions: StoryCaptionSpec[] = [
     clusterId: 3,
     side: 'right',
     lines: ['Rainy waits', 'by the gate'],
-    leftPct: 55.0,
-    topPct: 41.17,
+    leftPct: 49.5,
+    topPct: 37.38,
     widthPct: 36.0,
     align: 'left'
   },
@@ -41,7 +41,7 @@ export const storyCaptions: StoryCaptionSpec[] = [
     side: 'left',
     lines: ['Staying late', 'in empty halls'],
     leftPct: 5.0,
-    topPct: 53.96,
+    topPct: 58.19,
     widthPct: 36.0,
     align: 'right'
   },
@@ -50,7 +50,7 @@ export const storyCaptions: StoryCaptionSpec[] = [
     side: 'right',
     lines: ['Every shortcut', 'home together'],
     leftPct: 55.0,
-    topPct: 66.9,
+    topPct: 69.94,
     widthPct: 36.0,
     align: 'left'
   },
@@ -59,7 +59,7 @@ export const storyCaptions: StoryCaptionSpec[] = [
     side: 'left',
     lines: ['Amber skies,', 'slow goodbyes'],
     leftPct: 5.0,
-    topPct: 79.79,
+    topPct: 81.64,
     widthPct: 36.0,
     align: 'right'
   },
@@ -68,7 +68,7 @@ export const storyCaptions: StoryCaptionSpec[] = [
     side: 'left',
     lines: ['Still us,', 'all along'],
     leftPct: 4.0,
-    topPct: 97.6,
+    topPct: 97.83,
     widthPct: 23.0,
     align: 'right'
   }
