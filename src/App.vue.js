@@ -11,6 +11,7 @@ import { storyLeadLetters, storyFinalS } from './stories/letters';
 import { storyClusters, buildPiguraData } from './stories/pigura';
 import { storyCaptions } from './stories/captions';
 import { bab4VideoList } from './videos/list';
+import { videoTitleLetters } from './videos/letters';
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin);
 const isIsland = ref(false);
 const isHidden = ref(false);
@@ -138,6 +139,8 @@ const toggleVideoPlay = (id) => {
                 otherVid.pause();
             }
         });
+        vid.muted = false;
+        vid.volume = 1;
         vid.play().catch(() => { });
         revealVideoControls(id);
     }
@@ -154,8 +157,14 @@ const onVideoPlayState = (id, playing) => {
         return;
     st.isPlaying = playing;
     if (playing) {
+        const vid = videoElMap.get(id);
+        if (vid) {
+            vid.muted = false;
+            vid.volume = 1;
+        }
         scheduleVideoIdleHide(id);
     }
+    syncNavbarMusicVolume();
 };
 const onVideoLoadedMeta = (id, e) => {
     const vid = e.target;
@@ -266,16 +275,44 @@ const isAmbiencePlaying = ref(false);
 let ambienceEl = null;
 let audioEl = null;
 let closeDelayTimer = null;
-const syncNavbarMusicVolume = () => {
+const syncNavbarMusicVolume = (immediate = false) => {
+    const hasPlayingVideo = Object.values(videoStates).some((s) => s.isPlaying);
+    const targetMusicVol = hasPlayingVideo ? 0.06 : isAmbiencePlaying.value ? 0.18 : 1;
+    const targetAmbienceVol = hasPlayingVideo ? 0.06 : 0.85;
     if (audioEl) {
-        audioEl.volume = isAmbiencePlaying.value ? 0.18 : 1;
+        gsap.killTweensOf(audioEl);
+        if (immediate) {
+            audioEl.volume = targetMusicVol;
+        }
+        else {
+            gsap.to(audioEl, {
+                volume: targetMusicVol,
+                duration: hasPlayingVideo ? 0.35 : 0.45,
+                ease: 'power2.out',
+                overwrite: 'auto'
+            });
+        }
+    }
+    if (ambienceEl) {
+        gsap.killTweensOf(ambienceEl);
+        if (immediate) {
+            ambienceEl.volume = targetAmbienceVol;
+        }
+        else {
+            gsap.to(ambienceEl, {
+                volume: targetAmbienceVol,
+                duration: hasPlayingVideo ? 0.35 : 0.45,
+                ease: 'power2.out',
+                overwrite: 'auto'
+            });
+        }
     }
 };
 const toggleAmbience = () => {
     isAmbiencePlaying.value = !isAmbiencePlaying.value;
-    syncNavbarMusicVolume();
     const src = ambienceSources[0];
     if (!src) {
+        syncNavbarMusicVolume();
         return;
     }
     if (isAmbiencePlaying.value) {
@@ -286,11 +323,12 @@ const toggleAmbience = () => {
                 syncNavbarMusicVolume();
             };
         }
-        ambienceEl.volume = 0.85;
+        syncNavbarMusicVolume(true);
         ambienceEl.play().catch(() => { });
     }
     else if (ambienceEl) {
         ambienceEl.pause();
+        syncNavbarMusicVolume();
     }
 };
 const stopAudioEngine = () => {
@@ -339,7 +377,7 @@ const startTrackAudio = (track) => {
         audioEl.currentTime = 0;
     }
     audioEl.onended = () => advanceNextTrack(track);
-    syncNavbarMusicVolume();
+    syncNavbarMusicVolume(true);
     audioEl.play().catch(() => { });
 };
 const toggleTrackPlay = (track) => {
@@ -1482,7 +1520,7 @@ onMounted(() => {
                 gsap.set(card, {
                     zIndex: i + 1,
                     transformOrigin: '50% 0%',
-                    y: i === 0 ? getBaseY() : getOffscreenY(),
+                    y: getOffscreenY(),
                     scale: 1,
                     force3D: true
                 });
@@ -1490,11 +1528,53 @@ onMounted(() => {
                     gsap.set(vcardDims[i], { opacity: 0 });
                 }
             });
+            // Judul SEE VIDEO: gambar outline -> fill sempurna sebelum pin, lalu keluar cepat 2 arah kiri->kanan sambil Video 1 naik menimpa
+            const bab4IntroWrapEl = bab4El.querySelector('#bab4TitleGroup .bab4-intro-wrap');
+            const bab4ExitWrapEl = bab4El.querySelector('#bab4TitleGroup .bab4-exit-wrap');
+            const bab4IntroStrokeEls = Array.from(bab4El.querySelectorAll('#bab4TitleGroup .bab4-intro-stroke'));
+            const bab4IntroFillEls = Array.from(bab4El.querySelectorAll('#bab4TitleGroup .bab4-intro-fill'));
+            const bab4ExitFillEls = Array.from(bab4El.querySelectorAll('#bab4TitleGroup .bab4-exit-fill'));
+            const bab4ExitLetterEls = Array.from(bab4El.querySelectorAll('#bab4TitleGroup .bab4-exit-letter')).map((g) => Array.from(g.querySelectorAll('.bab4-exit-branch')));
+            if (bab4IntroWrapEl)
+                gsap.set(bab4IntroWrapEl, { opacity: 1 });
+            if (bab4ExitWrapEl)
+                gsap.set(bab4ExitWrapEl, { opacity: 0 });
+            gsap.set(bab4IntroStrokeEls, { drawSVG: '0% 0%', opacity: 0 });
+            gsap.set(bab4IntroFillEls, { opacity: 0 });
+            gsap.set(bab4ExitFillEls, { opacity: 1 });
+            bab4ExitLetterEls.forEach((branches) => {
+                gsap.set(branches, { drawSVG: '0% 100%', opacity: 1 });
+            });
+            if (bab4IntroStrokeEls.length) {
+                const bab4IntroTl = gsap.timeline({
+                    scrollTrigger: {
+                        trigger: bab4El,
+                        start: 'top 46%',
+                        end: 'top top',
+                        scrub: true
+                    }
+                });
+                bab4IntroTl
+                    .to(bab4IntroStrokeEls, {
+                    opacity: 1,
+                    drawSVG: '0% 100%',
+                    stagger: 0.08,
+                    duration: 0.34,
+                    ease: 'none'
+                })
+                    .to(bab4IntroFillEls, {
+                    opacity: 1,
+                    stagger: 0.075,
+                    duration: 0.24,
+                    ease: 'power1.out'
+                }, 0.22)
+                    .to({}, { duration: 0.05 });
+            }
             const bab4Tl = gsap.timeline({
                 scrollTrigger: {
                     trigger: bab4El,
                     start: 'top top',
-                    end: () => '+=' + Math.round((vcards.length - 1) * 1.15 * REF_STAGE_H * getUiScale()),
+                    end: () => '+=' + Math.round(vcards.length * 1.12 * REF_STAGE_H * getUiScale()),
                     scrub: true,
                     pin: true,
                     anticipatePin: 1,
@@ -1504,7 +1584,23 @@ onMounted(() => {
                     onLeaveBack: syncBab4VideoPlayback
                 }
             });
-            bab4Tl.fromTo(vcards[0], { y: () => getBaseY() }, { y: () => getBaseY(), duration: 0.14, ease: 'none' });
+            // Diam sebentar di SEE VIDEO yang sudah sempurna, lalu saat scroll lagi Video 1 naik menimpa & teks out lebih cepat
+            bab4Tl.to({}, { duration: 0.04 });
+            if (bab4ExitWrapEl) {
+                bab4Tl.fromTo(bab4ExitWrapEl, { opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, 0.025);
+            }
+            if (bab4IntroWrapEl) {
+                bab4Tl.fromTo(bab4IntroWrapEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, 0.026);
+            }
+            bab4Tl.fromTo(bab4ExitFillEls, { opacity: 1 }, { opacity: 0, stagger: 0.008, duration: 0.055, ease: 'power1.in', immediateRender: false }, 0.04);
+            bab4ExitLetterEls.forEach((branches, i) => {
+                const tStart = 0.075 + i * 0.024;
+                bab4Tl
+                    .fromTo(branches, { drawSVG: '0% 100%' }, { drawSVG: '100% 100%', duration: 0.17, ease: 'power1.inOut', immediateRender: false }, tStart)
+                    .fromTo(branches, { opacity: 1 }, { opacity: 0, duration: 0.004, immediateRender: false }, tStart + 0.166);
+            });
+            bab4Tl.fromTo(vcards[0], { y: () => getOffscreenY() }, { y: () => getBaseY(), duration: 0.54, ease: 'none' }, 0.04);
+            bab4Tl.to({}, { duration: 0.14 });
             for (let i = 1; i < vcards.length; i++) {
                 const segLabel = `card-${i}`;
                 bab4Tl.addLabel(segLabel);
@@ -1575,10 +1671,12 @@ onUnmounted(() => {
     stopAudioEngine();
     cancelAutoClose();
     if (audioEl) {
+        gsap.killTweensOf(audioEl);
         audioEl.src = '';
         audioEl = null;
     }
     if (ambienceEl) {
+        gsap.killTweensOf(ambienceEl);
         ambienceEl.pause();
         ambienceEl.src = '';
         ambienceEl = null;
@@ -2631,6 +2729,71 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
     ...{ class: "bab4" },
     id: "bab4",
 });
+__VLS_asFunctionalElement(__VLS_intrinsicElements.h2, __VLS_intrinsicElements.h2)({
+    ...{ class: "sr-only" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+    ...{ class: "bab4-title-svg" },
+    viewBox: "0 0 1200 320",
+    fill: "none",
+    xmlns: "http://www.w3.org/2000/svg",
+    'aria-hidden': "true",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+    id: "bab4TitleGroup",
+    stroke: "#2b2620",
+    'stroke-width': "3",
+    'stroke-linecap': "round",
+    'stroke-linejoin': "round",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+    ...{ class: "bab4-intro-wrap" },
+});
+for (const [item, li] of __VLS_getVForSourceType((__VLS_ctx.videoTitleLetters))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+        key: ('b4if-' + li),
+        ...{ class: "bab4-intro-fill" },
+        d: (item.fillD),
+        fill: "#2b2620",
+        'fill-rule': "evenodd",
+        stroke: "none",
+    });
+}
+for (const [item, li] of __VLS_getVForSourceType((__VLS_ctx.videoTitleLetters))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+        key: ('b4is-' + li),
+        ...{ class: "bab4-intro-stroke" },
+        d: (item.fillD),
+        fill: "none",
+    });
+}
+__VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+    ...{ class: "bab4-exit-wrap" },
+});
+for (const [item, li] of __VLS_getVForSourceType((__VLS_ctx.videoTitleLetters))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+        key: ('b4ef-' + li),
+        ...{ class: "bab4-exit-fill" },
+        d: (item.fillD),
+        fill: "#2b2620",
+        'fill-rule': "evenodd",
+        stroke: "none",
+    });
+}
+for (const [item, li] of __VLS_getVForSourceType((__VLS_ctx.videoTitleLetters))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+        key: ('b4el-' + li),
+        ...{ class: "bab4-exit-letter" },
+    });
+    for (const [b, bi] of __VLS_getVForSourceType((item.branches))) {
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+            key: ('b4eb-' + li + '-' + bi),
+            ...{ class: "bab4-exit-branch" },
+            d: (b),
+            fill: "none",
+        });
+    }
+}
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "stack" },
 });
@@ -3032,6 +3195,15 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElement
 /** @type {__VLS_StyleScopedClasses['story-caption']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-caption-line']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab4']} */ ;
+/** @type {__VLS_StyleScopedClasses['sr-only']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab4-title-svg']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab4-intro-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab4-intro-fill']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab4-intro-stroke']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab4-exit-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab4-exit-fill']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab4-exit-letter']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab4-exit-branch']} */ ;
 /** @type {__VLS_StyleScopedClasses['stack']} */ ;
 /** @type {__VLS_StyleScopedClasses['vcard']} */ ;
 /** @type {__VLS_StyleScopedClasses['vcard-player']} */ ;
@@ -3070,6 +3242,7 @@ const __VLS_self = (await import('vue')).defineComponent({
             storyLeadLetters: storyLeadLetters,
             storyFinalS: storyFinalS,
             storyCaptions: storyCaptions,
+            videoTitleLetters: videoTitleLetters,
             isIsland: isIsland,
             isHidden: isHidden,
             isMusicOpen: isMusicOpen,

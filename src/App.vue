@@ -12,6 +12,7 @@ import { storyLeadLetters, storyFinalS } from './stories/letters'
 import { storyClusters, buildPiguraData } from './stories/pigura'
 import { storyCaptions } from './stories/captions'
 import { bab4VideoList } from './videos/list'
+import { videoTitleLetters } from './videos/letters'
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin)
 
 const isIsland = ref(false)
@@ -150,6 +151,8 @@ const toggleVideoPlay = (id: string) => {
         otherVid.pause()
       }
     })
+    vid.muted = false
+    vid.volume = 1
     vid.play().catch(() => {})
     revealVideoControls(id)
   } else {
@@ -164,8 +167,14 @@ const onVideoPlayState = (id: string, playing: boolean) => {
   if (!st) return
   st.isPlaying = playing
   if (playing) {
+    const vid = videoElMap.get(id)
+    if (vid) {
+      vid.muted = false
+      vid.volume = 1
+    }
     scheduleVideoIdleHide(id)
   }
+  syncNavbarMusicVolume()
 }
 const onVideoLoadedMeta = (id: string, e: Event) => {
   const vid = e.target as HTMLVideoElement
@@ -267,18 +276,46 @@ let ambienceEl: HTMLAudioElement | null = null
 let audioEl: HTMLAudioElement | null = null
 let closeDelayTimer: number | null = null
 
-const syncNavbarMusicVolume = () => {
+const syncNavbarMusicVolume = (immediate = false) => {
+  const hasPlayingVideo = Object.values(videoStates).some((s) => s.isPlaying)
+  const targetMusicVol = hasPlayingVideo ? 0.06 : isAmbiencePlaying.value ? 0.18 : 1
+  const targetAmbienceVol = hasPlayingVideo ? 0.06 : 0.85
+
   if (audioEl) {
-    audioEl.volume = isAmbiencePlaying.value ? 0.18 : 1
+    gsap.killTweensOf(audioEl)
+    if (immediate) {
+      audioEl.volume = targetMusicVol
+    } else {
+      gsap.to(audioEl, {
+        volume: targetMusicVol,
+        duration: hasPlayingVideo ? 0.35 : 0.45,
+        ease: 'power2.out',
+        overwrite: 'auto'
+      })
+    }
+  }
+
+  if (ambienceEl) {
+    gsap.killTweensOf(ambienceEl)
+    if (immediate) {
+      ambienceEl.volume = targetAmbienceVol
+    } else {
+      gsap.to(ambienceEl, {
+        volume: targetAmbienceVol,
+        duration: hasPlayingVideo ? 0.35 : 0.45,
+        ease: 'power2.out',
+        overwrite: 'auto'
+      })
+    }
   }
 }
 
 const toggleAmbience = () => {
   isAmbiencePlaying.value = !isAmbiencePlaying.value
-  syncNavbarMusicVolume()
 
   const src = ambienceSources[0]
   if (!src) {
+    syncNavbarMusicVolume()
     return
   }
 
@@ -290,10 +327,11 @@ const toggleAmbience = () => {
         syncNavbarMusicVolume()
       }
     }
-    ambienceEl.volume = 0.85
+    syncNavbarMusicVolume(true)
     ambienceEl.play().catch(() => {})
   } else if (ambienceEl) {
     ambienceEl.pause()
+    syncNavbarMusicVolume()
   }
 }
 
@@ -341,7 +379,7 @@ const startTrackAudio = (track: Track) => {
     audioEl.currentTime = 0
   }
   audioEl.onended = () => advanceNextTrack(track)
-  syncNavbarMusicVolume()
+  syncNavbarMusicVolume(true)
   audioEl.play().catch(() => {})
 }
 
@@ -1632,7 +1670,7 @@ if (bab4El && vcards.length > 1) {
     gsap.set(card, {
       zIndex: i + 1,
       transformOrigin: '50% 0%',
-      y: i === 0 ? getBaseY() : getOffscreenY(),
+      y: getOffscreenY(),
       scale: 1,
       force3D: true
     });
@@ -1641,11 +1679,60 @@ if (bab4El && vcards.length > 1) {
     }
   });
 
+  // Judul SEE VIDEO: gambar outline -> fill sempurna sebelum pin, lalu keluar cepat 2 arah kiri->kanan sambil Video 1 naik menimpa
+  const bab4IntroWrapEl = bab4El.querySelector('#bab4TitleGroup .bab4-intro-wrap') as SVGGElement | null;
+  const bab4ExitWrapEl = bab4El.querySelector('#bab4TitleGroup .bab4-exit-wrap') as SVGGElement | null;
+  const bab4IntroStrokeEls = Array.from(bab4El.querySelectorAll('#bab4TitleGroup .bab4-intro-stroke')) as SVGGeometryElement[];
+  const bab4IntroFillEls = Array.from(bab4El.querySelectorAll('#bab4TitleGroup .bab4-intro-fill')) as SVGGeometryElement[];
+  const bab4ExitFillEls = Array.from(bab4El.querySelectorAll('#bab4TitleGroup .bab4-exit-fill')) as SVGGeometryElement[];
+  const bab4ExitLetterEls = Array.from(bab4El.querySelectorAll('#bab4TitleGroup .bab4-exit-letter')).map(
+    (g) => Array.from(g.querySelectorAll('.bab4-exit-branch')) as SVGPathElement[]
+  );
+
+  if (bab4IntroWrapEl) gsap.set(bab4IntroWrapEl, { opacity: 1 });
+  if (bab4ExitWrapEl) gsap.set(bab4ExitWrapEl, { opacity: 0 });
+  gsap.set(bab4IntroStrokeEls, { drawSVG: '0% 0%', opacity: 0 });
+  gsap.set(bab4IntroFillEls, { opacity: 0 });
+  gsap.set(bab4ExitFillEls, { opacity: 1 });
+  bab4ExitLetterEls.forEach((branches) => {
+    gsap.set(branches, { drawSVG: '0% 100%', opacity: 1 });
+  });
+
+  if (bab4IntroStrokeEls.length) {
+    const bab4IntroTl = gsap.timeline({
+      scrollTrigger: {
+        trigger: bab4El,
+        start: 'top 46%',
+        end: 'top top',
+        scrub: true
+      }
+    });
+    bab4IntroTl
+      .to(bab4IntroStrokeEls, {
+        opacity: 1,
+        drawSVG: '0% 100%',
+        stagger: 0.08,
+        duration: 0.34,
+        ease: 'none'
+      })
+      .to(
+        bab4IntroFillEls,
+        {
+          opacity: 1,
+          stagger: 0.075,
+          duration: 0.24,
+          ease: 'power1.out'
+        },
+        0.22
+      )
+      .to({}, { duration: 0.05 });
+  }
+
   const bab4Tl = gsap.timeline({
     scrollTrigger: {
       trigger: bab4El,
       start: 'top top',
-      end: () => '+=' + Math.round((vcards.length - 1) * 1.15 * REF_STAGE_H * getUiScale()),
+      end: () => '+=' + Math.round(vcards.length * 1.12 * REF_STAGE_H * getUiScale()),
       scrub: true,
       pin: true,
       anticipatePin: 1,
@@ -1656,11 +1743,48 @@ if (bab4El && vcards.length > 1) {
     }
   });
 
+  // Diam sebentar di SEE VIDEO yang sudah sempurna, lalu saat scroll lagi Video 1 naik menimpa & teks out lebih cepat
+  bab4Tl.to({}, { duration: 0.04 });
+
+  if (bab4ExitWrapEl) {
+    bab4Tl.fromTo(bab4ExitWrapEl, { opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, 0.025);
+  }
+  if (bab4IntroWrapEl) {
+    bab4Tl.fromTo(bab4IntroWrapEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, 0.026);
+  }
+
+  bab4Tl.fromTo(
+    bab4ExitFillEls,
+    { opacity: 1 },
+    { opacity: 0, stagger: 0.008, duration: 0.055, ease: 'power1.in', immediateRender: false },
+    0.04
+  );
+
+  bab4ExitLetterEls.forEach((branches, i) => {
+    const tStart = 0.075 + i * 0.024;
+    bab4Tl
+      .fromTo(
+        branches,
+        { drawSVG: '0% 100%' },
+        { drawSVG: '100% 100%', duration: 0.17, ease: 'power1.inOut', immediateRender: false },
+        tStart
+      )
+      .fromTo(
+        branches,
+        { opacity: 1 },
+        { opacity: 0, duration: 0.004, immediateRender: false },
+        tStart + 0.166
+      );
+  });
+
   bab4Tl.fromTo(
     vcards[0],
-    { y: () => getBaseY() },
-    { y: () => getBaseY(), duration: 0.14, ease: 'none' }
+    { y: () => getOffscreenY() },
+    { y: () => getBaseY(), duration: 0.54, ease: 'none' },
+    0.04
   );
+
+  bab4Tl.to({}, { duration: 0.14 });
 
   for (let i = 1; i < vcards.length; i++) {
     const segLabel = `card-${i}`;
@@ -1756,10 +1880,12 @@ onUnmounted(() => {
   stopAudioEngine()
   cancelAutoClose()
   if (audioEl) {
+    gsap.killTweensOf(audioEl)
     audioEl.src = ''
     audioEl = null
   }
   if (ambienceEl) {
+    gsap.killTweensOf(ambienceEl)
     ambienceEl.pause()
     ambienceEl.src = ''
     ambienceEl = null
@@ -2236,6 +2362,49 @@ onUnmounted(() => {
   </div>
 </section>
 <section class="bab4" id="bab4">
+  <h2 class="sr-only">See Video</h2>
+  <svg class="bab4-title-svg" viewBox="0 0 1200 320" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <g id="bab4TitleGroup" stroke="#2b2620" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <g class="bab4-intro-wrap">
+        <path
+          v-for="(item, li) in videoTitleLetters"
+          :key="'b4if-' + li"
+          class="bab4-intro-fill"
+          :d="item.fillD"
+          fill="#2b2620"
+          fill-rule="evenodd"
+          stroke="none"
+        />
+        <path
+          v-for="(item, li) in videoTitleLetters"
+          :key="'b4is-' + li"
+          class="bab4-intro-stroke"
+          :d="item.fillD"
+          fill="none"
+        />
+      </g>
+      <g class="bab4-exit-wrap">
+        <path
+          v-for="(item, li) in videoTitleLetters"
+          :key="'b4ef-' + li"
+          class="bab4-exit-fill"
+          :d="item.fillD"
+          fill="#2b2620"
+          fill-rule="evenodd"
+          stroke="none"
+        />
+        <g v-for="(item, li) in videoTitleLetters" :key="'b4el-' + li" class="bab4-exit-letter">
+          <path
+            v-for="(b, bi) in item.branches"
+            :key="'b4eb-' + li + '-' + bi"
+            class="bab4-exit-branch"
+            :d="b"
+            fill="none"
+          />
+        </g>
+      </g>
+    </g>
+  </svg>
   <div class="stack">
     <article
       v-for="vid in bab4Videos"
@@ -2447,7 +2616,7 @@ onUnmounted(() => {
 #island .shuffle-btn svg{width:max(12px,calc(13 * var(--u)));height:max(12px,calc(13 * var(--u)))}
 #island .shuffle-btn:hover{background:rgba(43,38,32,.08);color:#2b2620}
 #island .shuffle-btn.is-active{background:#2b2620;color:#fff}
-.music-list{list-style:none;padding:max(4px,calc(4 * var(--u))) max(6px,calc(6 * var(--u))) max(6px,calc(6 * var(--u))) 2px;margin:0;display:flex;flex-direction:column;gap:max(6px,calc(8 * var(--u)));max-height:max(116px,calc(124 * var(--u)));overflow-y:scroll}
+.music-list{list-style:none;padding:max(4px,calc(4 * var(--u))) max(6px,calc(6 * var(--u))) max(6px,calc(6 * var(--u))) 2px;margin:0;display:flex;flex-direction:column;gap:max(6px,calc(8 * var(--u)));max-height:max(128px,calc(136 * var(--u)));overflow-y:scroll}
 .music-list::-webkit-scrollbar{width:5px}
 .music-list::-webkit-scrollbar-track{background:rgba(43,38,32,.05);border-radius:999px}
 .music-list::-webkit-scrollbar-thumb{background:rgba(43,38,32,.32);border-radius:999px}
@@ -2596,7 +2765,8 @@ section{position:relative;overflow:hidden}
 .bab3 .stamp{right:calc(0.04 * var(--stage-w));bottom:calc(0.04 * var(--stage-h));background:transparent;color:#a89b8c}
 /* bab 4 stacked cards 4 video */
 .bab4{position:relative;width:100%;height:100vh;margin-bottom:calc(120 * var(--u));background:transparent;overflow-x:clip;overflow-y:visible}
-.stack{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.bab4-title-svg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:var(--stage-w);height:auto;pointer-events:none;z-index:1;overflow:visible}
+.stack{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;z-index:2}
 .vcard{
   position:absolute;
   width:min(calc(1000 * var(--u)),calc(var(--stage-w) * 0.68));
