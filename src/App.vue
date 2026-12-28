@@ -1760,7 +1760,7 @@ section{position:relative;overflow:hidden}
 .stories-stage{position:relative;width:100%;height:100vh;overflow:hidden}
 .stories-svg{display:block;width:100%;height:auto;overflow:visible;will-change:transform}
 .stories-decor{position:absolute;top:0;left:0;width:100%;aspect-ratio:1200/3845;pointer-events:none;overflow:hidden;will-change:transform;z-index:1}
-.stories-kincir-wrap{position:absolute;left:74.5%;top:34.07%;width:45%;aspect-ratio:1/1;transform-origin:50% 50%;will-change:transform,opacity}
+.stories-kincir-wrap{position:absolute;left:72.5%;top:34.07%;width:45%;aspect-ratio:1/1;transform-origin:50% 50%;will-change:transform,opacity}
 .stories-kincir-spin{width:100%;height:100%;transform-origin:50% 50%;will-change:transform}
 .stories-kincir{display:block;width:100%;height:100%;object-fit:contain;transform:scaleX(-1);transform-origin:50% 50%}
 .stories-kincir-blue-wrap{position:absolute;left:-17.5%;top:75.45%;width:45%;aspect-ratio:1/1;transform-origin:50% 50%}
