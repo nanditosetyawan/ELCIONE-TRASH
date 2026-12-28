@@ -1,9 +1,9 @@
 export const cluster1Piguras = [
-    // Paling belakang: Potret (Besi Matte)
-    { id: 'c1-back', variant: 'besi', x: -215, y: -160, w: 170, h: 200 },
-    // Tengah: Landscape (Kayu Natural) — digeser sedikit ke kanan & ditarik kanan-bawah
-    { id: 'c1-mid', variant: 'kayu', x: -74, y: -110, w: 228, h: 168 },
-    // Paling depan: Kotak (Putih Galeri) — dibesarkan sedikit ke kanan-bawah
+    // Paling belakang: Potret (Besi Matte) — ditarik melebar sedikit ke sisi kanan
+    { id: 'c1-back', variant: 'besi', x: -215, y: -160, w: 192, h: 200 },
+    // Tengah: Landscape (Kayu Natural) — digeser sedikit ke kanan & diturunkan sedikit
+    { id: 'c1-mid', variant: 'kayu', x: -50, y: -116, w: 228, h: 168 },
+    // Paling depan: Kotak (Putih Galeri)
     { id: 'c1-front', variant: 'putih', x: -175, y: 10, w: 200, h: 192 }
 ];
 const PALETTES = {
