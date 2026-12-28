@@ -2,6 +2,7 @@ export type PiguraVariant = 'besi' | 'kayu' | 'putih'
 
 export interface PiguraSpec {
   id: string
+  photoSlot: number
   variant: PiguraVariant
   x: number
   y: number
@@ -9,13 +10,68 @@ export interface PiguraSpec {
   h: number
 }
 
+export interface StoryClusterSpec {
+  clusterId: number
+  cx: number
+  cy: number
+  piguras: PiguraSpec[]
+}
+
+// Cluster 1 (dipertahankan persis sesuai settingan akhir)
 export const cluster1Piguras: PiguraSpec[] = [
-  // Paling belakang: Potret (Besi Matte) — ditarik melebar sedikit ke sisi kanan
-  { id: 'c1-back', variant: 'besi', x: -215, y: -160, w: 192, h: 200 },
-  // Tengah: Landscape (Kayu Natural) — digeser sedikit ke kanan & diturunkan sedikit
-  { id: 'c1-mid', variant: 'kayu', x: -50, y: -116, w: 228, h: 168 },
+  // Paling belakang: Potret (Besi Matte)
+  { id: 'c1-back', photoSlot: 1, variant: 'besi', x: -215, y: -160, w: 192, h: 200 },
+  // Tengah: Landscape (Kayu Natural)
+  { id: 'c1-mid', photoSlot: 2, variant: 'kayu', x: -50, y: -116, w: 228, h: 168 },
   // Paling depan: Kotak (Putih Galeri)
-  { id: 'c1-front', variant: 'putih', x: -175, y: 10, w: 200, h: 192 }
+  { id: 'c1-front', photoSlot: 3, variant: 'putih', x: -175, y: 10, w: 200, h: 192 }
+]
+
+// Cluster 2..7 masing-masing independen (ukuran, susunan warna belakang->tengah->depan, & slot foto terpisah 4..21)
+export const cluster2Piguras: PiguraSpec[] = [
+  { id: 'c2-back', photoSlot: 4, variant: 'besi', x: 45, y: -165, w: 185, h: 205 },
+  { id: 'c2-mid', photoSlot: 5, variant: 'putih', x: -120, y: -115, w: 220, h: 162 },
+  { id: 'c2-front', photoSlot: 6, variant: 'kayu', x: -15, y: 8, w: 196, h: 188 }
+]
+
+export const cluster3Piguras: PiguraSpec[] = [
+  { id: 'c3-back', photoSlot: 7, variant: 'kayu', x: -215, y: -158, w: 188, h: 206 },
+  { id: 'c3-mid', photoSlot: 8, variant: 'putih', x: -55, y: -112, w: 224, h: 164 },
+  { id: 'c3-front', photoSlot: 9, variant: 'besi', x: -170, y: 12, w: 194, h: 190 }
+]
+
+export const cluster4Piguras: PiguraSpec[] = [
+  { id: 'c4-back', photoSlot: 10, variant: 'kayu', x: 40, y: -162, w: 186, h: 204 },
+  { id: 'c4-mid', photoSlot: 11, variant: 'besi', x: -118, y: -118, w: 226, h: 166 },
+  { id: 'c4-front', photoSlot: 12, variant: 'putih', x: -10, y: 10, w: 198, h: 190 }
+]
+
+export const cluster5Piguras: PiguraSpec[] = [
+  { id: 'c5-back', photoSlot: 13, variant: 'putih', x: -212, y: -160, w: 184, h: 202 },
+  { id: 'c5-mid', photoSlot: 14, variant: 'besi', x: -52, y: -114, w: 222, h: 165 },
+  { id: 'c5-front', photoSlot: 15, variant: 'kayu', x: -172, y: 14, w: 196, h: 188 }
+]
+
+export const cluster6Piguras: PiguraSpec[] = [
+  { id: 'c6-back', photoSlot: 16, variant: 'putih', x: 42, y: -158, w: 188, h: 204 },
+  { id: 'c6-mid', photoSlot: 17, variant: 'kayu', x: -115, y: -112, w: 220, h: 164 },
+  { id: 'c6-front', photoSlot: 18, variant: 'besi', x: -12, y: 12, w: 195, h: 188 }
+]
+
+export const cluster7Piguras: PiguraSpec[] = [
+  { id: 'c7-back', photoSlot: 19, variant: 'besi', x: -175, y: -150, w: 182, h: 198 },
+  { id: 'c7-mid', photoSlot: 20, variant: 'kayu', x: -45, y: -115, w: 224, h: 165 },
+  { id: 'c7-front', photoSlot: 21, variant: 'putih', x: -10, y: 15, w: 192, h: 186 }
+]
+
+export const storyClusters: StoryClusterSpec[] = [
+  { clusterId: 1, cx: 320, cy: 480, piguras: cluster1Piguras },
+  { clusterId: 2, cx: 880, cy: 900, piguras: cluster2Piguras },
+  { clusterId: 3, cx: 320, cy: 1320, piguras: cluster3Piguras },
+  { clusterId: 4, cx: 880, cy: 1740, piguras: cluster4Piguras },
+  { clusterId: 5, cx: 320, cy: 2160, piguras: cluster5Piguras },
+  { clusterId: 6, cx: 880, cy: 2580, piguras: cluster6Piguras },
+  { clusterId: 7, cx: 600, cy: 3000, piguras: cluster7Piguras }
 ]
 
 export interface PiguraMorphItem {
