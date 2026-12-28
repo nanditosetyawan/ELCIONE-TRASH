@@ -453,6 +453,14 @@ const scrollToStories = () => {
         document.querySelector('#stories')?.scrollIntoView({ behavior: 'smooth' });
     }
 };
+const scrollToMember = () => {
+    if (smoother) {
+        smoother.scrollTo('#bab5', true, 'top top');
+    }
+    else {
+        document.querySelector('#bab5')?.scrollIntoView({ behavior: 'smooth' });
+    }
+};
 // Patokan viewport CSS asli laptop desain (1900x914 fisik @ 125% Windows DPI = 1520x731 CSS px, rasio 2.08:1)
 const REF_STAGE_W = 1520;
 const REF_STAGE_H = 731;
@@ -1401,12 +1409,25 @@ onMounted(() => {
             }
         }
         // Transisi background mulus dari #stories (cerah) ke #bab4 (gelap), identik seperti bab 2 -> bab 3
+        // Transisi background mulus dari #stories (cerah) ke #bab4 (Warm Sand #ebe3d3), identik seperti bab 2 -> bab 3
         gsap.fromTo('body, #smooth-wrapper', { backgroundColor: lightSectionBg }, {
-            backgroundColor: darkSectionBg,
+            backgroundColor: '#ebe3d3',
             ease: 'none',
             immediateRender: false,
             scrollTrigger: {
                 trigger: '#bab4',
+                start: 'top 80%',
+                end: 'top 20%',
+                scrub: true
+            }
+        });
+        // Transisi background mulus dari #bab4 (Warm Sand #ebe3d3) ke #bab5 / Our Member (#141414)
+        gsap.fromTo('body, #smooth-wrapper', { backgroundColor: '#ebe3d3' }, {
+            backgroundColor: '#141414',
+            ease: 'none',
+            immediateRender: false,
+            scrollTrigger: {
+                trigger: '#bab5',
                 start: 'top 80%',
                 end: 'top 20%',
                 scrub: true
@@ -1576,6 +1597,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElement
     type: "button",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+    ...{ onClick: (__VLS_ctx.scrollToMember) },
     type: "button",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
@@ -2986,6 +3008,7 @@ const __VLS_self = (await import('vue')).defineComponent({
             scrollToTop: scrollToTop,
             scrollToPictures: scrollToPictures,
             scrollToStories: scrollToStories,
+            scrollToMember: scrollToMember,
         };
     },
 });

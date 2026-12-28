@@ -463,6 +463,14 @@ const scrollToStories = () => {
   }
 }
 
+const scrollToMember = () => {
+  if (smoother) {
+    smoother.scrollTo('#bab5', true, 'top top')
+  } else {
+    document.querySelector('#bab5')?.scrollIntoView({ behavior: 'smooth' })
+  }
+}
+
 // Patokan viewport CSS asli laptop desain (1900x914 fisik @ 125% Windows DPI = 1520x731 CSS px, rasio 2.08:1)
 const REF_STAGE_W = 1520
 const REF_STAGE_H = 731
@@ -1540,15 +1548,32 @@ if (storyTrackEl && storyPlaneEl) {
   }
 }
 // Transisi background mulus dari #stories (cerah) ke #bab4 (gelap), identik seperti bab 2 -> bab 3
+// Transisi background mulus dari #stories (cerah) ke #bab4 (Warm Sand #ebe3d3), identik seperti bab 2 -> bab 3
 gsap.fromTo(
   'body, #smooth-wrapper',
   { backgroundColor: lightSectionBg },
   {
-    backgroundColor: darkSectionBg,
+    backgroundColor: '#ebe3d3',
     ease: 'none',
     immediateRender: false,
     scrollTrigger: {
       trigger: '#bab4',
+      start: 'top 80%',
+      end: 'top 20%',
+      scrub: true
+    }
+  }
+);
+// Transisi background mulus dari #bab4 (Warm Sand #ebe3d3) ke #bab5 / Our Member (#141414)
+gsap.fromTo(
+  'body, #smooth-wrapper',
+  { backgroundColor: '#ebe3d3' },
+  {
+    backgroundColor: '#141414',
+    ease: 'none',
+    immediateRender: false,
+    scrollTrigger: {
+      trigger: '#bab5',
       start: 'top 80%',
       end: 'top 20%',
       scrub: true
@@ -1726,7 +1751,7 @@ onUnmounted(() => {
     <nav class="nav-links" aria-label="Primary">
       <button type="button" @click="scrollToPictures">Pictures</button>
       <button type="button" @click="scrollToStories">Stories</button>
-      <button type="button">OUR MEMBER</button>
+      <button type="button" @click="scrollToMember">Our Member</button>
     </nav>
     <div
       class="music-anchor"
@@ -2511,7 +2536,7 @@ section{position:relative;overflow:hidden}
 .c6{width:calc(0.34 * var(--stage-w));aspect-ratio:16/10;transform:rotate(1deg)}
 .bab3 .stamp{right:calc(0.04 * var(--stage-w));bottom:calc(0.04 * var(--stage-h));background:transparent;color:#a89b8c}
 /* bab 4 stacked cards 4 video */
-.bab4{position:relative;width:100%;height:100vh;background:transparent;overflow:hidden}
+.bab4{position:relative;width:100%;height:100vh;margin-bottom:calc(120 * var(--u));background:transparent;overflow-x:clip;overflow-y:visible}
 .stack{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
 .vcard{
   position:absolute;
@@ -2683,7 +2708,7 @@ section{position:relative;overflow:hidden}
 .story-caption-line{display:block;white-space:nowrap}
 .story-frame{fill:#f7f2e9;stroke:#2b2620;stroke-width:3.5;stroke-linejoin:round}
 /* bab DrawSVG */
-.bab5{height:100vh;background:#141414;color:#f5f0e6;display:flex;align-items:center;justify-content:center}
+.bab5{height:100vh;background:transparent;color:#f5f0e6;display:flex;align-items:center;justify-content:center}
 .bab5 svg{width:calc(0.86 * var(--stage-w));height:auto}
 .bab5 h2{position:absolute;font-family:'Bagel Fat One';font-size:calc(120 * var(--u))}
 .end{height:70vh;display:flex;align-items:center;justify-content:center;font-family:'Bagel Fat One';font-size:calc(52 * var(--u));background:#f7f2e9}
