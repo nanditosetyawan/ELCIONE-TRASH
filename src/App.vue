@@ -33,6 +33,7 @@ const currentTrack = computed(
 )
 
 const stampLines = ['ordinary days,', 'laughter we keep']
+const bab3StampLines = ['into the dark,', 'still laughing']
 const isAmbiencePlaying = ref(false)
 let ambienceEl: HTMLAudioElement | null = null
 
@@ -247,8 +248,9 @@ smoother = ScrollSmoother.create({
   effects: true,
   onUpdate: (self) => handleScroll(self.scrollTop())
 });
-// transisi hero ke bab 2: hero diam melambat, teks memudar, mengecil, dan bergerak ke atas
-gsap.to('#hero .mid',{opacity:0,y:-120,scale:.72,ease:'none',
+// transisi hero ke bab 2: hero diam ter-pin, teks memudar & mengecil ke atas tanpa bergeser naik ke atas
+gsap.set('#hero .hero-copy',{transformOrigin:'50% 0%',force3D:true});
+gsap.to('#hero .hero-copy',{opacity:0,scale:.48,ease:'none',force3D:true,
   scrollTrigger:{trigger:'#hero',start:'top top',end:'bottom top',scrub:true}});
 gsap.to('#hero .scroll',{opacity:0,y:-60,ease:'none',
   scrollTrigger:{trigger:'#hero',start:'top top',end:'bottom top',scrub:true}});
@@ -479,6 +481,17 @@ if (track) {
 
   const bab3Stamp = document.querySelector('#bab3 .stamp') as HTMLElement | null;
   if (bab3Stamp) {
+    gsap.set('#bab3 .stamp .ch', { opacity: 0 });
+    ScrollTrigger.create({
+      trigger: '#bab3',
+      start: 'top 8%',
+      onEnter: () => {
+        gsap.fromTo('#bab3 .stamp .ch', { opacity: 0 }, { opacity: 1, stagger: 0.03, duration: 0.02, ease: 'none', overwrite: true });
+      },
+      onLeaveBack: () => {
+        gsap.set('#bab3 .stamp .ch', { opacity: 0 });
+      }
+    });
     gsap.fromTo(bab3Stamp,
       { y: 0, opacity: 1 },
       {
@@ -1242,8 +1255,8 @@ onUnmounted(() => {
 <section class="hero" id="hero">
 <div class="grid"><img src="/foto-1.jpg"><img src="/foto-4.jpg"><img src="/foto-3.jpg"><img src="/foto-5.jpg"></div>
 <div class="shade"></div>
-<div class="mid"><h1>ELCIONE</h1><div class="line"></div><div class="sub">OURS MEMORY</div></div>
-<div class="scroll">Scroll<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11.293 17.707L7.293 13.707C6.902 13.317 6.902 12.683 7.293 12.293C7.683 11.902 8.317 11.902 8.707 12.293L11 14.586V7C11 6.448 11.448 6 12 6C12.552 6 13 6.448 13 7V14.586L15.293 12.293C15.683 11.902 16.317 11.902 16.707 12.293C17.098 12.683 17.098 13.317 16.707 13.707L12.707 17.707C12.317 18.098 11.683 18.098 11.293 17.707Z" fill="currentColor"/></svg></div>
+<div class="mid"><div class="hero-copy"><h1>ELCIONE</h1><svg class="hero-wave" width="136" height="14" viewBox="0 0 136 14" fill="none" aria-hidden="true"><path d="M4,7 Q20,2.5 36,7 T68,7 T100,7 T132,7" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/></svg><div class="sub">OURS MEMORY</div></div></div>
+<div class="scroll"><span class="scroll-bob">Scroll<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11.293 17.707L7.293 13.707C6.902 13.317 6.902 12.683 7.293 12.293C7.683 11.902 8.317 11.902 8.707 12.293L11 14.586V7C11 6.448 11.448 6 12 6C12.552 6 13 6.448 13 7V14.586L15.293 12.293C15.683 11.902 16.317 11.902 16.707 12.293C17.098 12.683 17.098 13.317 16.707 13.707L12.707 17.707C12.317 18.098 11.683 18.098 11.293 17.707Z" fill="currentColor"/></svg></span></div>
 </section>
 <section class="bab2" id="bab2">
 <div class="bab2-inner">
@@ -1291,7 +1304,7 @@ onUnmounted(() => {
 <div class="card c4"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-2.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
 <div class="card c5"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-3.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
 <div class="card c6"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-3.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
-</div><div class="stamp">into the dark,<br>still laughing</div></section>
+</div><div class="stamp" aria-label="into the dark, still laughing"><span v-for="(line, li) in bab3StampLines" :key="'b3-' + li" class="stamp-line"><span v-for="(ch, ci) in line" :key="ci" class="ch">{{ ch === ' ' ? '\u00A0' : ch }}</span></span></div></section>
 <section class="stories" id="stories">
   <div class="stories-stage">
     <svg class="stories-svg" viewBox="0 0 1200 3260" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet">
@@ -1556,11 +1569,13 @@ section{position:relative;overflow:hidden}
 .hero nav{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:28px 44px;color:#fff;z-index:5}
 .hero nav b{font-family:'Bagel Fat One';font-size:30px}.hero nav span{margin-left:36px}
 .hero .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;z-index:4}
+.hero .hero-copy{display:flex;flex-direction:column;align-items:center;will-change:transform,opacity}
 .hero h1{font-family:'Bagel Fat One';font-size:clamp(80px,13vw,200px);line-height:1}
-.hero .line{width:120px;height:5px;background:#fff;border-radius:99px;margin:18px 0}
+.hero .hero-wave{margin:18px 0;display:block}
 .hero .sub{font-family:'Bagel Fat One';font-size:clamp(20px,2.4vw,34px);letter-spacing:.14em}
 .hero .scroll{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);color:#fff;text-align:center;z-index:5}
-.hero .scroll svg{display:block;margin:6px auto 0;animation:pulse 1.6s ease-in-out infinite}
+.hero .scroll-bob{display:inline-block;animation:pulse 1.6s ease-in-out infinite}
+.hero .scroll svg{display:block;margin:6px auto 0}
 @keyframes pulse{0%,100%{transform:translateY(0);opacity:1}50%{transform:translateY(8px);opacity:.55}}
 /* bab 2 Pictures, susunan acc rusdi tanpa foto 7 dan 9, posisi sisanya tetap */
 .bab2{height:calc(100vh + 150px);z-index:10;background:#f7f2e9}

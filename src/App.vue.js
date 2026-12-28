@@ -25,6 +25,7 @@ const filteredTracks = computed(() => {
 });
 const currentTrack = computed(() => tracks.find((t) => t.id === currentTrackId.value) ?? null);
 const stampLines = ['ordinary days,', 'laughter we keep'];
+const bab3StampLines = ['into the dark,', 'still laughing'];
 const isAmbiencePlaying = ref(false);
 let ambienceEl = null;
 let audioEl = null;
@@ -227,8 +228,9 @@ onMounted(() => {
             effects: true,
             onUpdate: (self) => handleScroll(self.scrollTop())
         });
-        // transisi hero ke bab 2: hero diam melambat, teks memudar, mengecil, dan bergerak ke atas
-        gsap.to('#hero .mid', { opacity: 0, y: -120, scale: .72, ease: 'none',
+        // transisi hero ke bab 2: hero diam ter-pin, teks memudar & mengecil ke atas tanpa bergeser naik ke atas
+        gsap.set('#hero .hero-copy', { transformOrigin: '50% 0%', force3D: true });
+        gsap.to('#hero .hero-copy', { opacity: 0, scale: .48, ease: 'none', force3D: true,
             scrollTrigger: { trigger: '#hero', start: 'top top', end: 'bottom top', scrub: true } });
         gsap.to('#hero .scroll', { opacity: 0, y: -60, ease: 'none',
             scrollTrigger: { trigger: '#hero', start: 'top top', end: 'bottom top', scrub: true } });
@@ -437,6 +439,17 @@ onMounted(() => {
             });
             const bab3Stamp = document.querySelector('#bab3 .stamp');
             if (bab3Stamp) {
+                gsap.set('#bab3 .stamp .ch', { opacity: 0 });
+                ScrollTrigger.create({
+                    trigger: '#bab3',
+                    start: 'top 8%',
+                    onEnter: () => {
+                        gsap.fromTo('#bab3 .stamp .ch', { opacity: 0 }, { opacity: 1, stagger: 0.03, duration: 0.02, ease: 'none', overwrite: true });
+                    },
+                    onLeaveBack: () => {
+                        gsap.set('#bab3 .stamp .ch', { opacity: 0 });
+                    }
+                });
                 gsap.fromTo(bab3Stamp, { y: 0, opacity: 1 }, {
                     y: -320,
                     opacity: 0,
@@ -1410,15 +1423,32 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.d
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "mid" },
 });
-__VLS_asFunctionalElement(__VLS_intrinsicElements.h1, __VLS_intrinsicElements.h1)({});
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "line" },
+    ...{ class: "hero-copy" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.h1, __VLS_intrinsicElements.h1)({});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+    ...{ class: "hero-wave" },
+    width: "136",
+    height: "14",
+    viewBox: "0 0 136 14",
+    fill: "none",
+    'aria-hidden': "true",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    d: "M4,7 Q20,2.5 36,7 T68,7 T100,7 T132,7",
+    stroke: "#fff",
+    'stroke-width': "4.5",
+    'stroke-linecap': "round",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "sub" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "scroll" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+    ...{ class: "scroll-bob" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
     width: "20",
@@ -1771,8 +1801,21 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.d
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "stamp" },
+    'aria-label': "into the dark, still laughing",
 });
-__VLS_asFunctionalElement(__VLS_intrinsicElements.br, __VLS_intrinsicElements.br)({});
+for (const [line, li] of __VLS_getVForSourceType((__VLS_ctx.bab3StampLines))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+        key: ('b3-' + li),
+        ...{ class: "stamp-line" },
+    });
+    for (const [ch, ci] of __VLS_getVForSourceType((line))) {
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+            key: (ci),
+            ...{ class: "ch" },
+        });
+        (ch === ' ' ? '\u00A0' : ch);
+    }
+}
 __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElements.section)({
     ...{ class: "stories" },
     id: "stories",
@@ -2088,9 +2131,11 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['grid']} */ ;
 /** @type {__VLS_StyleScopedClasses['shade']} */ ;
 /** @type {__VLS_StyleScopedClasses['mid']} */ ;
-/** @type {__VLS_StyleScopedClasses['line']} */ ;
+/** @type {__VLS_StyleScopedClasses['hero-copy']} */ ;
+/** @type {__VLS_StyleScopedClasses['hero-wave']} */ ;
 /** @type {__VLS_StyleScopedClasses['sub']} */ ;
 /** @type {__VLS_StyleScopedClasses['scroll']} */ ;
+/** @type {__VLS_StyleScopedClasses['scroll-bob']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab2']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab2-inner']} */ ;
 /** @type {__VLS_StyleScopedClasses['ph']} */ ;
@@ -2185,6 +2230,8 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['card-face']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-back']} */ ;
 /** @type {__VLS_StyleScopedClasses['stamp']} */ ;
+/** @type {__VLS_StyleScopedClasses['stamp-line']} */ ;
+/** @type {__VLS_StyleScopedClasses['ch']} */ ;
 /** @type {__VLS_StyleScopedClasses['stories']} */ ;
 /** @type {__VLS_StyleScopedClasses['stories-stage']} */ ;
 /** @type {__VLS_StyleScopedClasses['stories-svg']} */ ;
@@ -2226,6 +2273,7 @@ const __VLS_self = (await import('vue')).defineComponent({
             filteredTracks: filteredTracks,
             currentTrack: currentTrack,
             stampLines: stampLines,
+            bab3StampLines: bab3StampLines,
             isAmbiencePlaying: isAmbiencePlaying,
             toggleAmbience: toggleAmbience,
             toggleTrackPlay: toggleTrackPlay,
