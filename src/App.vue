@@ -666,18 +666,29 @@ if (storyTrackEl && storyPlaneEl) {
   const storyDecorEl = document.querySelector('.stories-decor') as HTMLElement | null;
   const storyKincirWrapEl = document.querySelector('.stories-kincir-wrap') as HTMLElement | null;
   const storyKincirSpinEl = document.querySelector('.stories-kincir-spin') as HTMLElement | null;
+  const storyKincirBlueSpinEl = document.querySelector('.stories-kincir-blue-spin') as HTMLElement | null;
   const storyCaptionsEl = document.querySelector('.stories-captions') as HTMLElement | null;
   const reduceStoryMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (storyDecorEl) {
     gsap.set(storyDecorEl, { y: 0, force3D: true });
   }
   if (storyKincirWrapEl) {
-    gsap.set(storyKincirWrapEl, { opacity: 0, scale: reduceStoryMotion ? 1 : 0.92, transformOrigin: '50.12% 49.89%', force3D: true });
+    gsap.set(storyKincirWrapEl, { opacity: 0, scale: reduceStoryMotion ? 1 : 0.92, transformOrigin: '50% 50%', force3D: true });
   }
   if (storyKincirSpinEl) {
-    gsap.set(storyKincirSpinEl, { transformOrigin: '50.12% 49.89%', rotation: 0, force3D: true });
+    gsap.set(storyKincirSpinEl, { transformOrigin: '50% 50%', rotation: 0, force3D: true });
     gsap.to(storyKincirSpinEl, {
       rotation: -360,
+      duration: 9,
+      ease: 'none',
+      repeat: -1,
+      force3D: true
+    });
+  }
+  if (storyKincirBlueSpinEl) {
+    gsap.set(storyKincirBlueSpinEl, { transformOrigin: '50% 50%', rotation: 0, force3D: true });
+    gsap.to(storyKincirBlueSpinEl, {
+      rotation: 360,
       duration: 9,
       ease: 'none',
       repeat: -1,
@@ -1368,7 +1379,7 @@ onUnmounted(() => {
 <section class="stories" id="stories">
   <h2 class="sr-only">Our Stories</h2>
   <div class="stories-stage">
-    <svg class="stories-svg" viewBox="0 0 1200 3590" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
+    <svg class="stories-svg" viewBox="0 0 1200 3845" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
       <defs>
         <!-- Mask DrawSVG untuk jejak putus-putus di belakang bagian solid pesawat (mulai tepat di ujung trackHeadCurve 759,372) -->
         <mask id="trailDashMask">
@@ -1381,7 +1392,7 @@ onUnmounted(() => {
                C 230,1370 260,1880 880,2070
                C 960,2110 940,2300 320,2490
                C 230,2530 260,2720 880,2910
-               C 960,2950 820,3150 600,3330"
+               C 960,2950 820,3405 600,3585"
             stroke="#fff"
             stroke-width="12"
             stroke-linecap="butt"
@@ -1411,7 +1422,7 @@ onUnmounted(() => {
            C 230,1370 260,1880 880,2070
            C 960,2110 940,2300 320,2490
            C 230,2530 260,2720 880,2910
-           C 960,2950 820,3150 600,3330"
+           C 960,2950 820,3405 600,3585"
         stroke="#2b2620"
         stroke-width="2.5"
         stroke-dasharray="9 14"
@@ -1430,7 +1441,7 @@ onUnmounted(() => {
            C 230,1370 260,1880 880,2070
            C 960,2110 940,2300 320,2490
            C 230,2530 260,2720 880,2910
-           C 960,2950 820,3150 600,3330"
+           C 960,2950 820,3405 600,3585"
         stroke="#2b2620"
         stroke-width="2.5"
         stroke-linecap="round"
@@ -1542,10 +1553,22 @@ onUnmounted(() => {
         <div class="stories-kincir-spin">
           <img
             class="stories-kincir"
-            src="/kincir-merah.png"
+            src="/kincir-merah.svg"
             alt=""
-            width="1402"
-            height="1402"
+            width="1000"
+            height="1000"
+            decoding="async"
+          />
+        </div>
+      </div>
+      <div class="stories-kincir-blue-wrap">
+        <div class="stories-kincir-blue-spin">
+          <img
+            class="stories-kincir-blue"
+            src="/kincir-biru.svg"
+            alt=""
+            width="1000"
+            height="1000"
             decoding="async"
           />
         </div>
@@ -1736,11 +1759,14 @@ section{position:relative;overflow:hidden}
 .stories{position:relative;background:transparent;color:#2b2620}
 .stories-stage{position:relative;width:100%;height:100vh;overflow:hidden}
 .stories-svg{display:block;width:100%;height:auto;overflow:visible;will-change:transform}
-.stories-decor{position:absolute;top:0;left:0;width:100%;aspect-ratio:1200/3590;pointer-events:none;overflow:hidden;will-change:transform;z-index:1}
-.stories-kincir-wrap{position:absolute;left:74.5%;top:36.49%;width:45%;aspect-ratio:1/1;transform-origin:50.12% 49.89%;will-change:transform,opacity}
-.stories-kincir-spin{width:100%;height:100%;transform-origin:50.12% 49.89%;will-change:transform}
+.stories-decor{position:absolute;top:0;left:0;width:100%;aspect-ratio:1200/3845;pointer-events:none;overflow:hidden;will-change:transform;z-index:1}
+.stories-kincir-wrap{position:absolute;left:74.5%;top:34.07%;width:45%;aspect-ratio:1/1;transform-origin:50% 50%;will-change:transform,opacity}
+.stories-kincir-spin{width:100%;height:100%;transform-origin:50% 50%;will-change:transform}
 .stories-kincir{display:block;width:100%;height:100%;object-fit:contain;transform:scaleX(-1);transform-origin:50% 50%}
-.stories-captions{position:absolute;top:0;left:0;width:100%;aspect-ratio:1200/3590;list-style:none;padding:0;margin:0;pointer-events:none;will-change:transform;z-index:2}
+.stories-kincir-blue-wrap{position:absolute;left:-17.5%;top:75.45%;width:45%;aspect-ratio:1/1;transform-origin:50% 50%}
+.stories-kincir-blue-spin{width:100%;height:100%;transform-origin:50% 50%;will-change:transform}
+.stories-kincir-blue{display:block;width:100%;height:100%;object-fit:contain;transform-origin:50% 50%}
+.stories-captions{position:absolute;top:0;left:0;width:100%;aspect-ratio:1200/3845;list-style:none;padding:0;margin:0;pointer-events:none;will-change:transform;z-index:2}
 .story-caption-slot{position:absolute;will-change:opacity,transform}
 .story-caption{margin:0;font-family:'Bagel Fat One';font-weight:400;font-size:clamp(14px,3.9vw,76px);line-height:1.12;letter-spacing:.015em;color:#2b2620;transform:translateY(-50%)}
 .story-caption-line{display:block;white-space:nowrap}

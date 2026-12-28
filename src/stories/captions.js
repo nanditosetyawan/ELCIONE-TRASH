@@ -4,7 +4,7 @@ export const storyCaptions = [
         side: 'right',
         lines: ['Same desks,', 'louder mornings'],
         leftPct: 55.0,
-        topPct: 13.96,
+        topPct: 13.03,
         widthPct: 36.0,
         align: 'left'
     },
@@ -13,7 +13,7 @@ export const storyCaptions = [
         side: 'left',
         lines: ['Notes passed', 'under the bell'],
         leftPct: 5.0,
-        topPct: 25.5,
+        topPct: 23.81,
         widthPct: 36.0,
         align: 'right'
     },
@@ -22,7 +22,7 @@ export const storyCaptions = [
         side: 'right',
         lines: ['Rainy waits', 'by the gate'],
         leftPct: 49.5,
-        topPct: 37.38,
+        topPct: 34.9,
         widthPct: 36.0,
         align: 'left'
     },
@@ -31,7 +31,7 @@ export const storyCaptions = [
         side: 'left',
         lines: ['Staying late', 'in empty halls'],
         leftPct: 5.0,
-        topPct: 58.19,
+        topPct: 54.33,
         widthPct: 36.0,
         align: 'right'
     },
@@ -40,7 +40,7 @@ export const storyCaptions = [
         side: 'right',
         lines: ['Every shortcut', 'home together'],
         leftPct: 55.0,
-        topPct: 69.94,
+        topPct: 65.31,
         widthPct: 36.0,
         align: 'left'
     },
@@ -49,7 +49,7 @@ export const storyCaptions = [
         side: 'left',
         lines: ['Amber skies,', 'slow goodbyes'],
         leftPct: 5.0,
-        topPct: 81.64,
+        topPct: 75.2,
         widthPct: 36.0,
         align: 'right'
     },
@@ -58,7 +58,7 @@ export const storyCaptions = [
         side: 'left',
         lines: ['Still us,', 'all along'],
         leftPct: 4.0,
-        topPct: 97.83,
+        topPct: 97.97,
         widthPct: 23.0,
         align: 'right'
     }

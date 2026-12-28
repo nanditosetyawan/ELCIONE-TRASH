@@ -48,7 +48,7 @@ export const storyClusters = [
     { clusterId: 4, cx: 880, cy: 2070, piguras: cluster4Piguras },
     { clusterId: 5, cx: 320, cy: 2490, piguras: cluster5Piguras },
     { clusterId: 6, cx: 880, cy: 2910, piguras: cluster6Piguras },
-    { clusterId: 7, cx: 600, cy: 3330, piguras: cluster7Piguras }
+    { clusterId: 7, cx: 600, cy: 3585, piguras: cluster7Piguras }
 ];
 const PALETTES = {
     besi: {
