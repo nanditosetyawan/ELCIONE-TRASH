@@ -146,6 +146,9 @@ const scheduleAutoClose = () => {
         isMusicOpen.value = false;
     }, 220);
 };
+const clampScroll = (v) => Math.max(0, v);
+void clampScroll;
+const hoverCleanups = [];
 const handleKeyDown = (e) => {
     if (e.key === 'Escape' && isMusicOpen.value) {
         isMusicOpen.value = false;
@@ -282,7 +285,7 @@ onMounted(() => {
             scrollTrigger: { trigger: '#bab3', start: 'top 80%', end: 'top 20%', scrub: true } });
         gsap.to('body, #smooth-wrapper, #bab2', { backgroundColor: '#f7f2e9', ease: 'none', immediateRender: false,
             scrollTrigger: { trigger: '#stories', start: 'top 80%', end: 'top 20%', scrub: true } });
-        // bab 3 horizontal scrolling + animasi masuk vertikal + 3D perspektif mulus tanpa kedut
+        // bab 3 horizontal scrolling + animasi masuk vertikal + 3D perspektif + hover GSAP 3D flip + exit parallax ke OUR STORIES
         const track = document.querySelector('#track');
         if (track) {
             const getScrollDist = () => Math.max(0, track.scrollWidth - document.documentElement.clientWidth);
@@ -316,6 +319,134 @@ onMounted(() => {
                 } });
             gsap.fromTo('#bab3 .card-enter', { y: 80, scale: .92, opacity: 0 }, { y: 0, scale: 1, opacity: 1, stagger: .06, ease: 'none', force3D: true,
                 scrollTrigger: { trigger: '#bab3', start: 'top 90%', end: 'top 25%', scrub: true } });
+            // Hover 60fps GSAP: efek suram + zoom dulu, lalu berputar 3D campuran kanan/kiri/sudut ke sisi belakang polosan putih
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const flipVariants = [
+                { dirY: 1, midX: 11, midZ: 4 },
+                { dirY: -1, midX: -12, midZ: -4 },
+                { dirY: 1, midX: -14, midZ: -5 },
+                { dirY: -1, midX: 13, midZ: 4 },
+                { dirY: 1, midX: 9, midZ: -4 },
+                { dirY: -1, midX: -10, midZ: 5 }
+            ];
+            bab3Cards.forEach((card, idx) => {
+                const flipEl = card.querySelector('.card-flip');
+                const frontEl = card.querySelector('.card-front');
+                const backEl = card.querySelector('.card-back');
+                const imgEl = card.querySelector('.card-front img');
+                const shadeEl = card.querySelector('.card-shade');
+                if (!flipEl || !frontEl || !backEl || !imgEl || !shadeEl)
+                    return;
+                gsap.set(flipEl, { transformOrigin: 'center center', transformPerspective: 1200, transformStyle: 'preserve-3d', force3D: true });
+                gsap.set(shadeEl, { opacity: 0, force3D: true });
+                gsap.set(imgEl, { scale: 1, transformOrigin: 'center center', force3D: true });
+                if (reduceMotion)
+                    gsap.set(backEl, { opacity: 0 });
+                let activeVariant = flipVariants[idx % flipVariants.length];
+                let lastVariantIdx = idx % flipVariants.length;
+                const buildHoverTl = (variant) => {
+                    const tl = gsap.timeline({ paused: true });
+                    if (reduceMotion) {
+                        tl.to(shadeEl, { opacity: 0.28, duration: 0.16, ease: 'power2.out' })
+                            .to(imgEl, { scale: 1.03, duration: 0.18, ease: 'power2.out' }, '<')
+                            .to(backEl, { opacity: 1, duration: 0.24, ease: 'power2.out' }, '+=0.04');
+                        return tl;
+                    }
+                    // 1. Efek suram + zoom cepat terlebih dahulu
+                    tl.to(shadeEl, { opacity: 0.34, duration: 0.13, ease: 'power2.out' }, 0)
+                        .to(imgEl, { scale: 1.07, duration: 0.14, ease: 'power2.out' }, 0)
+                        .to(flipEl, { scale: 1.035, duration: 0.14, ease: 'power2.out' }, 0)
+                        // 2. Putar 3D cepat & mulus; saat masuk ke sisi belakang putih, zoom gambar & kartu kembali off (scale: 1)
+                        .to(flipEl, {
+                        rotationY: 90 * variant.dirY,
+                        rotationX: variant.midX,
+                        rotationZ: variant.midZ,
+                        scale: 1.04,
+                        duration: 0.15,
+                        ease: 'power2.in'
+                    }, 0.13)
+                        .to(flipEl, {
+                        rotationY: 180 * variant.dirY,
+                        rotationX: 0,
+                        rotationZ: 0,
+                        scale: 1,
+                        duration: 0.17,
+                        ease: 'power2.out'
+                    }, 0.28)
+                        .to(imgEl, { scale: 1, duration: 0.15, ease: 'power2.out' }, 0.28)
+                        .to(shadeEl, { opacity: 0, duration: 0.14, ease: 'power2.out' }, 0.28);
+                    return tl;
+                };
+                let hoverTl = buildHoverTl(activeVariant);
+                const onEnter = () => {
+                    if (!hoverTl.isActive() && hoverTl.progress() === 0) {
+                        let nextIdx = Math.floor(Math.random() * flipVariants.length);
+                        if (flipVariants.length > 1 && nextIdx === lastVariantIdx) {
+                            nextIdx = (nextIdx + 1) % flipVariants.length;
+                        }
+                        lastVariantIdx = nextIdx;
+                        activeVariant = flipVariants[nextIdx];
+                        hoverTl.kill();
+                        hoverTl = buildHoverTl(activeVariant);
+                    }
+                    hoverTl.timeScale(1).play();
+                };
+                const onLeave = () => {
+                    hoverTl.timeScale(1.35).reverse();
+                };
+                card.addEventListener('mouseenter', onEnter);
+                card.addEventListener('mouseleave', onLeave);
+                hoverCleanups.push(() => {
+                    card.removeEventListener('mouseenter', onEnter);
+                    card.removeEventListener('mouseleave', onLeave);
+                    hoverTl.kill();
+                });
+            });
+            // Exit parallax bab 3 ke OUR STORIES: aktif bersamaan saat tulisan OUR STORIES mulai berjalan; atas lebih cepat ke atas dari bawah
+            const cardExitOffsets = {
+                0: -260, // c1 (16:10)
+                1: -360, // c2 (3:4 paling tinggi -> paling cepat ke atas)
+                2: -310, // c3 (4:3)
+                3: -220, // c4 (16:9 lebih rendah)
+                4: -300, // c5 (4:3)
+                5: -265 // c6 (16:10)
+            };
+            bab3Cards.forEach((card, idx) => {
+                const exitEl = card.querySelector('.card-exit');
+                if (!exitEl)
+                    return;
+                gsap.fromTo(exitEl, { y: 0, opacity: 1 }, {
+                    y: cardExitOffsets[idx] ?? -280,
+                    opacity: 0,
+                    ease: 'none',
+                    force3D: true,
+                    immediateRender: false,
+                    scrollTrigger: {
+                        trigger: '#storiesTitleGroup',
+                        start: 'top 88%',
+                        endTrigger: '.stories-stage',
+                        end: 'top 12%',
+                        scrub: true
+                    }
+                });
+            });
+            const bab3Stamp = document.querySelector('#bab3 .stamp');
+            if (bab3Stamp) {
+                gsap.fromTo(bab3Stamp, { y: 0, opacity: 1 }, {
+                    y: -95,
+                    opacity: 0,
+                    ease: 'none',
+                    force3D: true,
+                    immediateRender: false,
+                    scrollTrigger: {
+                        trigger: '#storiesTitleGroup',
+                        start: 'top 88%',
+                        endTrigger: '.stories-stage',
+                        end: 'top 12%',
+                        scrub: true
+                    }
+                });
+            }
             updateCards3D();
         }
         // bab 4 stacked cards, kartu video menumpuk dan yang lama mengecil
@@ -751,6 +882,7 @@ onMounted(() => {
 });
 onUnmounted(() => {
     window.removeEventListener('keydown', handleKeyDown);
+    hoverCleanups.splice(0).forEach((fn) => fn());
     stopAudioEngine();
     cancelAutoClose();
     if (audioEl) {
@@ -1248,16 +1380,15 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.d
     ...{ class: "scroll" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
-    width: "22",
-    height: "34",
-    viewBox: "0 0 22 34",
+    width: "20",
+    height: "20",
+    viewBox: "0 0 24 24",
+    fill: "none",
+    'aria-hidden': "true",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
-    d: "M11 0v28M3 21l8 9 8-9",
-    stroke: "#fff",
-    'stroke-width': "2.5",
-    fill: "none",
-    'stroke-linecap': "round",
+    d: "M11.293 17.707L7.293 13.707C6.902 13.317 6.902 12.683 7.293 12.293C7.683 11.902 8.317 11.902 8.707 12.293L11 14.586V7C11 6.448 11.448 6 12 6C12.552 6 13 6.448 13 7V14.586L15.293 12.293C15.683 11.902 16.317 11.902 16.707 12.293C17.098 12.683 17.098 13.317 16.707 13.707L12.707 17.707C12.317 18.098 11.683 18.098 11.293 17.707Z",
+    fill: "currentColor",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElements.section)({
     ...{ class: "bab2" },
@@ -1439,52 +1570,115 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.d
     ...{ class: "card c1" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-exit" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card-enter" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card-3d" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-flip" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-face card-front" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
     src: "/foto-1.jpg",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-shade" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-face card-back" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card c2" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-exit" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card-enter" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card-3d" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-flip" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-face card-front" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
     src: "/foto-5.jpg",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-shade" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-face card-back" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card c3" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-exit" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card-enter" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card-3d" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-flip" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-face card-front" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
     src: "/foto-4.jpg",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-shade" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-face card-back" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card c4" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-exit" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card-enter" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card-3d" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-flip" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-face card-front" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
     src: "/foto-2.jpg",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-shade" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-face card-back" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card c5" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-exit" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card-enter" },
@@ -1492,20 +1686,47 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.d
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card-3d" },
 });
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-flip" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-face card-front" },
+});
 __VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
     src: "/foto-3.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-shade" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-face card-back" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card c6" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-exit" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card-enter" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "card-3d" },
 });
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-flip" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-face card-front" },
+});
 __VLS_asFunctionalElement(__VLS_intrinsicElements.img, __VLS_intrinsicElements.img)({
     src: "/foto-3.jpg",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-shade" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "card-face card-back" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "stamp" },
@@ -1935,28 +2156,70 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['bab3']} */ ;
 /** @type {__VLS_StyleScopedClasses['card']} */ ;
 /** @type {__VLS_StyleScopedClasses['c1']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-exit']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-enter']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-3d']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-flip']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-front']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-shade']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-back']} */ ;
 /** @type {__VLS_StyleScopedClasses['card']} */ ;
 /** @type {__VLS_StyleScopedClasses['c2']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-exit']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-enter']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-3d']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-flip']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-front']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-shade']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-back']} */ ;
 /** @type {__VLS_StyleScopedClasses['card']} */ ;
 /** @type {__VLS_StyleScopedClasses['c3']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-exit']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-enter']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-3d']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-flip']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-front']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-shade']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-back']} */ ;
 /** @type {__VLS_StyleScopedClasses['card']} */ ;
 /** @type {__VLS_StyleScopedClasses['c4']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-exit']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-enter']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-3d']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-flip']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-front']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-shade']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-back']} */ ;
 /** @type {__VLS_StyleScopedClasses['card']} */ ;
 /** @type {__VLS_StyleScopedClasses['c5']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-exit']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-enter']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-3d']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-flip']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-front']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-shade']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-back']} */ ;
 /** @type {__VLS_StyleScopedClasses['card']} */ ;
 /** @type {__VLS_StyleScopedClasses['c6']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-exit']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-enter']} */ ;
 /** @type {__VLS_StyleScopedClasses['card-3d']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-flip']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-front']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-shade']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-face']} */ ;
+/** @type {__VLS_StyleScopedClasses['card-back']} */ ;
 /** @type {__VLS_StyleScopedClasses['stamp']} */ ;
 /** @type {__VLS_StyleScopedClasses['stories']} */ ;
 /** @type {__VLS_StyleScopedClasses['stories-stage']} */ ;

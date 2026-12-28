@@ -160,6 +160,10 @@ const scheduleAutoClose = () => {
   }, 220)
 }
 
+const clampScroll = (v: number) => Math.max(0, v)
+void clampScroll
+const hoverCleanups: Array<() => void> = []
+
 const handleKeyDown = (e: KeyboardEvent) => {
   if (e.key === 'Escape' && isMusicOpen.value) {
     isMusicOpen.value = false
@@ -305,7 +309,7 @@ gsap.fromTo('body, #smooth-wrapper, #bab2',{backgroundColor:'#f7f2e9'},{backgrou
   scrollTrigger:{trigger:'#bab3',start:'top 80%',end:'top 20%',scrub:true}});
 gsap.to('body, #smooth-wrapper, #bab2',{backgroundColor:'#f7f2e9',ease:'none',immediateRender:false,
   scrollTrigger:{trigger:'#stories',start:'top 80%',end:'top 20%',scrub:true}});
-// bab 3 horizontal scrolling + animasi masuk vertikal + 3D perspektif mulus tanpa kedut
+// bab 3 horizontal scrolling + animasi masuk vertikal + 3D perspektif + hover GSAP 3D flip + exit parallax ke OUR STORIES
 const track=document.querySelector('#track');
 if (track) {
   const getScrollDist = () => Math.max(0, track.scrollWidth - document.documentElement.clientWidth);
@@ -346,6 +350,148 @@ if (track) {
     { y: 0, scale: 1, opacity: 1, stagger: .06, ease: 'none', force3D: true,
       scrollTrigger: { trigger: '#bab3', start: 'top 90%', end: 'top 25%', scrub: true } }
   );
+
+  // Hover 60fps GSAP: efek suram + zoom dulu, lalu berputar 3D campuran kanan/kiri/sudut ke sisi belakang polosan putih
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const flipVariants: Array<{ dirY: number; midX: number; midZ: number }> = [
+    { dirY: 1, midX: 11, midZ: 4 },
+    { dirY: -1, midX: -12, midZ: -4 },
+    { dirY: 1, midX: -14, midZ: -5 },
+    { dirY: -1, midX: 13, midZ: 4 },
+    { dirY: 1, midX: 9, midZ: -4 },
+    { dirY: -1, midX: -10, midZ: 5 }
+  ];
+
+  bab3Cards.forEach((card, idx) => {
+    const flipEl = card.querySelector('.card-flip') as HTMLElement | null;
+    const frontEl = card.querySelector('.card-front') as HTMLElement | null;
+    const backEl = card.querySelector('.card-back') as HTMLElement | null;
+    const imgEl = card.querySelector('.card-front img') as HTMLImageElement | null;
+    const shadeEl = card.querySelector('.card-shade') as HTMLElement | null;
+    if (!flipEl || !frontEl || !backEl || !imgEl || !shadeEl) return;
+
+    gsap.set(flipEl, { transformOrigin: 'center center', transformPerspective: 1200, transformStyle: 'preserve-3d', force3D: true });
+    gsap.set(shadeEl, { opacity: 0, force3D: true });
+    gsap.set(imgEl, { scale: 1, transformOrigin: 'center center', force3D: true });
+    if (reduceMotion) gsap.set(backEl, { opacity: 0 });
+
+    let activeVariant = flipVariants[idx % flipVariants.length];
+    let lastVariantIdx = idx % flipVariants.length;
+
+    const buildHoverTl = (variant: { dirY: number; midX: number; midZ: number }) => {
+      const tl = gsap.timeline({ paused: true });
+      if (reduceMotion) {
+        tl.to(shadeEl, { opacity: 0.28, duration: 0.16, ease: 'power2.out' })
+          .to(imgEl, { scale: 1.03, duration: 0.18, ease: 'power2.out' }, '<')
+          .to(backEl, { opacity: 1, duration: 0.24, ease: 'power2.out' }, '+=0.04');
+        return tl;
+      }
+      // 1. Efek suram + zoom cepat terlebih dahulu
+      tl.to(shadeEl, { opacity: 0.34, duration: 0.13, ease: 'power2.out' }, 0)
+        .to(imgEl, { scale: 1.07, duration: 0.14, ease: 'power2.out' }, 0)
+        .to(flipEl, { scale: 1.035, duration: 0.14, ease: 'power2.out' }, 0)
+        // 2. Putar 3D cepat & mulus; saat masuk ke sisi belakang putih, zoom gambar & kartu kembali off (scale: 1)
+        .to(flipEl, {
+          rotationY: 90 * variant.dirY,
+          rotationX: variant.midX,
+          rotationZ: variant.midZ,
+          scale: 1.04,
+          duration: 0.15,
+          ease: 'power2.in'
+        }, 0.13)
+        .to(flipEl, {
+          rotationY: 180 * variant.dirY,
+          rotationX: 0,
+          rotationZ: 0,
+          scale: 1,
+          duration: 0.17,
+          ease: 'power2.out'
+        }, 0.28)
+        .to(imgEl, { scale: 1, duration: 0.15, ease: 'power2.out' }, 0.28)
+        .to(shadeEl, { opacity: 0, duration: 0.14, ease: 'power2.out' }, 0.28);
+      return tl;
+    };
+
+    let hoverTl = buildHoverTl(activeVariant);
+
+    const onEnter = () => {
+      if (!hoverTl.isActive() && hoverTl.progress() === 0) {
+        let nextIdx = Math.floor(Math.random() * flipVariants.length);
+        if (flipVariants.length > 1 && nextIdx === lastVariantIdx) {
+          nextIdx = (nextIdx + 1) % flipVariants.length;
+        }
+        lastVariantIdx = nextIdx;
+        activeVariant = flipVariants[nextIdx];
+        hoverTl.kill();
+        hoverTl = buildHoverTl(activeVariant);
+      }
+      hoverTl.timeScale(1).play();
+    };
+
+    const onLeave = () => {
+      hoverTl.timeScale(1.35).reverse();
+    };
+
+    card.addEventListener('mouseenter', onEnter);
+    card.addEventListener('mouseleave', onLeave);
+    hoverCleanups.push(() => {
+      card.removeEventListener('mouseenter', onEnter);
+      card.removeEventListener('mouseleave', onLeave);
+      hoverTl.kill();
+    });
+  });
+
+  // Exit parallax bab 3 ke OUR STORIES: aktif bersamaan saat tulisan OUR STORIES mulai berjalan; atas lebih cepat ke atas dari bawah
+  const cardExitOffsets: Record<number, number> = {
+    0: -260, // c1 (16:10)
+    1: -360, // c2 (3:4 paling tinggi -> paling cepat ke atas)
+    2: -310, // c3 (4:3)
+    3: -220, // c4 (16:9 lebih rendah)
+    4: -300, // c5 (4:3)
+    5: -265  // c6 (16:10)
+  };
+  bab3Cards.forEach((card, idx) => {
+    const exitEl = card.querySelector('.card-exit') as HTMLElement | null;
+    if (!exitEl) return;
+    gsap.fromTo(exitEl,
+      { y: 0, opacity: 1 },
+      {
+        y: cardExitOffsets[idx] ?? -280,
+        opacity: 0,
+        ease: 'none',
+        force3D: true,
+        immediateRender: false,
+        scrollTrigger: {
+          trigger: '#storiesTitleGroup',
+          start: 'top 88%',
+          endTrigger: '.stories-stage',
+          end: 'top 12%',
+          scrub: true
+        }
+      }
+    );
+  });
+
+  const bab3Stamp = document.querySelector('#bab3 .stamp') as HTMLElement | null;
+  if (bab3Stamp) {
+    gsap.fromTo(bab3Stamp,
+      { y: 0, opacity: 1 },
+      {
+        y: -95,
+        opacity: 0,
+        ease: 'none',
+        force3D: true,
+        immediateRender: false,
+        scrollTrigger: {
+          trigger: '#storiesTitleGroup',
+          start: 'top 88%',
+          endTrigger: '.stories-stage',
+          end: 'top 12%',
+          scrub: true
+        }
+      }
+    );
+  }
 
   updateCards3D();
 }
@@ -840,6 +986,7 @@ gsap.fromTo('#drawPath',{drawSVG:'0%'},{drawSVG:'100%',ease:'none',
 }) })
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown)
+  hoverCleanups.splice(0).forEach((fn) => fn())
   stopAudioEngine()
   cancelAutoClose()
   if (audioEl) {
@@ -1034,7 +1181,7 @@ onUnmounted(() => {
 <div class="grid"><img src="/foto-1.jpg"><img src="/foto-4.jpg"><img src="/foto-3.jpg"><img src="/foto-5.jpg"></div>
 <div class="shade"></div>
 <div class="mid"><h1>ELCIONE</h1><div class="line"></div><div class="sub">OURS MEMORY</div></div>
-<div class="scroll">Scroll<svg width="22" height="34" viewBox="0 0 22 34"><path d="M11 0v28M3 21l8 9 8-9" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></div>
+<div class="scroll">Scroll<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11.293 17.707L7.293 13.707C6.902 13.317 6.902 12.683 7.293 12.293C7.683 11.902 8.317 11.902 8.707 12.293L11 14.586V7C11 6.448 11.448 6 12 6C12.552 6 13 6.448 13 7V14.586L15.293 12.293C15.683 11.902 16.317 11.902 16.707 12.293C17.098 12.683 17.098 13.317 16.707 13.707L12.707 17.707C12.317 18.098 11.683 18.098 11.293 17.707Z" fill="currentColor"/></svg></div>
 </section>
 <section class="bab2" id="bab2">
 <div class="bab2-inner">
@@ -1045,7 +1192,7 @@ onUnmounted(() => {
 <div class="ph" id="p5"><div class="ph-roll"><img src="/foto-1.jpg"></div></div>
 <div class="ph" id="p6"><div class="ph-roll"><img src="/foto-1.jpg"></div></div>
 <div class="ph" id="p8"><div class="ph-roll"><img src="/foto-3.jpg"></div></div>
-<div class="title2-wrap"><h2 id="title2">Pictures</h2></div>
+<div class="title2-wrap"><h2 id="title2">SEE ALL</h2></div>
 <button
   type="button"
   class="speaker-icon"
@@ -1076,12 +1223,12 @@ onUnmounted(() => {
 </div>
 </section>
 <section class="bab3" id="bab3"><div id="track">
-<div class="card c1"><div class="card-enter"><div class="card-3d"><img src="/foto-1.jpg"></div></div></div>
-<div class="card c2"><div class="card-enter"><div class="card-3d"><img src="/foto-5.jpg"></div></div></div>
-<div class="card c3"><div class="card-enter"><div class="card-3d"><img src="/foto-4.jpg"></div></div></div>
-<div class="card c4"><div class="card-enter"><div class="card-3d"><img src="/foto-2.jpg"></div></div></div>
-<div class="card c5"><div class="card-enter"><div class="card-3d"><img src="/foto-3.jpg"></div></div></div>
-<div class="card c6"><div class="card-enter"><div class="card-3d"><img src="/foto-3.jpg"></div></div></div>
+<div class="card c1"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-1.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
+<div class="card c2"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-5.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
+<div class="card c3"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-4.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
+<div class="card c4"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-2.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
+<div class="card c5"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-3.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
+<div class="card c6"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-3.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
 </div><div class="stamp">into the dark,<br>still laughing</div></section>
 <section class="stories" id="stories">
   <div class="stories-stage">
@@ -1380,17 +1527,18 @@ section{position:relative;overflow:hidden}
 #p6{left:13vw;top:54vh;width:32vw;aspect-ratio:16/10;z-index:6}
 #p8{left:34vw;top:34vh;width:32vw;aspect-ratio:16/10;z-index:8}
 .title2-wrap{position:absolute;left:50%;top:43%;z-index:20;pointer-events:none}
-.bab2 h2{font-family:'Bagel Fat One';font-size:clamp(88px,14vw,220px);line-height:1;margin:0}
+.bab2 h2{font-family:'Bagel Fat One';font-size:clamp(68px,10.5vw,165px);line-height:1;margin:0}
 .stamp{position:absolute;right:4vw;bottom:4vh;z-index:40;font-size:11px;letter-spacing:.14em;line-height:1.9;text-transform:uppercase;color:#6f6455;text-align:right;background:transparent;padding:6px 10px}
 /* bab 3 horizontal, background gelap dibedakan */
 .bab3{height:100vh;background:transparent;color:#f5f0e6;overflow:hidden}
 #track{display:flex;align-items:center;gap:6vw;height:100%;padding:0 8vw;width:max-content;will-change:transform}
-.card{flex:0 0 auto;transform:rotate(-2deg);cursor:pointer}
-.card-enter,.card-3d{width:100%;height:100%;backface-visibility:hidden;will-change:transform}
-.card-3d{overflow:hidden;outline:1px solid transparent;box-shadow:0 24px 54px rgba(0,0,0,.5);transition:box-shadow .42s cubic-bezier(.22,1,.36,1)}
-.card:hover .card-3d{box-shadow:0 32px 68px rgba(0,0,0,.72)}
-.card img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .55s cubic-bezier(.22,1,.36,1),filter .4s ease}
-.card:hover img{transform:scale(1.05);filter:brightness(1.05) contrast(1.03)}
+.card{flex:0 0 auto;position:relative;transform:rotate(-2deg);cursor:pointer;perspective:1400px}
+.card:hover{z-index:20}
+.card-exit,.card-enter,.card-3d,.card-flip{width:100%;height:100%;transform-style:preserve-3d;will-change:transform}
+.card-face{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;backface-visibility:hidden;outline:1px solid transparent;box-shadow:0 24px 54px rgba(0,0,0,.5)}
+.card-front img{display:block;width:100%;height:100%;object-fit:cover}
+.card-shade{position:absolute;inset:0;background:#17140f;opacity:0;pointer-events:none}
+.card-back{background:#ffffff;transform:rotateY(180deg)}
 .c1{width:36vw;aspect-ratio:16/10;transform:rotate(-2deg)}
 .c2{width:24vw;aspect-ratio:3/4;transform:rotate(2deg)}
 .c3{width:32vw;aspect-ratio:4/3;transform:rotate(-1deg)}
