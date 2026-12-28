@@ -1,10 +1,10 @@
 export const cluster1Piguras = [
     // Paling belakang: Potret (Besi Matte)
     { id: 'c1-back', variant: 'besi', x: -215, y: -160, w: 170, h: 200 },
-    // Tengah: Landscape (Kayu Natural)
-    { id: 'c1-mid', variant: 'kayu', x: -100, y: -110, w: 200, h: 150 },
-    // Paling depan: Kotak (Putih Galeri)
-    { id: 'c1-front', variant: 'putih', x: -175, y: 10, w: 180, h: 170 }
+    // Tengah: Landscape (Kayu Natural) — digeser sedikit ke kanan & ditarik kanan-bawah
+    { id: 'c1-mid', variant: 'kayu', x: -74, y: -110, w: 228, h: 168 },
+    // Paling depan: Kotak (Putih Galeri) — dibesarkan sedikit ke kanan-bawah
+    { id: 'c1-front', variant: 'putih', x: -175, y: 10, w: 200, h: 192 }
 ];
 const PALETTES = {
     besi: {
@@ -57,9 +57,9 @@ export const buildPiguraData = (p) => {
     const pal = PALETTES[variant];
     const pcx = x + w * 0.5;
     const pcy = y + h * 0.5;
-    const b = 3.5;
-    const c = 9.5;
-    const d = 13.5;
+    const b = 2.2;
+    const c = 6.0;
+    const d = 8.5;
     const x1 = x + b;
     const y1 = y + b;
     const x2 = x + w - b;
