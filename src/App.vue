@@ -357,6 +357,8 @@ document.querySelectorAll('.vcard').forEach((card,i,cards)=>{
 
 // bab OUR STORIES: DrawSVG tulisan tangan -> S morph jadi pesawat kertas -> MotionPath + DrawSVG track + MorphSVG 7 checkpoint
 const storyTrackEl = document.querySelector('#storiesTrack') as SVGPathElement | null;
+const storyTrackDashedEl = document.querySelector('#storiesTrackDashed') as SVGPathElement | null;
+const storyTrailMaskEl = document.querySelector('#storiesTrailMaskPath') as SVGPathElement | null;
 const storyPlaneEl = document.querySelector('#storiesPlane') as SVGPathElement | null;
 const storyBridgeEl = document.querySelector('#storyMorphBridge') as SVGPathElement | null;
 const exactSGlyphPath = 'M909.94 290.32Q903.90 290.32 897.79 289.08Q891.69 287.84 886.56 285.41Q881.43 282.98 878.30 279.47Q875.17 275.96 875.17 271.32Q875.17 265.38 878.95 261.81Q882.73 258.25 887.80 258.46Q891.80 258.57 895.80 260.14Q899.79 261.70 903.95 263.22Q908.11 264.73 912.32 264.73Q916.53 264.73 918.15 263.65Q919.77 262.57 919.77 260.73Q919.77 258.57 917.50 257.17Q915.24 255.76 911.78 255.01L906.49 253.71Q898.28 251.77 891.80 249.34Q885.32 246.91 881.59 242.86Q877.87 238.81 877.87 232Q877.87 224.55 881.97 219.85Q886.08 215.16 893.10 213Q900.12 210.84 908.76 210.84Q917.61 210.84 924.31 212.67Q931 214.51 934.73 217.96Q938.46 221.42 938.46 226.39Q938.46 231.68 935.59 234.65Q932.73 237.62 927.98 237.62Q924.85 237.62 921.45 236.54Q918.04 235.46 914.32 234.43Q910.59 233.41 906.38 233.41Q902.60 233.41 900.66 234.54Q898.71 235.68 898.71 237.51Q898.71 239.78 901.30 240.86Q903.90 241.94 909.84 243.45L915.88 244.86Q923.34 246.69 928.95 249.28Q934.57 251.88 937.70 256.09Q940.83 260.30 940.83 267.10Q940.83 275.31 936.94 280.44Q933.06 285.57 926.14 287.95Q919.23 290.32 909.94 290.32Z';
@@ -417,10 +419,16 @@ if (storyTrackEl && storyPlaneEl) {
       headP = s.p;
     }
   });
-  const planeSpawnP = Math.min(checkpointProgress[0] - 0.02, headP + 0.028);
+  const planeSpawnP = Math.min(checkpointProgress[0] - 0.02, headP + 0.005);
 
-  // Awalnya track belum tergambar; S terakhir langsung menggunakan path Bagel Fat One asli
-  gsap.set(storyTrackEl, { drawSVG: '0%', opacity: 1 });
+  // Awalnya track solid dan track putus-putus benar-benar tersembunyi (opacity: 0 pada dashed agar tidak bocor di bawah OUR STORIES)
+  gsap.set(storyTrackEl, { drawSVG: '0% 0%', opacity: 1 });
+  if (storyTrackDashedEl) {
+    gsap.set(storyTrackDashedEl, { opacity: 0 });
+  }
+  if (storyTrailMaskEl) {
+    gsap.set(storyTrailMaskEl, { drawSVG: '0% 0%' });
+  }
   gsap.set(storyTitleLetters, {
     opacity: 0,
     strokeDasharray: 600,
@@ -518,50 +526,113 @@ if (storyTrackEl && storyPlaneEl) {
     });
   };
 
+  const resetTrail = () => {
+    gsap.set(storyTrackEl, { drawSVG: '0% 0%', opacity: 0 });
+    if (storyTrackDashedEl) gsap.set(storyTrackDashedEl, { opacity: 0 });
+    if (storyTrailMaskEl) gsap.set(storyTrailMaskEl, { drawSVG: '0% 0%' });
+  };
+
   const storiesTl = gsap.timeline({
     scrollTrigger: {
       trigger: '.stories-stage',
       start: 'top top',
-      end: '+=620%',
+      end: '+=580%',
       scrub: 1,
       pin: true,
       anticipatePin: 1,
-      invalidateOnRefresh: true
+      invalidateOnRefresh: true,
+      onLeaveBack: resetTrail,
+      onRefresh: (self) => {
+        if (self.progress <= 0.001) resetTrail();
+      }
     }
   });
 
-  // Pada t=0 storiesTl, track wajib 0% agar tidak muncul sebelum S selesai morph.
-  // Kedua path memakai warna solid #2b2620 sehingga sambungan di headP bebas bayangan ganda;
-  // saat mencapai planeSpawnP, ujung garis (lineSeedData) me-morphing mulus menjadi pesawat kertas.
-  const headDuration = Math.max(0.18, (headP / planeSpawnP) * 0.45);
+  // Awal: pastikan track solid & dashed tetap mati (opacity 0) sampai storiesTl benar-benar mulai (progress > 0.001)
+  resetTrail();
+
+  const spawnProxy = { p: 0 };
   storiesTl
-    .to(storyTrackEl, {
-      drawSVG: `${(planeSpawnP * 100).toFixed(2)}%`,
-      duration: 0.45,
-      ease: 'none'
-    });
-  if (storyBridgeEl) {
-    storiesTl.set(storyBridgeEl, { opacity: 0, immediateRender: false }, headDuration);
-  }
-  storiesTl
-    .set(storyPlaneEl, { opacity: 1, immediateRender: false })
+    .to(spawnProxy, {
+      p: 1,
+      duration: 0.28,
+      ease: 'power1.out',
+      onUpdate: () => {
+        const st = storiesTl.scrollTrigger;
+        if (!st || st.progress <= 0.001) {
+          resetTrail();
+          if (storyBridgeEl) gsap.set(storyBridgeEl, { opacity: 1 });
+          return;
+        }
+        const curP = headP + (planeSpawnP - headP) * spawnProxy.p;
+        gsap.set(storyTrackEl, {
+          opacity: 1,
+          drawSVG: `0% ${(curP * 100).toFixed(2)}%`
+        });
+        if (storyTrackDashedEl) gsap.set(storyTrackDashedEl, { opacity: 0 });
+        if (storyBridgeEl) gsap.set(storyBridgeEl, { opacity: spawnProxy.p < 0.15 ? 1 : 0 });
+      }
+    })
+    .set(storyPlaneEl, { opacity: 1, immediateRender: false }, 0.04)
     .to(storyPlaneEl, {
       morphSVG: planePathData,
-      duration: 0.35,
+      duration: 0.24,
       ease: 'power2.out'
+    }, 0.04);
+
+  // 1. Terbang mengikuti track:
+  //    - Didominasi garis solid panjang (4.6%)
+  //    - Di belakang solid baru muncul bertahap 1..2..3 putus-putus (span 2.2%)
+  //    - Opacity dimatikan ketika 0-length agar tidak meninggalkan titik nyangkut
+  const syncTrailWindow = (head: number, segStart: number, progressInSeg: number, powerExp: number) => {
+    const traveled = Math.max(0, head - segStart);
+    const solidLen = 0.046;
+    const dashSpan = 0.022;
+    const solidStart = traveled <= solidLen ? segStart : head - solidLen;
+
+    gsap.set(storyTrackEl, {
+      opacity: head > solidStart + 0.0005 ? 1 : 0,
+      drawSVG: `${(solidStart * 100).toFixed(2)}% ${(head * 100).toFixed(2)}%`
     });
+
+    if (storyTrailMaskEl && storyTrackDashedEl) {
+      if (traveled <= solidLen) {
+        gsap.set(storyTrackDashedEl, { opacity: 0 });
+        gsap.set(storyTrailMaskEl, {
+          drawSVG: `${(segStart * 100).toFixed(2)}% ${(segStart * 100).toFixed(2)}%`
+        });
+      } else {
+        const minDashStart = Math.max(segStart, solidStart - dashSpan);
+        const eased = Math.pow(Math.max(0, Math.min(1, progressInSeg)), powerExp);
+        const dashStart = minDashStart + (solidStart - minDashStart) * eased * 0.45;
+        const hasDash = solidStart - dashStart > 0.001;
+        gsap.set(storyTrackDashedEl, { opacity: hasDash ? 1 : 0 });
+        gsap.set(storyTrailMaskEl, {
+          drawSVG: `${(dashStart * 100).toFixed(2)}% ${(solidStart * 100).toFixed(2)}%`
+        });
+      }
+    }
+  };
 
   let prevP = planeSpawnP;
   checkpointProgress.forEach((nextP, idx) => {
     const cp = checkpoints[idx];
     const mainFrameSelector = `#story-cluster-${idx + 1} .story-frame-main`;
+    const segOrigin = prevP;
+    const segStart = idx === 0 ? 0 : segOrigin;
+    const segLen = Math.max(0.001, nextP - segOrigin);
+    const powerExp = idx % 2 === 0 ? 2.2 : 2.6;
+    const flightProxy = { t: 0 };
 
-    // 1. Terbang mengikuti track + geser canvas menuju checkpoint
     storiesTl
-      .to(storyTrackEl, {
-        drawSVG: `${(nextP * 100).toFixed(2)}%`,
+      .to(flightProxy, {
+        t: 1,
         duration: 1.25,
-        ease: 'none'
+        ease: 'none',
+        onUpdate: () => {
+          const curP = segOrigin + segLen * flightProxy.t;
+          syncTrailWindow(curP, segStart, flightProxy.t, powerExp);
+        }
       })
       .to(storyPlaneEl, {
         motionPath: {
@@ -569,7 +640,7 @@ if (storyTrackEl && storyPlaneEl) {
           align: storyTrackEl,
           alignOrigin: [0.5, 0.5],
           autoRotate: true,
-          start: prevP,
+          start: segOrigin,
           end: nextP
         },
         duration: 1.25,
@@ -584,25 +655,54 @@ if (storyTrackEl && storyPlaneEl) {
       }, '<');
     }
 
-    // 2. Stop di checkpoint: luruskan orientasi pesawat di posisi jalur, morphing mulus menjadi frame utama
+    // 2. Stop di checkpoint: garis solid dipecah bertahap jadi garis putus-putus sambil menghabiskan diri masuk ke pesawat yang morphing jadi frame (tanpa titik sisa)
+    const arriveSolidStart = Math.max(segStart, nextP - 0.046);
+    const arriveDashStart = Math.max(segStart, arriveSolidStart - 0.012);
+    const arriveProxy = { p: 0 };
+
     storiesTl
       .to(storyPlaneEl, {
         rotation: 0,
-        duration: 0.16,
+        duration: 0.15,
         ease: 'power2.out'
       })
+      .to(arriveProxy, {
+        p: 1,
+        duration: 0.52,
+        ease: 'power2.in',
+        onUpdate: () => {
+          const t = arriveProxy.p;
+          const curSolidStart = arriveSolidStart + (nextP - arriveSolidStart) * Math.min(1, t * 1.12);
+          const curDashStart = arriveDashStart + (nextP - arriveDashStart) * Math.pow(t, 1.35);
+          const hasSolid = nextP - curSolidStart > 0.001;
+          const hasDash = curSolidStart - curDashStart > 0.001;
+
+          gsap.set(storyTrackEl, {
+            opacity: hasSolid ? 1 : 0,
+            drawSVG: `${(curSolidStart * 100).toFixed(2)}% ${(nextP * 100).toFixed(2)}%`
+          });
+          if (storyTrailMaskEl && storyTrackDashedEl) {
+            gsap.set(storyTrackDashedEl, { opacity: hasDash ? 1 : 0 });
+            gsap.set(storyTrailMaskEl, {
+              drawSVG: `${(curDashStart * 100).toFixed(2)}% ${(curSolidStart * 100).toFixed(2)}%`
+            });
+          }
+        }
+      }, '<')
       .to(storyPlaneEl, {
         morphSVG: frameCenterData,
-        duration: 0.35,
+        duration: 0.6,
         ease: 'power2.inOut',
         onComplete: () => toggleClusterExtras(idx, true),
         onReverseComplete: () => toggleClusterExtras(idx, false)
-      })
+      }, '<');
+
+    storiesTl
       .set(mainFrameSelector, { opacity: 1 })
       .set(storyPlaneEl, { opacity: 0 })
-      .to({}, { duration: 0.55 });
+      .to({}, { duration: 0.35 });
 
-    // 3. Scroll lanjut: kembalikan shape pesawat saat opacity 0, lalu muncul seperti tetesan langsung di jalur keluar kotak (tanpa pernah lompat ke 0,0)
+    // 3. Scroll lanjut: pesawat muncul di jalur keluar kotak (mulai jejak baru dari outP)
     if (idx < checkpointProgress.length - 1) {
       const outP = Math.min(1, nextP + 0.018);
       storiesTl
@@ -872,7 +972,47 @@ onUnmounted(() => {
 <section class="stories" id="stories">
   <div class="stories-stage">
     <svg class="stories-svg" viewBox="0 0 1200 3260" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet">
-      <!-- Track tipis hitam melandai mengikuti kelokan simetris kiri-kanan -->
+      <defs>
+        <!-- Mask DrawSVG untuk jejak putus-putus di belakang bagian solid pesawat -->
+        <mask id="trailDashMask">
+          <path
+            id="storiesTrailMaskPath"
+            d="M 918,272
+               C 810,375 560,460 320,480
+               C 230,486 260,700 880,900
+               C 960,945 940,1130 320,1320
+               C 230,1360 260,1550 880,1740
+               C 960,1780 940,1970 320,2160
+               C 230,2200 260,2390 880,2580
+               C 960,2620 820,2820 600,3000"
+            stroke="#fff"
+            stroke-width="12"
+            stroke-linecap="butt"
+            stroke-linejoin="round"
+          />
+        </mask>
+      </defs>
+
+      <!-- Jejak ekor putus-putus yang memudar hilang mengikuti arah gerak pesawat -->
+      <path
+        id="storiesTrackDashed"
+        d="M 918,272
+           C 810,375 560,460 320,480
+           C 230,486 260,700 880,900
+           C 960,945 940,1130 320,1320
+           C 230,1360 260,1550 880,1740
+           C 960,1780 940,1970 320,2160
+           C 230,2200 260,2390 880,2580
+           C 960,2620 820,2820 600,3000"
+        stroke="#2b2620"
+        stroke-width="2.5"
+        stroke-dasharray="9 14"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        mask="url(#trailDashMask)"
+      />
+
+      <!-- Track tipis solid di bagian depan tepat di belakang pesawat -->
       <path
         id="storiesTrack"
         d="M 918,272
