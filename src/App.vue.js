@@ -1533,6 +1533,25 @@ onMounted(() => {
                 }
                 bab4Tl.to({}, { duration: 0.18 });
             }
+            // Animasi pergi bab 4 -> bab 5 (Our Member): seluruh tumpukan .stack bergerak naik lebih cepat secara serempak tanpa memudar
+            const bab4StackEl = bab4El.querySelector('.stack');
+            if (bab4StackEl) {
+                gsap.set(bab4StackEl, { transformOrigin: '50% 0%', force3D: true });
+                gsap.fromTo(bab4StackEl, { y: 0, scale: 1 }, {
+                    y: () => -380 * getUiScale(),
+                    scale: 0.92,
+                    ease: 'none',
+                    force3D: true,
+                    immediateRender: false,
+                    scrollTrigger: {
+                        trigger: '#bab5',
+                        start: 'top 98%',
+                        end: 'top 20%',
+                        scrub: true,
+                        invalidateOnRefresh: true
+                    }
+                });
+            }
         }
         // bab 5 DrawSVG garis menggambar menuju Our Member
         gsap.fromTo('#drawPath', { drawSVG: '0%' }, { drawSVG: '100%', ease: 'none',
@@ -2825,7 +2844,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     'stroke-linecap': "round",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.h2, __VLS_intrinsicElements.h2)({});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElements.section)({
+__VLS_asFunctionalElement(__VLS_intrinsicElements.footer, __VLS_intrinsicElements.footer)({
     ...{ class: "end" },
 });
 /** @type {__VLS_StyleScopedClasses['nav-brand']} */ ;

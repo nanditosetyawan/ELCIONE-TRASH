@@ -1708,6 +1708,30 @@ if (bab4El && vcards.length > 1) {
 
     bab4Tl.to({}, { duration: 0.18 });
   }
+
+  // Animasi pergi bab 4 -> bab 5 (Our Member): seluruh tumpukan .stack bergerak naik lebih cepat secara serempak tanpa memudar
+  const bab4StackEl = bab4El.querySelector('.stack') as HTMLElement | null;
+  if (bab4StackEl) {
+    gsap.set(bab4StackEl, { transformOrigin: '50% 0%', force3D: true });
+    gsap.fromTo(
+      bab4StackEl,
+      { y: 0, scale: 1 },
+      {
+        y: () => -380 * getUiScale(),
+        scale: 0.92,
+        ease: 'none',
+        force3D: true,
+        immediateRender: false,
+        scrollTrigger: {
+          trigger: '#bab5',
+          start: 'top 98%',
+          end: 'top 20%',
+          scrub: true,
+          invalidateOnRefresh: true
+        }
+      }
+    );
+  }
 }
 // bab 5 DrawSVG garis menggambar menuju Our Member
 gsap.fromTo('#drawPath',{drawSVG:'0%'},{drawSVG:'100%',ease:'none',
@@ -2311,7 +2335,7 @@ onUnmounted(() => {
 <svg viewBox="0 0 1000 520"><path id="drawPath" d="M120,60 C60,300 420,420 560,240 C680,90 420,60 520,300 C600,480 900,420 940,140" fill="none" stroke="#35d461" stroke-width="5" stroke-linecap="round"/></svg>
 <h2>Our Member</h2>
 </section>
-<section class="end">ELCIONE</section>
+<footer class="end">ELCIONE</footer>
 </div></div>
 
 </template>
@@ -2711,6 +2735,6 @@ section{position:relative;overflow:hidden}
 .bab5{height:100vh;background:transparent;color:#f5f0e6;display:flex;align-items:center;justify-content:center}
 .bab5 svg{width:calc(0.86 * var(--stage-w));height:auto}
 .bab5 h2{position:absolute;font-family:'Bagel Fat One';font-size:calc(120 * var(--u))}
-.end{height:70vh;display:flex;align-items:center;justify-content:center;font-family:'Bagel Fat One';font-size:calc(52 * var(--u));background:#f7f2e9}
+.end{height:calc(60 * var(--u));min-height:44px;display:flex;align-items:center;justify-content:center;font-family:'Bagel Fat One';font-size:max(22px,calc(30 * var(--u)));line-height:1;background:#f7f2e9}
 
 </style>
