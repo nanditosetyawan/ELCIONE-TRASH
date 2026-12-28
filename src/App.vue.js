@@ -2846,6 +2846,73 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
 __VLS_asFunctionalElement(__VLS_intrinsicElements.h2, __VLS_intrinsicElements.h2)({});
 __VLS_asFunctionalElement(__VLS_intrinsicElements.footer, __VLS_intrinsicElements.footer)({
     ...{ class: "end" },
+    'aria-label': "Footer ELCIONE",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "footer-inner" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "footer-top" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "footer-brand" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+    ...{ class: "footer-wordmark" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+    ...{ class: "footer-sub" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "footer-cols" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "footer-col" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+    ...{ class: "footer-label" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.nav, __VLS_intrinsicElements.nav)({
+    ...{ class: "footer-list" },
+    'aria-label': "Navigasi footer",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+    ...{ onClick: (__VLS_ctx.scrollToPictures) },
+    type: "button",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+    ...{ onClick: (__VLS_ctx.scrollToStories) },
+    type: "button",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+    ...{ onClick: (__VLS_ctx.scrollToMember) },
+    type: "button",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "footer-col" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+    ...{ class: "footer-label" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "footer-list" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "footer-bottom" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+    ...{ class: "footer-left" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+    ...{ class: "footer-center" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
+    ...{ onClick: (__VLS_ctx.scrollToTop) },
+    type: "button",
+    ...{ class: "footer-right" },
 });
 /** @type {__VLS_StyleScopedClasses['nav-brand']} */ ;
 /** @type {__VLS_StyleScopedClasses['nav-right']} */ ;
@@ -2980,6 +3047,22 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.footer, __VLS_intrinsicElement
 /** @type {__VLS_StyleScopedClasses['vcard-dim']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab5']} */ ;
 /** @type {__VLS_StyleScopedClasses['end']} */ ;
+/** @type {__VLS_StyleScopedClasses['footer-inner']} */ ;
+/** @type {__VLS_StyleScopedClasses['footer-top']} */ ;
+/** @type {__VLS_StyleScopedClasses['footer-brand']} */ ;
+/** @type {__VLS_StyleScopedClasses['footer-wordmark']} */ ;
+/** @type {__VLS_StyleScopedClasses['footer-sub']} */ ;
+/** @type {__VLS_StyleScopedClasses['footer-cols']} */ ;
+/** @type {__VLS_StyleScopedClasses['footer-col']} */ ;
+/** @type {__VLS_StyleScopedClasses['footer-label']} */ ;
+/** @type {__VLS_StyleScopedClasses['footer-list']} */ ;
+/** @type {__VLS_StyleScopedClasses['footer-col']} */ ;
+/** @type {__VLS_StyleScopedClasses['footer-label']} */ ;
+/** @type {__VLS_StyleScopedClasses['footer-list']} */ ;
+/** @type {__VLS_StyleScopedClasses['footer-bottom']} */ ;
+/** @type {__VLS_StyleScopedClasses['footer-left']} */ ;
+/** @type {__VLS_StyleScopedClasses['footer-center']} */ ;
+/** @type {__VLS_StyleScopedClasses['footer-right']} */ ;
 var __VLS_dollars;
 const __VLS_self = (await import('vue')).defineComponent({
     setup() {

@@ -2335,7 +2335,42 @@ onUnmounted(() => {
 <svg viewBox="0 0 1000 520"><path id="drawPath" d="M120,60 C60,300 420,420 560,240 C680,90 420,60 520,300 C600,480 900,420 940,140" fill="none" stroke="#35d461" stroke-width="5" stroke-linecap="round"/></svg>
 <h2>Our Member</h2>
 </section>
-<footer class="end">ELCIONE</footer>
+<footer class="end" aria-label="Footer ELCIONE">
+  <div class="footer-inner">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <span class="footer-wordmark">ELCIONE</span>
+        <span class="footer-sub">OURS MEMORY, kept on paper &amp; light</span>
+      </div>
+
+      <div class="footer-cols">
+        <div class="footer-col">
+          <span class="footer-label">MENU</span>
+          <nav class="footer-list" aria-label="Navigasi footer">
+            <button type="button" @click="scrollToPictures">Pictures</button>
+            <button type="button" @click="scrollToStories">Stories</button>
+            <button type="button" @click="scrollToMember">Our Member</button>
+          </nav>
+        </div>
+
+        <div class="footer-col">
+          <span class="footer-label">ABOUT</span>
+          <div class="footer-list">
+            <span>Our photos and stories</span>
+            <span>From ordinary days</span>
+            <span>That we always remember</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <span class="footer-left">© 2026 ELCIONE</span>
+      <span class="footer-center">thank you for scrolling</span>
+      <button type="button" class="footer-right" @click="scrollToTop">back to top</button>
+    </div>
+  </div>
+</footer>
 </div></div>
 
 </template>
@@ -2735,6 +2770,118 @@ section{position:relative;overflow:hidden}
 .bab5{height:100vh;background:transparent;color:#f5f0e6;display:flex;align-items:center;justify-content:center}
 .bab5 svg{width:calc(0.86 * var(--stage-w));height:auto}
 .bab5 h2{position:absolute;font-family:'Bagel Fat One';font-size:calc(120 * var(--u))}
-.end{height:calc(60 * var(--u));min-height:44px;display:flex;align-items:center;justify-content:center;font-family:'Bagel Fat One';font-size:max(22px,calc(30 * var(--u)));line-height:1;background:#f7f2e9}
+/* Footer ELCIONE */
+.end{
+  background:var(--surface-light);
+  color:var(--surface-dark);
+  min-height:calc(340 * var(--u));
+  padding:max(48px,calc(68 * var(--u))) max(36px,calc(76 * var(--u))) max(34px,calc(44 * var(--u)));
+  display:flex;
+  align-items:stretch;
+}
+.footer-inner{
+  width:100%;
+  max-width:var(--stage-w);
+  margin:0 auto;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  gap:max(36px,calc(56 * var(--u)));
+}
+.footer-top{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:max(32px,calc(64 * var(--u)));
+  flex-wrap:wrap;
+}
+.footer-brand{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:max(8px,calc(12 * var(--u)));
+}
+.footer-wordmark{
+  font-family:'Bagel Fat One';
+  font-weight:400;
+  font-size:max(30px,calc(44 * var(--u)));
+  line-height:1;
+  color:var(--surface-dark);
+}
+.footer-sub{
+  font-size:max(10px,calc(12 * var(--u)));
+  letter-spacing:.2em;
+  text-transform:uppercase;
+  color:color-mix(in srgb,var(--surface-dark) 56%,var(--surface-light));
+}
+.footer-cols{
+  display:flex;
+  align-items:flex-start;
+  gap:max(48px,calc(92 * var(--u)));
+  flex-wrap:wrap;
+}
+.footer-col{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:max(12px,calc(16 * var(--u)));
+}
+.footer-label{
+  font-size:max(10px,calc(12 * var(--u)));
+  letter-spacing:.2em;
+  text-transform:uppercase;
+  color:color-mix(in srgb,var(--surface-dark) 56%,var(--surface-light));
+}
+.footer-list{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:max(8px,calc(10 * var(--u)));
+  font-size:max(12px,calc(14 * var(--u)));
+  line-height:1.5;
+  color:color-mix(in srgb,var(--surface-dark) 82%,var(--surface-light));
+}
+.footer-list button{
+  font-family:inherit;
+  font-size:inherit;
+  line-height:inherit;
+  color:inherit;
+  background:none;
+  border:none;
+  padding:0;
+  cursor:pointer;
+  transition:opacity .2s ease;
+}
+.footer-list button:hover{opacity:.6}
+.footer-list button:focus-visible{outline:2px solid var(--surface-dark);outline-offset:4px}
+.footer-bottom{
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  align-items:center;
+  gap:max(16px,calc(24 * var(--u)));
+  padding-top:max(18px,calc(24 * var(--u)));
+  border-top:1px solid color-mix(in srgb,var(--surface-dark) 16%,var(--surface-light));
+  font-size:max(10px,calc(12 * var(--u)));
+  letter-spacing:.2em;
+  text-transform:uppercase;
+  color:color-mix(in srgb,var(--surface-dark) 56%,var(--surface-light));
+}
+.footer-left{justify-self:start}
+.footer-center{justify-self:center;text-align:center}
+.footer-right{
+  justify-self:end;
+  font-family:inherit;
+  font-size:inherit;
+  letter-spacing:inherit;
+  text-transform:inherit;
+  color:inherit;
+  background:none;
+  border:none;
+  padding:0;
+  cursor:pointer;
+  transition:opacity .2s ease;
+}
+.footer-right:hover{opacity:.6}
+.footer-right:focus-visible{outline:2px solid var(--surface-dark);outline-offset:4px}
 
 </style>
