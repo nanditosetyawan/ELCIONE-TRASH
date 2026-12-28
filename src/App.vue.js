@@ -324,16 +324,19 @@ onMounted(() => {
             gsap.to(card, { scale: .92, rotate: -1.5, y: -14, filter: 'brightness(.75)', ease: 'none',
                 scrollTrigger: { trigger: cards[i + 1], start: 'top bottom', end: 'top top+=120', scrub: true } });
         });
-        // bab OUR STORIES: DrawSVG tulisan tangan -> menyusut jadi pesawat kertas -> MotionPath + DrawSVG track + MorphSVG 7 checkpoint frame kosong
+        // bab OUR STORIES: DrawSVG tulisan tangan -> S morph jadi pesawat kertas -> MotionPath + DrawSVG track + MorphSVG 7 checkpoint
         const storyTrackEl = document.querySelector('#storiesTrack');
         const storyPlaneEl = document.querySelector('#storiesPlane');
-        const storyTitleGroup = document.querySelector('#storiesTitleGroup');
+        const storyBridgeEl = document.querySelector('#storyMorphBridge');
+        const exactSGlyphPath = 'M909.94 290.32Q903.90 290.32 897.79 289.08Q891.69 287.84 886.56 285.41Q881.43 282.98 878.30 279.47Q875.17 275.96 875.17 271.32Q875.17 265.38 878.95 261.81Q882.73 258.25 887.80 258.46Q891.80 258.57 895.80 260.14Q899.79 261.70 903.95 263.22Q908.11 264.73 912.32 264.73Q916.53 264.73 918.15 263.65Q919.77 262.57 919.77 260.73Q919.77 258.57 917.50 257.17Q915.24 255.76 911.78 255.01L906.49 253.71Q898.28 251.77 891.80 249.34Q885.32 246.91 881.59 242.86Q877.87 238.81 877.87 232Q877.87 224.55 881.97 219.85Q886.08 215.16 893.10 213Q900.12 210.84 908.76 210.84Q917.61 210.84 924.31 212.67Q931 214.51 934.73 217.96Q938.46 221.42 938.46 226.39Q938.46 231.68 935.59 234.65Q932.73 237.62 927.98 237.62Q924.85 237.62 921.45 236.54Q918.04 235.46 914.32 234.43Q910.59 233.41 906.38 233.41Q902.60 233.41 900.66 234.54Q898.71 235.68 898.71 237.51Q898.71 239.78 901.30 240.86Q903.90 241.94 909.84 243.45L915.88 244.86Q923.34 246.69 928.95 249.28Q934.57 251.88 937.70 256.09Q940.83 260.30 940.83 267.10Q940.83 275.31 936.94 280.44Q933.06 285.57 926.14 287.95Q919.23 290.32 909.94 290.32Z';
         const storyTitleLetters = Array.from(document.querySelectorAll('#storiesTitleGroup .story-letter'));
         if (storyTrackEl && storyPlaneEl) {
             // Center simetris di (0,0) agar alignOrigin [0.5, 0.5] tepat di (cp.x, cp.y) tanpa offset
             const planePathData = 'M -38,-22 L 38,0 L -38,22 L -18,4 L 14,0 L -18,-4 Z';
             // Frame tengah-kanan dinaikkan sedikit (-35px) sesuai garis merah
             const frameCenterData = 'M -100,-110 L 100,-110 L 100,40 L -100,40 Z';
+            // Bentuk garis awal lintasan (persis 35% pertama segmen 1 path) agar S tunggal Bagel Fat One langsung morph jadi garis track
+            const trackHeadCurve = 'M 918,272 C 880,308 825,342 759,372';
             // 7 checkpoint pada kelokan kiri-kanan melandai, tiap checkpoint berisi cluster 3 frame tumpang tindih
             const checkpoints = [
                 { x: 320, y: 480 },
@@ -368,25 +371,41 @@ onMounted(() => {
                 });
                 return bestP;
             });
-            // Awalnya track belum tergambar dan pesawat bersembunyi di ujung judul
-            gsap.set(storyTrackEl, { drawSVG: '0%' });
+            // Cari progress awal tepat di ujung trackHeadCurve (759, 372)
+            let headP = 0.04;
+            let headBestDist = Infinity;
+            samples.forEach((s) => {
+                if (s.p > 0.15)
+                    return;
+                const d = (s.x - 759) ** 2 + (s.y - 372) ** 2;
+                if (d < headBestDist) {
+                    headBestDist = d;
+                    headP = s.p;
+                }
+            });
+            const planeSpawnP = Math.min(checkpointProgress[0] - 0.02, headP + 0.028);
+            // Awalnya track belum tergambar; S terakhir langsung menggunakan path Bagel Fat One asli
+            gsap.set(storyTrackEl, { drawSVG: '0%', opacity: 1 });
             gsap.set(storyTitleLetters, {
                 opacity: 0,
-                strokeDasharray: 420,
-                strokeDashoffset: 420,
+                strokeDasharray: 600,
+                strokeDashoffset: 600,
                 fill: 'rgba(43,38,32,0)'
             });
+            if (storyBridgeEl) {
+                gsap.set(storyBridgeEl, { attr: { d: exactSGlyphPath }, strokeWidth: 3 });
+            }
             gsap.set('#stories .story-frame', { opacity: 0, scale: 0.88, transformOrigin: 'center center' });
             gsap.set(storyPlaneEl, {
                 opacity: 0,
-                scale: 0.35,
+                scale: 0.25,
                 motionPath: {
                     path: storyTrackEl,
                     align: storyTrackEl,
                     alignOrigin: [0.5, 0.5],
                     autoRotate: true,
-                    start: 0,
-                    end: 0
+                    start: planeSpawnP,
+                    end: planeSpawnP
                 }
             });
             const stageEl = document.querySelector('.stories-stage');
@@ -397,13 +416,14 @@ onMounted(() => {
                 const scale = stageEl.clientWidth / 1200;
                 return Math.min(0, -(svgY * scale - window.innerHeight * 0.48));
             };
-            // Intro tunggal (bebas konflik):
-            // 1. Gores huruf demi huruf kiri->kanan -> 2. Diam sejenak di layar -> 3. Memudar dari kiri->kanan hingga pojok kanan bawah huruf S -> 4. Pesawat kertas muncul
+            // Intro tunggal (bebas double S):
+            // 1. Gores semua huruf kiri->kanan (termasuk S asli sebagai path) -> 2. Diam -> 3. O..E memudar ke S -> 4. S asli langsung morph menjadi garis awal lintasan
+            const leadLetters = storyTitleLetters.slice(0, -1);
             const introTl = gsap.timeline({
                 scrollTrigger: {
                     trigger: '#storiesTitleGroup',
                     start: 'top 85%',
-                    end: 'top 20%',
+                    end: 'top 32%',
                     scrub: 1
                 }
             });
@@ -421,26 +441,29 @@ onMounted(() => {
                 duration: 0.3,
                 ease: 'power1.out'
             }, '-=0.35')
-                .to({}, { duration: 0.45 })
+                .to({}, { duration: 0.35 })
                 .to(storyTitleLetters, {
                 fill: 'rgba(43,38,32,0)',
-                stagger: 0.05,
-                duration: 0.25,
+                stagger: 0.04,
+                duration: 0.2,
                 ease: 'power1.in'
             })
-                .to(storyTitleLetters, {
-                strokeDashoffset: -420,
+                .to(leadLetters, {
+                strokeDashoffset: -600,
                 opacity: 0,
-                stagger: 0.06,
-                duration: 0.35,
-                ease: 'none'
-            }, '-=0.22')
-                .to(storyPlaneEl, {
-                opacity: 1,
-                scale: 1,
+                stagger: 0.05,
                 duration: 0.3,
-                ease: 'back.out(1.4)'
-            }, '-=0.12');
+                ease: 'none'
+            }, '-=0.16');
+            if (storyBridgeEl) {
+                introTl.to(storyBridgeEl, {
+                    morphSVG: trackHeadCurve,
+                    strokeWidth: 2.5,
+                    stroke: 'rgba(23,20,15,0.85)',
+                    duration: 0.45,
+                    ease: 'power2.inOut'
+                }, '-=0.08');
+            }
             // 3. Pin .stories-stage di checkpoint: morphing ada DI DALAM storiesTl sehingga 100% sinkron saat maju maupun mundur ke atas
             const toggleClusterExtras = (idx, show) => {
                 const extrasSelector = `#story-cluster-${idx + 1} .story-frame-extra`;
@@ -464,7 +487,24 @@ onMounted(() => {
                     invalidateOnRefresh: true
                 }
             });
-            let prevP = 0;
+            // Pada t=0 storiesTl, track wajib 0% agar tidak pernah menggambar garis sebelum S selesai morph.
+            // Track digambar dari 0% -> planeSpawnP di bawah storyBridgeEl, lalu storyBridgeEl dimatikan setelah track melewati headP.
+            storiesTl
+                .to(storyTrackEl, {
+                drawSVG: `${(planeSpawnP * 100).toFixed(2)}%`,
+                duration: 0.45,
+                ease: 'none'
+            });
+            if (storyBridgeEl) {
+                storiesTl.set(storyBridgeEl, { opacity: 0 }, 0.32);
+            }
+            storiesTl.to(storyPlaneEl, {
+                scale: 1,
+                opacity: 1,
+                duration: 0.25,
+                ease: 'back.out(1.5)'
+            }, '-=0.05');
+            let prevP = planeSpawnP;
             checkpointProgress.forEach((nextP, idx) => {
                 const cp = checkpoints[idx];
                 const mainFrameSelector = `#story-cluster-${idx + 1} .story-frame-main`;
@@ -1256,7 +1296,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.s
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     id: "storiesTrack",
-    d: "\u004d\u0020\u0039\u0033\u0036\u002c\u0033\u0030\u0034\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0038\u0032\u0030\u002c\u0033\u0039\u0035\u0020\u0035\u0036\u0030\u002c\u0034\u0036\u0035\u0020\u0033\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0034\u0038\u0036\u0020\u0032\u0036\u0030\u002c\u0037\u0030\u0030\u0020\u0038\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0039\u0034\u0035\u0020\u0039\u0034\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0033\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0031\u0033\u0036\u0030\u0020\u0032\u0036\u0030\u002c\u0031\u0035\u0035\u0030\u0020\u0038\u0038\u0030\u002c\u0031\u0037\u0034\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0031\u0037\u0038\u0030\u0020\u0039\u0034\u0030\u002c\u0031\u0039\u0037\u0030\u0020\u0033\u0032\u0030\u002c\u0032\u0031\u0036\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0032\u0032\u0030\u0030\u0020\u0032\u0036\u0030\u002c\u0032\u0033\u0039\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0035\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0036\u0032\u0030\u0020\u0038\u0032\u0030\u002c\u0032\u0038\u0032\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0030\u0030\u0030",
+    d: "\u004d\u0020\u0039\u0031\u0038\u002c\u0032\u0037\u0032\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0038\u0031\u0030\u002c\u0033\u0037\u0035\u0020\u0035\u0036\u0030\u002c\u0034\u0036\u0030\u0020\u0033\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0034\u0038\u0036\u0020\u0032\u0036\u0030\u002c\u0037\u0030\u0030\u0020\u0038\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0039\u0034\u0035\u0020\u0039\u0034\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0033\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0031\u0033\u0036\u0030\u0020\u0032\u0036\u0030\u002c\u0031\u0035\u0035\u0030\u0020\u0038\u0038\u0030\u002c\u0031\u0037\u0034\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0031\u0037\u0038\u0030\u0020\u0039\u0034\u0030\u002c\u0031\u0039\u0037\u0030\u0020\u0033\u0032\u0030\u002c\u0032\u0031\u0036\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0032\u0032\u0030\u0030\u0020\u0032\u0036\u0030\u002c\u0032\u0033\u0039\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0035\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0036\u0032\u0030\u0020\u0038\u0032\u0030\u002c\u0032\u0038\u0032\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0030\u0030\u0030",
     stroke: "rgba(23,20,15,0.85)",
     'stroke-width': "2.5",
     'stroke-linecap': "round",
@@ -1317,10 +1357,10 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.
     x: "836",
     y: "290",
 });
-__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    id: "storyMorphBridge",
     ...{ class: "story-letter" },
-    x: "908",
-    y: "290",
+    d: "M909.94 290.32Q903.90 290.32 897.79 289.08Q891.69 287.84 886.56 285.41Q881.43 282.98 878.30 279.47Q875.17 275.96 875.17 271.32Q875.17 265.38 878.95 261.81Q882.73 258.25 887.80 258.46Q891.80 258.57 895.80 260.14Q899.79 261.70 903.95 263.22Q908.11 264.73 912.32 264.73Q916.53 264.73 918.15 263.65Q919.77 262.57 919.77 260.73Q919.77 258.57 917.50 257.17Q915.24 255.76 911.78 255.01L906.49 253.71Q898.28 251.77 891.80 249.34Q885.32 246.91 881.59 242.86Q877.87 238.81 877.87 232Q877.87 224.55 881.97 219.85Q886.08 215.16 893.10 213Q900.12 210.84 908.76 210.84Q917.61 210.84 924.31 212.67Q931 214.51 934.73 217.96Q938.46 221.42 938.46 226.39Q938.46 231.68 935.59 234.65Q932.73 237.62 927.98 237.62Q924.85 237.62 921.45 236.54Q918.04 235.46 914.32 234.43Q910.59 233.41 906.38 233.41Q902.60 233.41 900.66 234.54Q898.71 235.68 898.71 237.51Q898.71 239.78 901.30 240.86Q903.90 241.94 909.84 243.45L915.88 244.86Q923.34 246.69 928.95 249.28Q934.57 251.88 937.70 256.09Q940.83 260.30 940.83 267.10Q940.83 275.31 936.94 280.44Q933.06 285.57 926.14 287.95Q919.23 290.32 909.94 290.32Z",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
     id: "story-cluster-1",
