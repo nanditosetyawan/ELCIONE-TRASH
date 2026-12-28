@@ -226,6 +226,7 @@ const getUiScale = () => Math.min(getViewportWidth() / REF_STAGE_W, window.inner
 onMounted(() => {
     window.addEventListener('keydown', handleKeyDown);
     let removeRefreshInitListener = null;
+    let resizeRafId = null;
     const syncRootViewportVars = () => {
         const vw = getViewportWidth();
         const vh = window.innerHeight;
@@ -233,7 +234,17 @@ onMounted(() => {
         rootStyle.setProperty('--vw', `${vw}px`);
         rootStyle.setProperty('--vh', `${vh}px`);
     };
+    let onLiveResizeSync = syncRootViewportVars;
+    const handleWindowResize = () => {
+        if (resizeRafId !== null)
+            return;
+        resizeRafId = window.requestAnimationFrame(() => {
+            resizeRafId = null;
+            onLiveResizeSync();
+        });
+    };
     syncRootViewportVars();
+    window.addEventListener('resize', handleWindowResize, { passive: true });
     ctx = gsap.context(() => {
         // ScrollSmoother: transisi main ke bab 2 mulus berlapis parallax
         smoother = ScrollSmoother.create({
@@ -265,7 +276,7 @@ onMounted(() => {
             6: { opacity: 0, x: () => -100 * getUiScale(), y: () => 100 * getUiScale(), scale: .75, rotate: -4, filter: 'blur(12px)' },
             8: { opacity: 0, scale: .55, y: () => 40 * getUiScale(), filter: 'blur(16px)' }
         };
-        const tl2 = gsap.timeline({ scrollTrigger: { trigger: '#bab2', start: 'top top', end: '+=460%', scrub: 1, pin: true, invalidateOnRefresh: true } });
+        const tl2 = gsap.timeline({ scrollTrigger: { trigger: '#bab2', start: 'top top', end: () => '+=' + Math.round(4.6 * REF_STAGE_H * getUiScale()), scrub: 1, pin: true, invalidateOnRefresh: true } });
         tl2.to({}, { duration: .8 });
         tl2.to('#title2', { opacity: 0, scale: .6, filter: 'blur(14px)', duration: 1.4, ease: 'power3.in', immediateRender: false });
         tl2.to({}, { duration: .6 });
@@ -273,11 +284,12 @@ onMounted(() => {
         order.forEach((n, idx) => {
             tl2.fromTo('#p' + n, enterFrom[n], { opacity: 1, x: 0, y: 0, scale: 1, rotate: tilts[n], filter: 'blur(0px)', duration: 1, ease: 'power3.out' });
             if (idx === order.length - 1) {
-                tl2.fromTo('.speaker-icon', { opacity: 0, y: () => 24 * getUiScale() }, { opacity: 1, y: 0, duration: .9, ease: 'power3.out' }, '<');
                 tl2.to('.bab2 .stamp', { opacity: 1, duration: .1,
                     onStart: () => { gsap.fromTo('.bab2 .stamp .ch', { opacity: 0 }, { opacity: 1, stagger: .03, duration: .02, ease: 'none', overwrite: true }); },
                     onReverseComplete: () => { gsap.set('.bab2 .stamp .ch', { opacity: 0 }); }
                 }, '<');
+                // Parallax lag GSAP: tombol sound kiri menyusul lebih telat di belakang foto terakhir (#p8)
+                tl2.fromTo('.speaker-icon', { opacity: 0, x: () => -18 * getUiScale(), y: () => 56 * getUiScale(), scale: .86, force3D: true }, { opacity: 1, x: 0, y: 0, scale: 1, duration: 1.05, ease: 'power2.out', force3D: true }, '<+=0.42');
             }
             tl2.to({}, { duration: .45 });
         });
@@ -317,9 +329,9 @@ onMounted(() => {
                 .filter((item) => item.el !== null);
             card3dList.forEach(({ el }) => gsap.set(el, { transformOrigin: 'center center', transformPerspective: 1200, force3D: true }));
             const updateCards3D = () => {
-                const vw = document.documentElement.clientWidth || window.innerWidth;
+                const vw = getViewportWidth();
                 const half = vw * 0.5;
-                const span = vw * 0.65;
+                const span = Math.min(vw, REF_STAGE_W * getUiScale()) * 0.65;
                 card3dList.forEach(({ card, el }) => {
                     const rect = card.getBoundingClientRect();
                     const center = rect.left + rect.width * 0.5;
@@ -656,6 +668,7 @@ onMounted(() => {
                 storiesViewportEl?.classList.toggle('is-tall-viewport', isTall);
                 storiesDecorClipEl?.classList.toggle('is-tall-viewport', isTall);
             };
+            onLiveResizeSync = syncViewportLayout;
             syncViewportLayout();
             ScrollTrigger.addEventListener('refreshInit', syncViewportLayout);
             removeRefreshInitListener = () => ScrollTrigger.removeEventListener('refreshInit', syncViewportLayout);
@@ -791,7 +804,7 @@ onMounted(() => {
                 scrollTrigger: {
                     trigger: '.stories-stage',
                     start: 'top top',
-                    end: '+=620%',
+                    end: () => '+=' + Math.round(6.2 * REF_STAGE_H * getUiScale()),
                     scrub: true,
                     pin: true,
                     anticipatePin: 1,
@@ -1111,6 +1124,11 @@ onMounted(() => {
             scrollTrigger: { trigger: '#bab5', start: 'top 80%', end: 'bottom 60%', scrub: 1 } });
     });
     hoverCleanups.push(() => {
+        window.removeEventListener('resize', handleWindowResize);
+        if (resizeRafId !== null) {
+            window.cancelAnimationFrame(resizeRafId);
+            resizeRafId = null;
+        }
         removeRefreshInitListener?.();
     });
 });

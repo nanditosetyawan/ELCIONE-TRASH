@@ -246,6 +246,7 @@ const getUiScale = () => Math.min(getViewportWidth() / REF_STAGE_W, window.inner
 onMounted(() => {
   window.addEventListener('keydown', handleKeyDown)
   let removeRefreshInitListener: (() => void) | null = null
+  let resizeRafId: number | null = null
   const syncRootViewportVars = () => {
     const vw = getViewportWidth()
     const vh = window.innerHeight
@@ -253,7 +254,16 @@ onMounted(() => {
     rootStyle.setProperty('--vw', `${vw}px`)
     rootStyle.setProperty('--vh', `${vh}px`)
   }
+  let onLiveResizeSync: () => void = syncRootViewportVars
+  const handleWindowResize = () => {
+    if (resizeRafId !== null) return
+    resizeRafId = window.requestAnimationFrame(() => {
+      resizeRafId = null
+      onLiveResizeSync()
+    })
+  }
   syncRootViewportVars()
+  window.addEventListener('resize', handleWindowResize, { passive: true })
   ctx = gsap.context(() => {
 
 // ScrollSmoother: transisi main ke bab 2 mulus berlapis parallax
@@ -289,7 +299,7 @@ const enterFrom: Record<number, gsap.TweenVars> = {
   6: { opacity:0, x:()=>-100*getUiScale(), y:()=>100*getUiScale(), scale:.75, rotate:-4, filter:'blur(12px)' },
   8: { opacity:0, scale:.55, y:()=>40*getUiScale(), filter:'blur(16px)' }
 };
-const tl2=gsap.timeline({scrollTrigger:{trigger:'#bab2',start:'top top',end:'+=460%',scrub:1,pin:true,invalidateOnRefresh:true}});
+const tl2=gsap.timeline({scrollTrigger:{trigger:'#bab2',start:'top top',end:()=>'+='+Math.round(4.6*REF_STAGE_H*getUiScale()),scrub:1,pin:true,invalidateOnRefresh:true}});
 tl2.to({},{duration:.8});
 tl2.to('#title2',{opacity:0,scale:.6,filter:'blur(14px)',duration:1.4,ease:'power3.in',immediateRender:false});
 tl2.to({},{duration:.6});
@@ -298,11 +308,16 @@ order.forEach((n, idx)=>{
   tl2.fromTo('#p'+n, enterFrom[n],
     {opacity:1,x:0,y:0,scale:1,rotate:tilts[n],filter:'blur(0px)',duration:1,ease:'power3.out'});
   if (idx === order.length - 1) {
-    tl2.fromTo('.speaker-icon',{opacity:0,y:()=>24*getUiScale()},{opacity:1,y:0,duration:.9,ease:'power3.out'},'<');
     tl2.to('.bab2 .stamp',{opacity:1,duration:.1,
       onStart:()=>{ gsap.fromTo('.bab2 .stamp .ch',{opacity:0},{opacity:1,stagger:.03,duration:.02,ease:'none',overwrite:true}) },
       onReverseComplete:()=>{ gsap.set('.bab2 .stamp .ch',{opacity:0}) }
     },'<');
+    // Parallax lag GSAP: tombol sound kiri menyusul lebih telat di belakang foto terakhir (#p8)
+    tl2.fromTo('.speaker-icon',
+      { opacity: 0, x: () => -18 * getUiScale(), y: () => 56 * getUiScale(), scale: .86, force3D: true },
+      { opacity: 1, x: 0, y: 0, scale: 1, duration: 1.05, ease: 'power2.out', force3D: true },
+      '<+=0.42'
+    );
   }
   tl2.to({},{duration:.45});
 });
@@ -344,9 +359,9 @@ if (track) {
   card3dList.forEach(({ el }) => gsap.set(el, { transformOrigin: 'center center', transformPerspective: 1200, force3D: true }));
 
   const updateCards3D = () => {
-    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const vw = getViewportWidth();
     const half = vw * 0.5;
-    const span = vw * 0.65;
+    const span = Math.min(vw, REF_STAGE_W * getUiScale()) * 0.65;
     card3dList.forEach(({ card, el }) => {
       const rect = card.getBoundingClientRect();
       const center = rect.left + rect.width * 0.5;
@@ -696,6 +711,7 @@ if (storyTrackEl && storyPlaneEl) {
     storiesViewportEl?.classList.toggle('is-tall-viewport', isTall);
     storiesDecorClipEl?.classList.toggle('is-tall-viewport', isTall);
   };
+  onLiveResizeSync = syncViewportLayout;
   syncViewportLayout();
   ScrollTrigger.addEventListener('refreshInit', syncViewportLayout);
   removeRefreshInitListener = () => ScrollTrigger.removeEventListener('refreshInit', syncViewportLayout);
@@ -828,7 +844,7 @@ if (storyTrackEl && storyPlaneEl) {
     scrollTrigger: {
       trigger: '.stories-stage',
       start: 'top top',
-      end: '+=620%',
+      end: () => '+=' + Math.round(6.2 * REF_STAGE_H * getUiScale()),
       scrub: true,
       pin: true,
       anticipatePin: 1,
@@ -1248,6 +1264,11 @@ gsap.fromTo('#drawPath',{drawSVG:'0%'},{drawSVG:'100%',ease:'none',
 
 })
   hoverCleanups.push(() => {
+    window.removeEventListener('resize', handleWindowResize)
+    if (resizeRafId !== null) {
+      window.cancelAnimationFrame(resizeRafId)
+      resizeRafId = null
+    }
     removeRefreshInitListener?.()
   })
 })
@@ -1830,7 +1851,7 @@ onUnmounted(() => {
 section{position:relative;overflow:hidden}
 .hero{height:100vh;background:#111}
 .hero .grid{position:absolute;inset:0;display:grid;grid-template-columns:58% 42%;grid-template-rows:52% 48%}
-.hero .grid img{width:100%;height:100%;object-fit:cover}
+.hero .grid img{width:100%;height:100%;object-fit:cover;object-position:center 26%}
 .hero .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.3),rgba(0,0,0,.62) 55%,rgba(0,0,0,.68))}
 .hero .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;z-index:4}
 .hero .hero-copy{display:flex;flex-direction:column;align-items:center;will-change:transform,opacity}
@@ -1889,10 +1910,6 @@ section{position:relative;overflow:hidden}
 .c4{width:calc(0.38 * var(--stage-w));aspect-ratio:16/9;transform:rotate(1.5deg)}
 .c5{width:calc(0.26 * var(--stage-w));aspect-ratio:4/3;transform:rotate(-1.5deg)}
 .c6{width:calc(0.34 * var(--stage-w));aspect-ratio:16/10;transform:rotate(1deg)}
-@media (max-width:768px){
-  .c1,.c3,.c4,.c6{width:72vw}
-  .c2,.c5{width:58vw}
-}
 .bab3 .stamp{right:calc(0.04 * var(--stage-w));bottom:calc(0.04 * var(--stage-h));background:transparent;color:#a89b8c}
 /* bab 4 stacked cards 4 video */
 .bab4{min-height:100vh;background:transparent;padding:calc(0.14 * var(--stage-h)) 0 calc(0.1 * var(--stage-h))}
