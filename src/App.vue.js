@@ -332,6 +332,7 @@ onMounted(() => {
         const storyTitleLetters = Array.from(document.querySelectorAll('#storiesTitleGroup .story-letter'));
         if (storyTrackEl && storyPlaneEl) {
             // Center simetris di (0,0) agar alignOrigin [0.5, 0.5] tepat di (cp.x, cp.y) tanpa offset
+            const lineSeedData = 'M -26,0 L 26,0 L -26,0 L -12,0 L 12,0 L -12,0 Z';
             const planePathData = 'M -38,-22 L 38,0 L -38,22 L -18,4 L 14,0 L -18,-4 Z';
             // Frame tengah-kanan dinaikkan sedikit (-35px) sesuai garis merah
             const frameCenterData = 'M -100,-110 L 100,-110 L 100,40 L -100,40 Z';
@@ -397,8 +398,9 @@ onMounted(() => {
             }
             gsap.set('#stories .story-frame', { opacity: 0, scale: 0.88, transformOrigin: 'center center' });
             gsap.set(storyPlaneEl, {
+                attr: { d: lineSeedData },
                 opacity: 0,
-                scale: 0.25,
+                scale: 1,
                 motionPath: {
                     path: storyTrackEl,
                     align: storyTrackEl,
@@ -459,7 +461,7 @@ onMounted(() => {
                 introTl.to(storyBridgeEl, {
                     morphSVG: trackHeadCurve,
                     strokeWidth: 2.5,
-                    stroke: 'rgba(23,20,15,0.85)',
+                    stroke: '#2b2620',
                     duration: 0.45,
                     ease: 'power2.inOut'
                 }, '-=0.08');
@@ -487,8 +489,10 @@ onMounted(() => {
                     invalidateOnRefresh: true
                 }
             });
-            // Pada t=0 storiesTl, track wajib 0% agar tidak pernah menggambar garis sebelum S selesai morph.
-            // Track digambar dari 0% -> planeSpawnP di bawah storyBridgeEl, lalu storyBridgeEl dimatikan setelah track melewati headP.
+            // Pada t=0 storiesTl, track wajib 0% agar tidak muncul sebelum S selesai morph.
+            // Kedua path memakai warna solid #2b2620 sehingga sambungan di headP bebas bayangan ganda;
+            // saat mencapai planeSpawnP, ujung garis (lineSeedData) me-morphing mulus menjadi pesawat kertas.
+            const headDuration = Math.max(0.18, (headP / planeSpawnP) * 0.45);
             storiesTl
                 .to(storyTrackEl, {
                 drawSVG: `${(planeSpawnP * 100).toFixed(2)}%`,
@@ -496,14 +500,15 @@ onMounted(() => {
                 ease: 'none'
             });
             if (storyBridgeEl) {
-                storiesTl.set(storyBridgeEl, { opacity: 0 }, 0.32);
+                storiesTl.set(storyBridgeEl, { opacity: 0, immediateRender: false }, headDuration);
             }
-            storiesTl.to(storyPlaneEl, {
-                scale: 1,
-                opacity: 1,
-                duration: 0.25,
-                ease: 'back.out(1.5)'
-            }, '-=0.05');
+            storiesTl
+                .set(storyPlaneEl, { opacity: 1, immediateRender: false })
+                .to(storyPlaneEl, {
+                morphSVG: planePathData,
+                duration: 0.35,
+                ease: 'power2.out'
+            });
             let prevP = planeSpawnP;
             checkpointProgress.forEach((nextP, idx) => {
                 const cp = checkpoints[idx];
@@ -1297,7 +1302,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.s
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     id: "storiesTrack",
     d: "\u004d\u0020\u0039\u0031\u0038\u002c\u0032\u0037\u0032\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0038\u0031\u0030\u002c\u0033\u0037\u0035\u0020\u0035\u0036\u0030\u002c\u0034\u0036\u0030\u0020\u0033\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0034\u0038\u0036\u0020\u0032\u0036\u0030\u002c\u0037\u0030\u0030\u0020\u0038\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0039\u0034\u0035\u0020\u0039\u0034\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0033\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0031\u0033\u0036\u0030\u0020\u0032\u0036\u0030\u002c\u0031\u0035\u0035\u0030\u0020\u0038\u0038\u0030\u002c\u0031\u0037\u0034\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0031\u0037\u0038\u0030\u0020\u0039\u0034\u0030\u002c\u0031\u0039\u0037\u0030\u0020\u0033\u0032\u0030\u002c\u0032\u0031\u0036\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0032\u0032\u0030\u0030\u0020\u0032\u0036\u0030\u002c\u0032\u0033\u0039\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0035\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0036\u0032\u0030\u0020\u0038\u0032\u0030\u002c\u0032\u0038\u0032\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0030\u0030\u0030",
-    stroke: "rgba(23,20,15,0.85)",
+    stroke: "#2b2620",
     'stroke-width': "2.5",
     'stroke-linecap': "round",
     'stroke-linejoin': "round",
