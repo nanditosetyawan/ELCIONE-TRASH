@@ -592,7 +592,7 @@ onMounted(() => {
             gsap.set(c1PiguraGroups, { opacity: 0 });
             c1PiguraBundles.forEach(({ baseEl, edgeEl, detailEls, pig }) => {
                 if (baseEl)
-                    gsap.set(baseEl, { attr: { d: planePathData }, strokeWidth: 3.5, strokeOpacity: 1 });
+                    gsap.set(baseEl, { attr: { d: planePathData }, stroke: '#2b2620', fill: '#f7f2e9', strokeWidth: 3.5, strokeOpacity: 1 });
                 if (edgeEl)
                     gsap.set(edgeEl, { opacity: 0 });
                 detailEls.forEach((el, i) => gsap.set(el, { attr: { d: pig.items[i].seedD }, opacity: 0 }));
@@ -863,12 +863,20 @@ onMounted(() => {
                         const tB = tA + 0.34;
                         if (baseEl) {
                             storiesTl
-                                .fromTo(baseEl, { attr: { d: planePathData }, strokeWidth: 3.5, strokeOpacity: 1 }, {
+                                .fromTo(baseEl, { attr: { d: planePathData }, stroke: '#2b2620', fill: '#f7f2e9', strokeWidth: 3.5, strokeOpacity: 1 }, {
                                 morphSVG: { shape: pig.rectD, precompile: basePair },
                                 duration: 0.34,
                                 ease: 'power2.inOut',
                                 immediateRender: false
                             }, tA)
+                                // Samar-samar berubah ke warna target pigura sejak kotak mulai memekar dari pesawat
+                                .fromTo(baseEl, { stroke: '#2b2620', fill: '#f7f2e9' }, {
+                                stroke: pig.baseStrokeTarget,
+                                fill: pig.baseFillTarget,
+                                duration: 0.28,
+                                ease: 'power1.inOut',
+                                immediateRender: false
+                            }, tA + 0.06)
                                 .fromTo(baseEl, { strokeWidth: 3.5, strokeOpacity: 1 }, { strokeWidth: 0, strokeOpacity: 0, duration: 0.14, ease: 'power1.out', immediateRender: false }, tB);
                         }
                         if (edgeEl) {

@@ -633,7 +633,7 @@ if (storyTrackEl && storyPlaneEl) {
   gsap.set('#stories .story-frame', { opacity: 0, scale: 0.88, transformOrigin: 'center center' });
   gsap.set(c1PiguraGroups, { opacity: 0 });
   c1PiguraBundles.forEach(({ baseEl, edgeEl, detailEls, pig }) => {
-    if (baseEl) gsap.set(baseEl, { attr: { d: planePathData }, strokeWidth: 3.5, strokeOpacity: 1 });
+    if (baseEl) gsap.set(baseEl, { attr: { d: planePathData }, stroke: '#2b2620', fill: '#f7f2e9', strokeWidth: 3.5, strokeOpacity: 1 });
     if (edgeEl) gsap.set(edgeEl, { opacity: 0 });
     detailEls.forEach((el, i) => gsap.set(el, { attr: { d: pig.items[i].seedD }, opacity: 0 }));
   });
@@ -967,7 +967,7 @@ if (storyTrackEl && storyPlaneEl) {
           storiesTl
             .fromTo(
               baseEl,
-              { attr: { d: planePathData }, strokeWidth: 3.5, strokeOpacity: 1 },
+              { attr: { d: planePathData }, stroke: '#2b2620', fill: '#f7f2e9', strokeWidth: 3.5, strokeOpacity: 1 },
               {
                 morphSVG: { shape: pig.rectD, precompile: basePair },
                 duration: 0.34,
@@ -975,6 +975,19 @@ if (storyTrackEl && storyPlaneEl) {
                 immediateRender: false
               },
               tA
+            )
+            // Samar-samar berubah ke warna target pigura sejak kotak mulai memekar dari pesawat
+            .fromTo(
+              baseEl,
+              { stroke: '#2b2620', fill: '#f7f2e9' },
+              {
+                stroke: pig.baseStrokeTarget,
+                fill: pig.baseFillTarget,
+                duration: 0.28,
+                ease: 'power1.inOut',
+                immediateRender: false
+              },
+              tA + 0.06
             )
             .fromTo(
               baseEl,

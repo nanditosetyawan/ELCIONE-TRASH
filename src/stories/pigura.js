@@ -13,6 +13,8 @@ const PALETTES = {
         inner: ['#121418', '#1E2127', '#545C68', '#646D7A'],
         edgeStroke: '#0F1115',
         edgeOpacity: 0.55,
+        baseStrokeTarget: '#4B525C',
+        baseFillTarget: '#F1F3F5',
         miterStroke: '#0B0C0F',
         miterOpacity: 0.58
     },
@@ -22,6 +24,8 @@ const PALETTES = {
         inner: ['#724A24', '#8C5E33', '#D6AA79', '#E5C195'],
         edgeStroke: '#6E4722',
         edgeOpacity: 0.45,
+        baseStrokeTarget: '#C99B69',
+        baseFillTarget: '#F8EFE3',
         miterStroke: '#5C3A1A',
         miterOpacity: 0.42
     },
@@ -31,6 +35,8 @@ const PALETTES = {
         inner: ['#AEAEA6', '#C2C2BA', '#F2F2ED', '#FFFFFF'],
         edgeStroke: '#B9B9B1',
         edgeOpacity: 0.55,
+        baseStrokeTarget: '#B9B9B1',
+        baseFillTarget: '#FFFFFF',
         miterStroke: '#989890',
         miterOpacity: 0.35
     }
@@ -155,6 +161,8 @@ export const buildPiguraData = (p) => {
         rectD,
         edgeStroke: pal.edgeStroke,
         edgeOpacity: pal.edgeOpacity,
+        baseStrokeTarget: pal.baseStrokeTarget,
+        baseFillTarget: pal.baseFillTarget,
         items
     };
 };
