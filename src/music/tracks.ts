@@ -1,3 +1,5 @@
+import { reactive } from 'vue'
+
 export interface Track {
   id: number
   title: string
@@ -6,39 +8,125 @@ export interface Track {
   src: string
 }
 
-const defaultCovers = ['/foto-1.jpg', '/foto-2.jpg', '/foto-4.jpg', '/foto-5.jpg']
-
-// Taruh file .mp3 / .wav / .ogg / .m4a di folder src/music/ agar otomatis masuk playlist
+// Taruh file .mp3 / .wav / .ogg / .m4a (beserta cover tertanam di tag ID3 APIC) di folder src/music/
 const localAudioFiles = import.meta.glob('./*.{mp3,wav,ogg,m4a}', {
   eager: true,
   import: 'default'
 }) as Record<string, string>
 
-// Taruh file cover lagu dengan nama yang sama di folder src/music/covers/
-const localCoverFiles = import.meta.glob('./covers/*.{jpg,jpeg,png,webp}', {
-  eager: true,
-  import: 'default'
-}) as Record<string, string>
+const readSynchsafe = (b: Uint8Array, offset: number) =>
+  ((b[offset] & 0x7f) << 21) |
+  ((b[offset + 1] & 0x7f) << 14) |
+  ((b[offset + 2] & 0x7f) << 7) |
+  (b[offset + 3] & 0x7f)
 
-const coverByBasename = Object.fromEntries(
-  Object.entries(localCoverFiles).map(([path, url]) => {
-    const base = path.split('/').pop()?.replace(/\.[^/.]+$/, '').toLowerCase() ?? ''
-    return [base, url]
-  })
-)
+const readUint32BE = (b: Uint8Array, offset: number) =>
+  ((b[offset] << 24) | (b[offset + 1] << 16) | (b[offset + 2] << 8) | b[offset + 3]) >>> 0
 
-export const tracks: Track[] = Object.entries(localAudioFiles).map(([path, url], index) => {
+const parseId3Cover = (buf: ArrayBuffer): string | null => {
+  const bytes = new Uint8Array(buf)
+  if (bytes.length < 10 || bytes[0] !== 0x49 || bytes[1] !== 0x44 || bytes[2] !== 0x33) return null
+
+  const version = bytes[3]
+  if (version !== 3 && version !== 4) return null
+  const tagSize = readSynchsafe(bytes, 6)
+  const limit = Math.min(bytes.length, 10 + tagSize)
+  let pos = 10
+
+  // Extended header if bit 6 is set
+  if ((bytes[5] & 0x40) !== 0 && pos + 4 <= limit) {
+    const extSize = version === 4 ? readSynchsafe(bytes, pos) : readUint32BE(bytes, pos)
+    pos += version === 4 ? extSize : extSize + 4
+  }
+
+  while (pos + 10 <= limit) {
+    const id = String.fromCharCode(bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3])
+    if (id === '\0\0\0\0') break
+    const frameSize = version === 4 ? readSynchsafe(bytes, pos + 4) : readUint32BE(bytes, pos + 4)
+    const dataStart = pos + 10
+    if (frameSize <= 0 || dataStart + frameSize > bytes.length) break
+    const dataEnd = Math.min(limit, dataStart + frameSize)
+
+    if (id === 'APIC' && frameSize > 4) {
+      const encoding = bytes[dataStart]
+      let p = dataStart + 1
+      let mime = ''
+      while (p < dataEnd && bytes[p] !== 0) {
+        mime += String.fromCharCode(bytes[p])
+        p++
+      }
+      p++ // null terminator after MIME
+      p++ // picture type byte
+
+      // Skip description (1-byte or 2-byte UTF-16 null terminator)
+      if (encoding === 1 || encoding === 2) {
+        while (p + 1 < dataEnd && !(bytes[p] === 0 && bytes[p + 1] === 0)) p += 2
+        p += 2
+      } else {
+        while (p < dataEnd && bytes[p] !== 0) p++
+        p++
+      }
+
+      if (p < dataEnd) {
+        const imgBytes = bytes.slice(p, dataEnd)
+        const blob = new Blob([imgBytes], { type: mime || 'image/jpeg' })
+        return URL.createObjectURL(blob)
+      }
+    }
+
+    pos = dataEnd
+  }
+  return null
+}
+
+const initialTracks: Track[] = Object.entries(localAudioFiles).map(([path, url], index) => {
   const raw = path.split('/').pop()?.replace(/\.[^/.]+$/, '') ?? `Track ${index + 1}`
   const parts = raw.split(' - ')
   const artist = parts.length > 1 ? parts[0].trim() : 'Unknown Artist'
   const title = (parts.length > 1 ? parts.slice(1).join(' - ') : raw).replace(/[-_]+/g, ' ').trim()
-  const matchedCover = coverByBasename[raw.toLowerCase()] ?? defaultCovers[index % defaultCovers.length]
 
   return {
     id: index + 1,
     title,
     artist,
-    cover: matchedCover,
+    cover: '',
     src: url
   }
+})
+
+export const tracks = reactive<Track[]>(initialTracks)
+
+const fetchTrackCover = async (src: string): Promise<string | null> => {
+  try {
+    const res = await fetch(src, { headers: { Range: 'bytes=0-524287' } })
+    if (!res.ok) return null
+
+    let buf = await res.arrayBuffer()
+    const bytes = new Uint8Array(buf)
+    if (bytes.length < 10 || bytes[0] !== 0x49 || bytes[1] !== 0x44 || bytes[2] !== 0x33) {
+      return null
+    }
+
+    const version = bytes[3]
+    if (version === 3 || version === 4) {
+      const tagSize = readSynchsafe(bytes, 6)
+      if (10 + tagSize > bytes.length) {
+        const rangeEnd = Math.min(10 + tagSize - 1, 8 * 1024 * 1024)
+        const fullRes = await fetch(src, { headers: { Range: `bytes=0-${rangeEnd}` } })
+        if (!fullRes.ok) return null
+        buf = await fullRes.arrayBuffer()
+      }
+    }
+
+    return parseId3Cover(buf)
+  } catch {
+    return null
+  }
+}
+
+// Ekstrak cover album tertanam langsung dari header awal file MP3 (Range request ringan)
+tracks.forEach((track) => {
+  void fetchTrackCover(track.src).then((coverUrl) => {
+    if (coverUrl) track.cover = coverUrl
+  })
 })

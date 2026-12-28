@@ -7,6 +7,7 @@ import { MorphSVGPlugin } from 'gsap/MorphSVGPlugin';
 import { MotionPathPlugin } from 'gsap/MotionPathPlugin';
 import { tracks } from './music/tracks';
 import { ambienceSources } from './ambience/sounds';
+import { storyLeadLetters, storyFinalS } from './stories/letters';
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin);
 const isIsland = ref(false);
 const isHidden = ref(false);
@@ -330,16 +331,29 @@ onMounted(() => {
         const storyTrailMaskEl = document.querySelector('#storiesTrailMaskPath');
         const storyPlaneEl = document.querySelector('#storiesPlane');
         const storyBridgeEl = document.querySelector('#storyMorphBridge');
-        const exactSGlyphPath = 'M909.94 290.32Q903.90 290.32 897.79 289.08Q891.69 287.84 886.56 285.41Q881.43 282.98 878.30 279.47Q875.17 275.96 875.17 271.32Q875.17 265.38 878.95 261.81Q882.73 258.25 887.80 258.46Q891.80 258.57 895.80 260.14Q899.79 261.70 903.95 263.22Q908.11 264.73 912.32 264.73Q916.53 264.73 918.15 263.65Q919.77 262.57 919.77 260.73Q919.77 258.57 917.50 257.17Q915.24 255.76 911.78 255.01L906.49 253.71Q898.28 251.77 891.80 249.34Q885.32 246.91 881.59 242.86Q877.87 238.81 877.87 232Q877.87 224.55 881.97 219.85Q886.08 215.16 893.10 213Q900.12 210.84 908.76 210.84Q917.61 210.84 924.31 212.67Q931 214.51 934.73 217.96Q938.46 221.42 938.46 226.39Q938.46 231.68 935.59 234.65Q932.73 237.62 927.98 237.62Q924.85 237.62 921.45 236.54Q918.04 235.46 914.32 234.43Q910.59 233.41 906.38 233.41Q902.60 233.41 900.66 234.54Q898.71 235.68 898.71 237.51Q898.71 239.78 901.30 240.86Q903.90 241.94 909.84 243.45L915.88 244.86Q923.34 246.69 928.95 249.28Q934.57 251.88 937.70 256.09Q940.83 260.30 940.83 267.10Q940.83 275.31 936.94 280.44Q933.06 285.57 926.14 287.95Q919.23 290.32 909.94 290.32Z';
-        const storyTitleLetters = Array.from(document.querySelectorAll('#storiesTitleGroup .story-letter'));
+        const storiesSWrapEl = document.querySelector('#storiesSWrap');
+        const sMaskPreRectEl = document.querySelector('#sMaskPreRect');
+        const sBridgeMaskPathEl = document.querySelector('#sBridgeMaskPath');
+        const storyIntroWrapEl = document.querySelector('#storiesTitleGroup .story-intro-wrap');
+        const storyExitWrapEl = document.querySelector('#storiesTitleGroup .story-exit-wrap');
+        const storyIntroStrokeEls = Array.from(document.querySelectorAll('#storiesTitleGroup .story-intro-stroke'));
+        const storyIntroFillEls = Array.from(document.querySelectorAll('#storiesTitleGroup .story-intro-fill'));
+        const storyExitFillEls = Array.from(document.querySelectorAll('#storiesTitleGroup .story-exit-fill'));
+        const storyExitLetterEls = Array.from(document.querySelectorAll('#storiesTitleGroup .story-exit-letter')).map((g) => Array.from(g.querySelectorAll('.story-exit-branch')));
+        const sEraseTopEl = document.querySelector('#sEraseTop');
+        const sEraseMidEl = document.querySelector('#sEraseMid');
+        const sEraseBotEl = document.querySelector('#sEraseBot');
         if (storyTrackEl && storyPlaneEl) {
-            // Center simetris di (0,0) agar alignOrigin [0.5, 0.5] tepat di (cp.x, cp.y) tanpa offset
-            const lineSeedData = 'M -26,0 L 26,0 L -26,0 L -12,0 L 12,0 L -12,0 Z';
+            // Center simetris persis di (0,0) & ukuran 0.1px dengan strokeWidth 2.5 sama persis dengan #storiesTrack sehingga 0% lompatan saat tutup/buka
+            const centerSeedData = 'M 0,0 L 0.1,0 L 0,0 L 0,0 L 0,0 L 0,0 Z';
             const planePathData = 'M -38,-22 L 38,0 L -38,22 L -18,4 L 14,0 L -18,-4 Z';
             // Frame tengah-kanan dinaikkan sedikit (-35px) sesuai garis merah
             const frameCenterData = 'M -100,-110 L 100,-110 L 100,40 L -100,40 Z';
-            // Bentuk garis awal lintasan (persis 35% pertama segmen 1 path) agar S tunggal Bagel Fat One langsung morph jadi garis track
-            const trackHeadCurve = 'M 918,272 C 880,308 825,342 759,372';
+            // De Casteljau u=0.35 split dari segmen 1 #storiesTrack (759,372)->(320,480); S terbuka dari sisi kiri ke kanan lalu merentang mulus tanpa menjadi pipih
+            const extendedHeadCurve = 'M 918,272 C 880,308 825,342 759,372 C 715.95,391.25 668.3675,408.6625 618.0104,423.723';
+            const sUncurlPair = MorphSVGPlugin.normalizeStrings(storyFinalS.morphOpen, extendedHeadCurve, { shapeIndex: 0 });
+            const planeEmergePair = MorphSVGPlugin.normalizeStrings(centerSeedData, planePathData, { shapeIndex: 0 });
+            const planeToFramePair = MorphSVGPlugin.normalizeStrings(planePathData, frameCenterData, {});
             // 7 checkpoint pada kelokan kiri-kanan melandai, tiap checkpoint berisi cluster 3 frame tumpang tindih
             const checkpoints = [
                 { x: 320, y: 480 },
@@ -374,39 +388,69 @@ onMounted(() => {
                 });
                 return bestP;
             });
-            // Cari progress awal tepat di ujung trackHeadCurve (759, 372)
-            let headP = 0.04;
-            let headBestDist = Infinity;
+            // Compute exact overlap progress p_ov on #storiesTrack for (618.0104, 423.723)
+            const overlapTarget = { x: 618.0104, y: 423.723 };
+            let p_ov = 0.03024;
+            let bestOvDist = Infinity;
             samples.forEach((s) => {
-                if (s.p > 0.15)
+                if (s.p > checkpointProgress[0])
                     return;
-                const d = (s.x - 759) ** 2 + (s.y - 372) ** 2;
-                if (d < headBestDist) {
-                    headBestDist = d;
-                    headP = s.p;
+                const d = (s.x - overlapTarget.x) ** 2 + (s.y - overlapTarget.y) ** 2;
+                if (d < bestOvDist) {
+                    bestOvDist = d;
+                    p_ov = s.p;
                 }
             });
-            const planeSpawnP = Math.min(checkpointProgress[0] - 0.02, headP + 0.005);
-            // Awalnya track solid dan track putus-putus benar-benar tersembunyi (opacity: 0 pada dashed agar tidak bocor di bawah OUR STORIES)
-            gsap.set(storyTrackEl, { drawSVG: '0% 0%', opacity: 1 });
-            if (storyTrackDashedEl) {
-                gsap.set(storyTrackDashedEl, { opacity: 0 });
+            const ovStep = 1 / sampleCount;
+            const ovLo = Math.max(0, p_ov - ovStep);
+            const ovHi = Math.min(checkpointProgress[0], p_ov + ovStep);
+            for (let i = 0; i <= 100; i++) {
+                const p = ovLo + ((ovHi - ovLo) * i) / 100;
+                const pt = storyTrackEl.getPointAtLength(p * totalLen);
+                const d = (pt.x - overlapTarget.x) ** 2 + (pt.y - overlapTarget.y) ** 2;
+                if (d < bestOvDist) {
+                    bestOvDist = d;
+                    p_ov = p;
+                }
             }
-            if (storyTrailMaskEl) {
-                gsap.set(storyTrailMaskEl, { drawSVG: '0% 0%' });
-            }
-            gsap.set(storyTitleLetters, {
-                opacity: 0,
-                strokeDasharray: 600,
-                strokeDashoffset: 600,
-                fill: 'rgba(43,38,32,0)'
+            const ovPctStr = `${(p_ov * 100).toFixed(2)}%`;
+            const measuredBridgeLen = sBridgeMaskPathEl?.getTotalLength() || 0;
+            const bridgeTotalLen = measuredBridgeLen > 1 ? measuredBridgeLen : 188.648 + p_ov * totalLen;
+            const bridgeHeadPct = Math.max(0, Math.min(100, ((bridgeTotalLen - p_ov * totalLen) / bridgeTotalLen) * 100));
+            // Initial clean state (restored identically on scrub back to 0 without onLeaveBack snap)
+            if (sMaskPreRectEl)
+                gsap.set(sMaskPreRectEl, { opacity: 1 });
+            if (sBridgeMaskPathEl)
+                gsap.set(sBridgeMaskPathEl, { drawSVG: '0% 100%' });
+            if (storiesSWrapEl)
+                gsap.set(storiesSWrapEl, { opacity: 1 });
+            if (storyIntroWrapEl)
+                gsap.set(storyIntroWrapEl, { opacity: 1 });
+            if (storyExitWrapEl)
+                gsap.set(storyExitWrapEl, { opacity: 0 });
+            gsap.set(storyIntroStrokeEls, { drawSVG: '0% 0%', opacity: 0 });
+            gsap.set(storyIntroFillEls, { opacity: 0 });
+            gsap.set(storyExitFillEls, { opacity: 1 });
+            storyExitLetterEls.forEach((branches) => {
+                gsap.set(branches, { drawSVG: '0% 100%', opacity: 1 });
             });
-            if (storyBridgeEl) {
-                gsap.set(storyBridgeEl, { attr: { d: exactSGlyphPath }, strokeWidth: 3 });
-            }
+            if (sEraseTopEl)
+                gsap.set(sEraseTopEl, { drawSVG: '0% 100%', opacity: 1 });
+            if (sEraseMidEl)
+                gsap.set(sEraseMidEl, { drawSVG: '0% 100%', opacity: 1 });
+            if (sEraseBotEl)
+                gsap.set(sEraseBotEl, { drawSVG: '0% 100%', opacity: 1 });
+            if (storyBridgeEl)
+                gsap.set(storyBridgeEl, { attr: { d: storyFinalS.morphOpen }, strokeWidth: 3 });
+            gsap.set(storyTrackEl, { drawSVG: `${ovPctStr} ${ovPctStr}`, opacity: 0 });
+            if (storyTrackDashedEl)
+                gsap.set(storyTrackDashedEl, { opacity: 0 });
+            if (storyTrailMaskEl)
+                gsap.set(storyTrailMaskEl, { drawSVG: '0% 0%' });
             gsap.set('#stories .story-frame', { opacity: 0, scale: 0.88, transformOrigin: 'center center' });
             gsap.set(storyPlaneEl, {
-                attr: { d: lineSeedData },
+                attr: { d: centerSeedData },
+                strokeWidth: 2.5,
                 opacity: 0,
                 scale: 1,
                 motionPath: {
@@ -414,8 +458,8 @@ onMounted(() => {
                     align: storyTrackEl,
                     alignOrigin: [0.5, 0.5],
                     autoRotate: true,
-                    start: planeSpawnP,
-                    end: planeSpawnP
+                    start: p_ov,
+                    end: p_ov
                 }
             });
             const stageEl = document.querySelector('.stories-stage');
@@ -426,55 +470,32 @@ onMounted(() => {
                 const scale = stageEl.clientWidth / 1200;
                 return Math.min(0, -(svgY * scale - window.innerHeight * 0.48));
             };
-            // Intro tunggal (bebas double S):
-            // 1. Gores semua huruf kiri->kanan (termasuk S asli sebagai path) -> 2. Diam -> 3. O..E memudar ke S -> 4. S asli langsung morph menjadi garis awal lintasan
-            const leadLetters = storyTitleLetters.slice(0, -1);
+            // Disjoint introTl: draws and fills all 10 letters OUR STORIES by the exact pin start (.stories-stage top top)
             const introTl = gsap.timeline({
                 scrollTrigger: {
                     trigger: '#storiesTitleGroup',
                     start: 'top 85%',
-                    end: 'top 32%',
-                    scrub: 1
+                    endTrigger: '.stories-stage',
+                    end: 'top top',
+                    scrub: true
                 }
             });
             introTl
-                .to(storyTitleLetters, {
+                .to(storyIntroStrokeEls, {
                 opacity: 1,
-                strokeDashoffset: 0,
-                stagger: 0.08,
-                duration: 0.45,
+                drawSVG: '0% 100%',
+                stagger: 0.055,
+                duration: 0.28,
                 ease: 'none'
             })
-                .to(storyTitleLetters, {
-                fill: 'rgba(43,38,32,1)',
-                stagger: 0.06,
-                duration: 0.3,
+                .to(storyIntroFillEls, {
+                opacity: 1,
+                stagger: 0.05,
+                duration: 0.24,
                 ease: 'power1.out'
             }, '-=0.35')
-                .to({}, { duration: 0.35 })
-                .to(storyTitleLetters, {
-                fill: 'rgba(43,38,32,0)',
-                stagger: 0.04,
-                duration: 0.2,
-                ease: 'power1.in'
-            })
-                .to(leadLetters, {
-                strokeDashoffset: -600,
-                opacity: 0,
-                stagger: 0.05,
-                duration: 0.3,
-                ease: 'none'
-            }, '-=0.16');
-            if (storyBridgeEl) {
-                introTl.to(storyBridgeEl, {
-                    morphSVG: trackHeadCurve,
-                    strokeWidth: 2.5,
-                    stroke: '#2b2620',
-                    duration: 0.45,
-                    ease: 'power2.inOut'
-                }, '-=0.08');
-            }
-            // 3. Pin .stories-stage di checkpoint: morphing ada DI DALAM storiesTl sehingga 100% sinkron saat maju maupun mundur ke atas
+                .to({}, { duration: 0.08 });
+            // Pin .stories-stage di checkpoint: exit outline kiri->kanan 2 arah, S buka kiri & merentang, + overlap ke track 100% sinkron maju/mundur
             const toggleClusterExtras = (idx, show) => {
                 const extrasSelector = `#story-cluster-${idx + 1} .story-frame-extra`;
                 gsap.to(extrasSelector, {
@@ -486,70 +507,92 @@ onMounted(() => {
                     overwrite: 'auto'
                 });
             };
-            const resetTrail = () => {
-                gsap.set(storyTrackEl, { drawSVG: '0% 0%', opacity: 0 });
-                if (storyTrackDashedEl)
-                    gsap.set(storyTrackDashedEl, { opacity: 0 });
-                if (storyTrailMaskEl)
-                    gsap.set(storyTrailMaskEl, { drawSVG: '0% 0%' });
-            };
             const storiesTl = gsap.timeline({
                 scrollTrigger: {
                     trigger: '.stories-stage',
                     start: 'top top',
-                    end: '+=580%',
-                    scrub: 1,
+                    end: '+=620%',
+                    scrub: true,
                     pin: true,
                     anticipatePin: 1,
-                    invalidateOnRefresh: true,
-                    onLeaveBack: resetTrail,
-                    onRefresh: (self) => {
-                        if (self.progress <= 0.001)
-                            resetTrail();
-                    }
+                    invalidateOnRefresh: true
                 }
             });
-            // Awal: pastikan track solid & dashed tetap mati (opacity 0) sampai storiesTl benar-benar mulai (progress > 0.001)
-            resetTrail();
-            const spawnProxy = { p: 0 };
-            storiesTl
-                .to(spawnProxy, {
-                p: 1,
-                duration: 0.28,
-                ease: 'power1.out',
-                onUpdate: () => {
-                    const st = storiesTl.scrollTrigger;
-                    if (!st || st.progress <= 0.001) {
-                        resetTrail();
-                        if (storyBridgeEl)
-                            gsap.set(storyBridgeEl, { opacity: 1 });
-                        return;
+            storiesTl.to({}, { duration: 0.04 });
+            if (storyExitWrapEl) {
+                storiesTl.fromTo(storyExitWrapEl, { opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, 0.025);
+            }
+            if (storyIntroWrapEl) {
+                storiesTl.fromTo(storyIntroWrapEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, 0.026);
+            }
+            storiesTl.fromTo(storyExitFillEls, { opacity: 1 }, { opacity: 0, stagger: 0.012, duration: 0.07, ease: 'power1.in', immediateRender: false }, 0.04);
+            // Setiap huruf O U R S T O R I E terputus di sisi kiri lalu 2 cabang gerak ke kanan / kanan bawah sampai bertemu hilang (stagger overlap mulus)
+            storyExitLetterEls.forEach((branches, i) => {
+                const tStart = 0.18 + i * 0.032;
+                storiesTl
+                    .fromTo(branches, { drawSVG: '0% 100%' }, { drawSVG: '100% 100%', duration: 0.18, ease: 'power1.inOut', immediateRender: false }, tStart)
+                    .fromTo(branches, { opacity: 1 }, { opacity: 0, duration: 0.004, immediateRender: false }, tStart + 0.176);
+            });
+            // Huruf S terakhir: ikut putus dari sisi kiri ke arah kanan lalu merentang lurus jadi kurva lintasan tanpa pernah menjadi pipih
+            if (sEraseMidEl && sEraseBotEl) {
+                const midBot = [sEraseMidEl, sEraseBotEl];
+                storiesTl
+                    .fromTo(midBot, { drawSVG: '0% 100%' }, { drawSVG: '100% 100%', duration: 0.15, ease: 'power1.in', immediateRender: false }, 0.46)
+                    .fromTo(midBot, { opacity: 1 }, { opacity: 0, duration: 0.004, immediateRender: false }, 0.606);
+            }
+            if (sEraseTopEl) {
+                storiesTl
+                    .fromTo(sEraseTopEl, { drawSVG: '0% 100%' }, { drawSVG: '100% 100%', duration: 0.18, ease: 'power1.inOut', immediateRender: false }, 0.46)
+                    .fromTo(sEraseTopEl, { opacity: 1 }, { opacity: 0, duration: 0.004, immediateRender: false }, 0.636);
+            }
+            if (storyBridgeEl) {
+                storiesTl.fromTo(storyBridgeEl, { attr: { d: storyFinalS.morphOpen }, strokeWidth: 3 }, {
+                    morphSVG: { shape: extendedHeadCurve, precompile: sUncurlPair, type: 'linear' },
+                    strokeWidth: 2.5,
+                    stroke: '#2b2620',
+                    duration: 0.58,
+                    ease: 'none',
+                    immediateRender: false
+                }, 0.64);
+            }
+            if (sMaskPreRectEl) {
+                storiesTl.fromTo(sMaskPreRectEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, 1.22);
+            }
+            const syncTrailWindow = (head, segStart, progressInSeg, powerExp, isFirstSeg) => {
+                const solidLen = 0.046;
+                const dashSpan = 0.022;
+                if (isFirstSeg && head <= solidLen) {
+                    const w = Math.max(0, Math.min(1, (head - p_ov) / Math.max(0.0001, solidLen - p_ov)));
+                    const bridgeStartPct = w * bridgeHeadPct;
+                    const bridgeEndPct = 100 - w * (100 - bridgeHeadPct);
+                    const trackStartP = p_ov * (1 - w);
+                    if (sBridgeMaskPathEl) {
+                        gsap.set(sBridgeMaskPathEl, {
+                            drawSVG: `${bridgeStartPct.toFixed(2)}% ${bridgeEndPct.toFixed(2)}%`
+                        });
                     }
-                    const curP = headP + (planeSpawnP - headP) * spawnProxy.p;
+                    if (storiesSWrapEl) {
+                        gsap.set(storiesSWrapEl, { opacity: w < 0.995 ? 1 : 0 });
+                    }
                     gsap.set(storyTrackEl, {
-                        opacity: 1,
-                        drawSVG: `0% ${(curP * 100).toFixed(2)}%`
+                        opacity: head > trackStartP + 0.0005 ? 1 : 0,
+                        drawSVG: `${(trackStartP * 100).toFixed(2)}% ${(head * 100).toFixed(2)}%`
                     });
                     if (storyTrackDashedEl)
                         gsap.set(storyTrackDashedEl, { opacity: 0 });
-                    if (storyBridgeEl)
-                        gsap.set(storyBridgeEl, { opacity: spawnProxy.p < 0.15 ? 1 : 0 });
+                    if (storyTrailMaskEl)
+                        gsap.set(storyTrailMaskEl, { drawSVG: '0% 0%' });
+                    return;
                 }
-            })
-                .set(storyPlaneEl, { opacity: 1, immediateRender: false }, 0.04)
-                .to(storyPlaneEl, {
-                morphSVG: planePathData,
-                duration: 0.24,
-                ease: 'power2.out'
-            }, 0.04);
-            // 1. Terbang mengikuti track:
-            //    - Didominasi garis solid panjang (4.6%)
-            //    - Di belakang solid baru muncul bertahap 1..2..3 putus-putus (span 2.2%)
-            //    - Opacity dimatikan ketika 0-length agar tidak meninggalkan titik nyangkut
-            const syncTrailWindow = (head, segStart, progressInSeg, powerExp) => {
+                if (storiesSWrapEl) {
+                    gsap.set(storiesSWrapEl, { opacity: 0 });
+                }
+                if (isFirstSeg && sBridgeMaskPathEl) {
+                    gsap.set(sBridgeMaskPathEl, {
+                        drawSVG: `${bridgeHeadPct.toFixed(2)}% ${bridgeHeadPct.toFixed(2)}%`
+                    });
+                }
                 const traveled = Math.max(0, head - segStart);
-                const solidLen = 0.046;
-                const dashSpan = 0.022;
                 const solidStart = traveled <= solidLen ? segStart : head - solidLen;
                 gsap.set(storyTrackEl, {
                     opacity: head > solidStart + 0.0005 ? 1 : 0,
@@ -574,25 +617,40 @@ onMounted(() => {
                     }
                 }
             };
-            let prevP = planeSpawnP;
+            // Terbang langsung mulai dari ujung extendedHeadCurve (618.0104, 423.723) sambil membuka sayap
+            let prevP = p_ov;
             checkpointProgress.forEach((nextP, idx) => {
                 const cp = checkpoints[idx];
                 const mainFrameSelector = `#story-cluster-${idx + 1} .story-frame-main`;
                 const segOrigin = prevP;
                 const segStart = idx === 0 ? 0 : segOrigin;
                 const segLen = Math.max(0.001, nextP - segOrigin);
+                const flightDur = idx === 0 ? 0.64 : 1.25;
                 const powerExp = idx % 2 === 0 ? 2.2 : 2.6;
                 const flightProxy = { t: 0 };
+                if (idx === 0) {
+                    storiesTl.fromTo(storyPlaneEl, { attr: { d: centerSeedData }, strokeWidth: 2.5 }, {
+                        morphSVG: { shape: planePathData, precompile: planeEmergePair },
+                        strokeWidth: 3.5,
+                        duration: 0.28,
+                        ease: 'power2.out',
+                        immediateRender: false
+                    }, 1.23);
+                }
                 storiesTl
                     .to(flightProxy, {
                     t: 1,
-                    duration: 1.25,
+                    duration: flightDur,
                     ease: 'none',
                     onUpdate: () => {
                         const curP = segOrigin + segLen * flightProxy.t;
-                        syncTrailWindow(curP, segStart, flightProxy.t, powerExp);
+                        if (idx === 0) {
+                            const showPlane = flightProxy.t > 0.01 && curP >= p_ov + 0.0005;
+                            gsap.set(storyPlaneEl, { opacity: showPlane ? 1 : 0 });
+                        }
+                        syncTrailWindow(curP, segStart, flightProxy.t, powerExp, idx === 0);
                     }
-                })
+                }, idx === 0 ? 1.22 : undefined)
                     .to(storyPlaneEl, {
                     motionPath: {
                         path: storyTrackEl,
@@ -602,13 +660,13 @@ onMounted(() => {
                         start: segOrigin,
                         end: nextP
                     },
-                    duration: 1.25,
+                    duration: flightDur,
                     ease: 'none'
                 }, '<');
                 if (svgEl) {
                     storiesTl.to(svgEl, {
                         y: () => getStageY(cp.y),
-                        duration: 1.25,
+                        duration: flightDur,
                         ease: 'none'
                     }, '<');
                 }
@@ -644,10 +702,11 @@ onMounted(() => {
                         }
                     }
                 }, '<')
-                    .to(storyPlaneEl, {
-                    morphSVG: frameCenterData,
+                    .fromTo(storyPlaneEl, { attr: { d: planePathData } }, {
+                    morphSVG: { shape: frameCenterData, precompile: planeToFramePair },
                     duration: 0.6,
                     ease: 'power2.inOut',
+                    immediateRender: false,
                     onComplete: () => toggleClusterExtras(idx, true),
                     onReverseComplete: () => toggleClusterExtras(idx, false)
                 }, '<');
@@ -660,7 +719,7 @@ onMounted(() => {
                     const outP = Math.min(1, nextP + 0.018);
                     storiesTl
                         .set(storyPlaneEl, {
-                        morphSVG: planePathData,
+                        attr: { d: planePathData },
                         scale: 0.22,
                         opacity: 0
                     })
@@ -758,11 +817,46 @@ if (__VLS_ctx.currentTrack && __VLS_ctx.isPlaying) {
         ...{ class: "nav-disc-wrap" },
         'aria-hidden': "true",
     });
-    __VLS_asFunctionalElement(__VLS_intrinsicElements.img)({
-        src: (__VLS_ctx.currentTrack.cover),
-        alt: "",
-        ...{ class: "nav-disc-img" },
-    });
+    if (__VLS_ctx.currentTrack.cover) {
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.img)({
+            src: (__VLS_ctx.currentTrack.cover),
+            alt: "",
+            ...{ class: "nav-disc-img" },
+        });
+    }
+    else {
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+            ...{ class: "nav-disc-fallback" },
+        });
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+            width: "14",
+            height: "14",
+            viewBox: "0 0 16 16",
+            fill: "none",
+            'aria-hidden': "true",
+        });
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+            d: "M6.5 11.75V4.2L13 3V10.55",
+            stroke: "currentColor",
+            'stroke-width': "1.5",
+            'stroke-linecap': "round",
+            'stroke-linejoin': "round",
+        });
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.circle)({
+            cx: "4.75",
+            cy: "11.75",
+            r: "1.75",
+            stroke: "currentColor",
+            'stroke-width': "1.5",
+        });
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.circle)({
+            cx: "11.25",
+            cy: "10.55",
+            r: "1.75",
+            stroke: "currentColor",
+            'stroke-width': "1.5",
+        });
+    }
 }
 else {
     __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
@@ -919,10 +1013,43 @@ if (__VLS_ctx.filteredTracks.length > 0) {
                     'is-spinning': __VLS_ctx.currentTrackId === track.id && __VLS_ctx.isPlaying
                 }) },
         });
-        __VLS_asFunctionalElement(__VLS_intrinsicElements.img)({
-            src: (track.cover),
-            alt: (track.title),
-        });
+        if (track.cover) {
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.img)({
+                src: (track.cover),
+                alt: (track.title),
+            });
+        }
+        else {
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+                ...{ class: "track-cover-fallback" },
+                width: "16",
+                height: "16",
+                viewBox: "0 0 16 16",
+                fill: "none",
+                'aria-hidden': "true",
+            });
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+                d: "M6.5 11.75V4.2L13 3V10.55",
+                stroke: "currentColor",
+                'stroke-width': "1.5",
+                'stroke-linecap': "round",
+                'stroke-linejoin': "round",
+            });
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.circle)({
+                cx: "4.75",
+                cy: "11.75",
+                r: "1.75",
+                stroke: "currentColor",
+                'stroke-width': "1.5",
+            });
+            __VLS_asFunctionalElement(__VLS_intrinsicElements.circle)({
+                cx: "11.25",
+                cy: "10.55",
+                r: "1.75",
+                stroke: "currentColor",
+                'stroke-width': "1.5",
+            });
+        }
         __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
             ...{ class: "track-meta" },
         });
@@ -1404,15 +1531,34 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.mask, __VLS_intrinsicElements.
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     id: "storiesTrailMaskPath",
-    d: "\u004d\u0020\u0039\u0031\u0038\u002c\u0032\u0037\u0032\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0038\u0031\u0030\u002c\u0033\u0037\u0035\u0020\u0035\u0036\u0030\u002c\u0034\u0036\u0030\u0020\u0033\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0034\u0038\u0036\u0020\u0032\u0036\u0030\u002c\u0037\u0030\u0030\u0020\u0038\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0039\u0034\u0035\u0020\u0039\u0034\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0033\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0031\u0033\u0036\u0030\u0020\u0032\u0036\u0030\u002c\u0031\u0035\u0035\u0030\u0020\u0038\u0038\u0030\u002c\u0031\u0037\u0034\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0031\u0037\u0038\u0030\u0020\u0039\u0034\u0030\u002c\u0031\u0039\u0037\u0030\u0020\u0033\u0032\u0030\u002c\u0032\u0031\u0036\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0032\u0032\u0030\u0030\u0020\u0032\u0036\u0030\u002c\u0032\u0033\u0039\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0035\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0036\u0032\u0030\u0020\u0038\u0032\u0030\u002c\u0032\u0038\u0032\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0030\u0030\u0030",
+    d: "\u004d\u0020\u0037\u0035\u0039\u002c\u0033\u0037\u0032\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0036\u0033\u0036\u002c\u0034\u0032\u0037\u0020\u0034\u0037\u0036\u002c\u0034\u0036\u0037\u0020\u0033\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0034\u0038\u0036\u0020\u0032\u0036\u0030\u002c\u0037\u0030\u0030\u0020\u0038\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0039\u0034\u0035\u0020\u0039\u0034\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0033\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0031\u0033\u0036\u0030\u0020\u0032\u0036\u0030\u002c\u0031\u0035\u0035\u0030\u0020\u0038\u0038\u0030\u002c\u0031\u0037\u0034\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0031\u0037\u0038\u0030\u0020\u0039\u0034\u0030\u002c\u0031\u0039\u0037\u0030\u0020\u0033\u0032\u0030\u002c\u0032\u0031\u0036\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0032\u0032\u0030\u0030\u0020\u0032\u0036\u0030\u002c\u0032\u0033\u0039\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0035\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0036\u0032\u0030\u0020\u0038\u0032\u0030\u002c\u0032\u0038\u0032\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0030\u0030\u0030",
     stroke: "#fff",
     'stroke-width': "12",
     'stroke-linecap': "butt",
     'stroke-linejoin': "round",
 });
+__VLS_asFunctionalElement(__VLS_intrinsicElements.mask, __VLS_intrinsicElements.mask)({
+    id: "sBridgeConsumeMask",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.rect)({
+    id: "sMaskPreRect",
+    x: "580",
+    y: "180",
+    width: "400",
+    height: "270",
+    fill: "#fff",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    id: "sBridgeMaskPath",
+    d: "M 918,272 C 880,308 825,342 759,372 C 715.95,391.25 668.3675,408.6625 618.0104,423.723",
+    stroke: "#fff",
+    'stroke-width': "10",
+    'stroke-linecap': "butt",
+    'stroke-linejoin': "round",
+});
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     id: "storiesTrackDashed",
-    d: "\u004d\u0020\u0039\u0031\u0038\u002c\u0032\u0037\u0032\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0038\u0031\u0030\u002c\u0033\u0037\u0035\u0020\u0035\u0036\u0030\u002c\u0034\u0036\u0030\u0020\u0033\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0034\u0038\u0036\u0020\u0032\u0036\u0030\u002c\u0037\u0030\u0030\u0020\u0038\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0039\u0034\u0035\u0020\u0039\u0034\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0033\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0031\u0033\u0036\u0030\u0020\u0032\u0036\u0030\u002c\u0031\u0035\u0035\u0030\u0020\u0038\u0038\u0030\u002c\u0031\u0037\u0034\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0031\u0037\u0038\u0030\u0020\u0039\u0034\u0030\u002c\u0031\u0039\u0037\u0030\u0020\u0033\u0032\u0030\u002c\u0032\u0031\u0036\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0032\u0032\u0030\u0030\u0020\u0032\u0036\u0030\u002c\u0032\u0033\u0039\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0035\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0036\u0032\u0030\u0020\u0038\u0032\u0030\u002c\u0032\u0038\u0032\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0030\u0030\u0030",
+    d: "\u004d\u0020\u0037\u0035\u0039\u002c\u0033\u0037\u0032\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0036\u0033\u0036\u002c\u0034\u0032\u0037\u0020\u0034\u0037\u0036\u002c\u0034\u0036\u0037\u0020\u0033\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0034\u0038\u0036\u0020\u0032\u0036\u0030\u002c\u0037\u0030\u0030\u0020\u0038\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0039\u0034\u0035\u0020\u0039\u0034\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0033\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0031\u0033\u0036\u0030\u0020\u0032\u0036\u0030\u002c\u0031\u0035\u0035\u0030\u0020\u0038\u0038\u0030\u002c\u0031\u0037\u0034\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0031\u0037\u0038\u0030\u0020\u0039\u0034\u0030\u002c\u0031\u0039\u0037\u0030\u0020\u0033\u0032\u0030\u002c\u0032\u0031\u0036\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0032\u0032\u0030\u0030\u0020\u0032\u0036\u0030\u002c\u0032\u0033\u0039\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0035\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0036\u0032\u0030\u0020\u0038\u0032\u0030\u002c\u0032\u0038\u0032\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0030\u0030\u0030",
     stroke: "#2b2620",
     'stroke-width': "2.5",
     'stroke-dasharray': "9 14",
@@ -1422,7 +1568,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     id: "storiesTrack",
-    d: "\u004d\u0020\u0039\u0031\u0038\u002c\u0032\u0037\u0032\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0038\u0031\u0030\u002c\u0033\u0037\u0035\u0020\u0035\u0036\u0030\u002c\u0034\u0036\u0030\u0020\u0033\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0034\u0038\u0036\u0020\u0032\u0036\u0030\u002c\u0037\u0030\u0030\u0020\u0038\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0039\u0034\u0035\u0020\u0039\u0034\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0033\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0031\u0033\u0036\u0030\u0020\u0032\u0036\u0030\u002c\u0031\u0035\u0035\u0030\u0020\u0038\u0038\u0030\u002c\u0031\u0037\u0034\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0031\u0037\u0038\u0030\u0020\u0039\u0034\u0030\u002c\u0031\u0039\u0037\u0030\u0020\u0033\u0032\u0030\u002c\u0032\u0031\u0036\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0032\u0032\u0030\u0030\u0020\u0032\u0036\u0030\u002c\u0032\u0033\u0039\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0035\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0036\u0032\u0030\u0020\u0038\u0032\u0030\u002c\u0032\u0038\u0032\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0030\u0030\u0030",
+    d: "\u004d\u0020\u0037\u0035\u0039\u002c\u0033\u0037\u0032\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0036\u0033\u0036\u002c\u0034\u0032\u0037\u0020\u0034\u0037\u0036\u002c\u0034\u0036\u0037\u0020\u0033\u0032\u0030\u002c\u0034\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0034\u0038\u0036\u0020\u0032\u0036\u0030\u002c\u0037\u0030\u0030\u0020\u0038\u0038\u0030\u002c\u0039\u0030\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0039\u0034\u0035\u0020\u0039\u0034\u0030\u002c\u0031\u0031\u0033\u0030\u0020\u0033\u0032\u0030\u002c\u0031\u0033\u0032\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0031\u0033\u0036\u0030\u0020\u0032\u0036\u0030\u002c\u0031\u0035\u0035\u0030\u0020\u0038\u0038\u0030\u002c\u0031\u0037\u0034\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0031\u0037\u0038\u0030\u0020\u0039\u0034\u0030\u002c\u0031\u0039\u0037\u0030\u0020\u0033\u0032\u0030\u002c\u0032\u0031\u0036\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0032\u0033\u0030\u002c\u0032\u0032\u0030\u0030\u0020\u0032\u0036\u0030\u002c\u0032\u0033\u0039\u0030\u0020\u0038\u0038\u0030\u002c\u0032\u0035\u0038\u0030\u000a\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0020\u0043\u0020\u0039\u0036\u0030\u002c\u0032\u0036\u0032\u0030\u0020\u0038\u0032\u0030\u002c\u0032\u0038\u0032\u0030\u0020\u0036\u0030\u0030\u002c\u0033\u0030\u0030\u0030",
     stroke: "#2b2620",
     'stroke-width': "2.5",
     'stroke-linecap': "round",
@@ -1430,63 +1576,99 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
     id: "storiesTitleGroup",
-    'text-anchor': "middle",
-    'font-family': "'Bagel Fat One', sans-serif",
-    'font-size': "108",
     stroke: "#2b2620",
     'stroke-width': "3",
     'stroke-linecap': "round",
     'stroke-linejoin': "round",
 });
-__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
-    ...{ class: "story-letter" },
-    x: "235",
-    y: "290",
+__VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+    ...{ class: "story-intro-wrap" },
 });
-__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
-    ...{ class: "story-letter" },
-    x: "315",
-    y: "290",
+for (const [item, li] of __VLS_getVForSourceType((__VLS_ctx.storyLeadLetters))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+        key: ('if-' + li),
+        ...{ class: "story-intro-fill" },
+        d: (item.fillD),
+        fill: "#2b2620",
+        'fill-rule': "evenodd",
+        stroke: "none",
+    });
+}
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    ...{ class: "story-intro-fill" },
+    d: (__VLS_ctx.storyFinalS.fillD),
+    fill: "#2b2620",
+    stroke: "none",
 });
-__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
-    ...{ class: "story-letter" },
-    x: "392",
-    y: "290",
+for (const [item, li] of __VLS_getVForSourceType((__VLS_ctx.storyLeadLetters))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+        key: ('is-' + li),
+        ...{ class: "story-intro-stroke" },
+        d: (item.fillD),
+        fill: "none",
+    });
+}
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    ...{ class: "story-intro-stroke" },
+    d: (__VLS_ctx.storyFinalS.fillD),
+    fill: "none",
 });
-__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
-    ...{ class: "story-letter" },
-    x: "498",
-    y: "290",
+__VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+    ...{ class: "story-exit-wrap" },
 });
-__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
-    ...{ class: "story-letter" },
-    x: "568",
-    y: "290",
+for (const [item, li] of __VLS_getVForSourceType((__VLS_ctx.storyLeadLetters))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+        key: ('ef-' + li),
+        ...{ class: "story-exit-fill" },
+        d: (item.fillD),
+        fill: "#2b2620",
+        'fill-rule': "evenodd",
+        stroke: "none",
+    });
+}
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    ...{ class: "story-exit-fill" },
+    d: (__VLS_ctx.storyFinalS.fillD),
+    fill: "#2b2620",
+    stroke: "none",
 });
-__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
-    ...{ class: "story-letter" },
-    x: "645",
-    y: "290",
+for (const [item, li] of __VLS_getVForSourceType((__VLS_ctx.storyLeadLetters))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+        key: ('el-' + li),
+        ...{ class: "story-exit-letter" },
+    });
+    for (const [b, bi] of __VLS_getVForSourceType((item.branches))) {
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+            key: ('eb-' + li + '-' + bi),
+            ...{ class: "story-exit-branch" },
+            d: (b),
+            fill: "none",
+        });
+    }
+}
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    id: "sEraseTop",
+    d: (__VLS_ctx.storyFinalS.eraseTop),
+    fill: "none",
 });
-__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
-    ...{ class: "story-letter" },
-    x: "724",
-    y: "290",
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    id: "sEraseMid",
+    d: (__VLS_ctx.storyFinalS.eraseMid),
+    fill: "none",
 });
-__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
-    ...{ class: "story-letter" },
-    x: "780",
-    y: "290",
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    id: "sEraseBot",
+    d: (__VLS_ctx.storyFinalS.eraseBot),
+    fill: "none",
 });
-__VLS_asFunctionalElement(__VLS_intrinsicElements.text, __VLS_intrinsicElements.text)({
-    ...{ class: "story-letter" },
-    x: "836",
-    y: "290",
+__VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+    id: "storiesSWrap",
+    mask: "url(#sBridgeConsumeMask)",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     id: "storyMorphBridge",
-    ...{ class: "story-letter" },
-    d: "M909.94 290.32Q903.90 290.32 897.79 289.08Q891.69 287.84 886.56 285.41Q881.43 282.98 878.30 279.47Q875.17 275.96 875.17 271.32Q875.17 265.38 878.95 261.81Q882.73 258.25 887.80 258.46Q891.80 258.57 895.80 260.14Q899.79 261.70 903.95 263.22Q908.11 264.73 912.32 264.73Q916.53 264.73 918.15 263.65Q919.77 262.57 919.77 260.73Q919.77 258.57 917.50 257.17Q915.24 255.76 911.78 255.01L906.49 253.71Q898.28 251.77 891.80 249.34Q885.32 246.91 881.59 242.86Q877.87 238.81 877.87 232Q877.87 224.55 881.97 219.85Q886.08 215.16 893.10 213Q900.12 210.84 908.76 210.84Q917.61 210.84 924.31 212.67Q931 214.51 934.73 217.96Q938.46 221.42 938.46 226.39Q938.46 231.68 935.59 234.65Q932.73 237.62 927.98 237.62Q924.85 237.62 921.45 236.54Q918.04 235.46 914.32 234.43Q910.59 233.41 906.38 233.41Q902.60 233.41 900.66 234.54Q898.71 235.68 898.71 237.51Q898.71 239.78 901.30 240.86Q903.90 241.94 909.84 243.45L915.88 244.86Q923.34 246.69 928.95 249.28Q934.57 251.88 937.70 256.09Q940.83 260.30 940.83 267.10Q940.83 275.31 936.94 280.44Q933.06 285.57 926.14 287.95Q919.23 290.32 909.94 290.32Z",
+    d: (__VLS_ctx.storyFinalS.morphOpen),
+    fill: "none",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
     id: "story-cluster-1",
@@ -1693,6 +1875,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['island-play-btn']} */ ;
 /** @type {__VLS_StyleScopedClasses['nav-disc-wrap']} */ ;
 /** @type {__VLS_StyleScopedClasses['nav-disc-img']} */ ;
+/** @type {__VLS_StyleScopedClasses['nav-disc-fallback']} */ ;
 /** @type {__VLS_StyleScopedClasses['music-popover']} */ ;
 /** @type {__VLS_StyleScopedClasses['music-search-wrap']} */ ;
 /** @type {__VLS_StyleScopedClasses['music-search']} */ ;
@@ -1704,6 +1887,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['music-list']} */ ;
 /** @type {__VLS_StyleScopedClasses['music-item']} */ ;
 /** @type {__VLS_StyleScopedClasses['track-cover']} */ ;
+/** @type {__VLS_StyleScopedClasses['track-cover-fallback']} */ ;
 /** @type {__VLS_StyleScopedClasses['track-meta']} */ ;
 /** @type {__VLS_StyleScopedClasses['track-title']} */ ;
 /** @type {__VLS_StyleScopedClasses['track-artist']} */ ;
@@ -1777,16 +1961,16 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['stories']} */ ;
 /** @type {__VLS_StyleScopedClasses['stories-stage']} */ ;
 /** @type {__VLS_StyleScopedClasses['stories-svg']} */ ;
-/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
-/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
-/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
-/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
-/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
-/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
-/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
-/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
-/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
-/** @type {__VLS_StyleScopedClasses['story-letter']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-intro-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-intro-fill']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-intro-fill']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-intro-stroke']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-intro-stroke']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-exit-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-exit-fill']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-exit-fill']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-exit-letter']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-exit-branch']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame-extra']} */ ;
@@ -1848,6 +2032,8 @@ var __VLS_dollars;
 const __VLS_self = (await import('vue')).defineComponent({
     setup() {
         return {
+            storyLeadLetters: storyLeadLetters,
+            storyFinalS: storyFinalS,
             isIsland: isIsland,
             isHidden: isHidden,
             isMusicOpen: isMusicOpen,

@@ -8,6 +8,7 @@ import { MorphSVGPlugin } from 'gsap/MorphSVGPlugin'
 import { MotionPathPlugin } from 'gsap/MotionPathPlugin'
 import { tracks, type Track } from './music/tracks'
 import { ambienceSources } from './ambience/sounds'
+import { storyLeadLetters, storyFinalS } from './stories/letters'
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin)
 
 const isIsland = ref(false)
@@ -361,17 +362,33 @@ const storyTrackDashedEl = document.querySelector('#storiesTrackDashed') as SVGP
 const storyTrailMaskEl = document.querySelector('#storiesTrailMaskPath') as SVGPathElement | null;
 const storyPlaneEl = document.querySelector('#storiesPlane') as SVGPathElement | null;
 const storyBridgeEl = document.querySelector('#storyMorphBridge') as SVGPathElement | null;
-const exactSGlyphPath = 'M909.94 290.32Q903.90 290.32 897.79 289.08Q891.69 287.84 886.56 285.41Q881.43 282.98 878.30 279.47Q875.17 275.96 875.17 271.32Q875.17 265.38 878.95 261.81Q882.73 258.25 887.80 258.46Q891.80 258.57 895.80 260.14Q899.79 261.70 903.95 263.22Q908.11 264.73 912.32 264.73Q916.53 264.73 918.15 263.65Q919.77 262.57 919.77 260.73Q919.77 258.57 917.50 257.17Q915.24 255.76 911.78 255.01L906.49 253.71Q898.28 251.77 891.80 249.34Q885.32 246.91 881.59 242.86Q877.87 238.81 877.87 232Q877.87 224.55 881.97 219.85Q886.08 215.16 893.10 213Q900.12 210.84 908.76 210.84Q917.61 210.84 924.31 212.67Q931 214.51 934.73 217.96Q938.46 221.42 938.46 226.39Q938.46 231.68 935.59 234.65Q932.73 237.62 927.98 237.62Q924.85 237.62 921.45 236.54Q918.04 235.46 914.32 234.43Q910.59 233.41 906.38 233.41Q902.60 233.41 900.66 234.54Q898.71 235.68 898.71 237.51Q898.71 239.78 901.30 240.86Q903.90 241.94 909.84 243.45L915.88 244.86Q923.34 246.69 928.95 249.28Q934.57 251.88 937.70 256.09Q940.83 260.30 940.83 267.10Q940.83 275.31 936.94 280.44Q933.06 285.57 926.14 287.95Q919.23 290.32 909.94 290.32Z';
-const storyTitleLetters = Array.from(document.querySelectorAll('#storiesTitleGroup .story-letter')) as SVGGeometryElement[];
+const storiesSWrapEl = document.querySelector('#storiesSWrap') as SVGGElement | null;
+const sMaskPreRectEl = document.querySelector('#sMaskPreRect') as SVGRectElement | null;
+const sBridgeMaskPathEl = document.querySelector('#sBridgeMaskPath') as SVGPathElement | null;
+const storyIntroWrapEl = document.querySelector('#storiesTitleGroup .story-intro-wrap') as SVGGElement | null;
+const storyExitWrapEl = document.querySelector('#storiesTitleGroup .story-exit-wrap') as SVGGElement | null;
+const storyIntroStrokeEls = Array.from(document.querySelectorAll('#storiesTitleGroup .story-intro-stroke')) as SVGGeometryElement[];
+const storyIntroFillEls = Array.from(document.querySelectorAll('#storiesTitleGroup .story-intro-fill')) as SVGGeometryElement[];
+const storyExitFillEls = Array.from(document.querySelectorAll('#storiesTitleGroup .story-exit-fill')) as SVGGeometryElement[];
+const storyExitLetterEls = Array.from(document.querySelectorAll('#storiesTitleGroup .story-exit-letter')).map(
+  (g) => Array.from(g.querySelectorAll('.story-exit-branch')) as SVGPathElement[]
+);
+const sEraseTopEl = document.querySelector('#sEraseTop') as SVGPathElement | null;
+const sEraseMidEl = document.querySelector('#sEraseMid') as SVGPathElement | null;
+const sEraseBotEl = document.querySelector('#sEraseBot') as SVGPathElement | null;
 
 if (storyTrackEl && storyPlaneEl) {
-  // Center simetris di (0,0) agar alignOrigin [0.5, 0.5] tepat di (cp.x, cp.y) tanpa offset
-  const lineSeedData = 'M -26,0 L 26,0 L -26,0 L -12,0 L 12,0 L -12,0 Z';
+  // Center simetris persis di (0,0) & ukuran 0.1px dengan strokeWidth 2.5 sama persis dengan #storiesTrack sehingga 0% lompatan saat tutup/buka
+  const centerSeedData = 'M 0,0 L 0.1,0 L 0,0 L 0,0 L 0,0 L 0,0 Z';
   const planePathData = 'M -38,-22 L 38,0 L -38,22 L -18,4 L 14,0 L -18,-4 Z';
   // Frame tengah-kanan dinaikkan sedikit (-35px) sesuai garis merah
   const frameCenterData = 'M -100,-110 L 100,-110 L 100,40 L -100,40 Z';
-  // Bentuk garis awal lintasan (persis 35% pertama segmen 1 path) agar S tunggal Bagel Fat One langsung morph jadi garis track
-  const trackHeadCurve = 'M 918,272 C 880,308 825,342 759,372';
+  // De Casteljau u=0.35 split dari segmen 1 #storiesTrack (759,372)->(320,480); S terbuka dari sisi kiri ke kanan lalu merentang mulus tanpa menjadi pipih
+  const extendedHeadCurve = 'M 918,272 C 880,308 825,342 759,372 C 715.95,391.25 668.3675,408.6625 618.0104,423.723';
+
+  const sUncurlPair = MorphSVGPlugin.normalizeStrings(storyFinalS.morphOpen, extendedHeadCurve, { shapeIndex: 0 });
+  const planeEmergePair = MorphSVGPlugin.normalizeStrings(centerSeedData, planePathData, { shapeIndex: 0 });
+  const planeToFramePair = MorphSVGPlugin.normalizeStrings(planePathData, frameCenterData, {});
 
   // 7 checkpoint pada kelokan kiri-kanan melandai, tiap checkpoint berisi cluster 3 frame tumpang tindih
   const checkpoints = [
@@ -408,39 +425,58 @@ if (storyTrackEl && storyPlaneEl) {
     return bestP;
   });
 
-  // Cari progress awal tepat di ujung trackHeadCurve (759, 372)
-  let headP = 0.04;
-  let headBestDist = Infinity;
+  // Compute exact overlap progress p_ov on #storiesTrack for (618.0104, 423.723)
+  const overlapTarget = { x: 618.0104, y: 423.723 };
+  let p_ov = 0.03024;
+  let bestOvDist = Infinity;
   samples.forEach((s) => {
-    if (s.p > 0.15) return;
-    const d = (s.x - 759) ** 2 + (s.y - 372) ** 2;
-    if (d < headBestDist) {
-      headBestDist = d;
-      headP = s.p;
+    if (s.p > checkpointProgress[0]) return;
+    const d = (s.x - overlapTarget.x) ** 2 + (s.y - overlapTarget.y) ** 2;
+    if (d < bestOvDist) {
+      bestOvDist = d;
+      p_ov = s.p;
     }
   });
-  const planeSpawnP = Math.min(checkpointProgress[0] - 0.02, headP + 0.005);
+  const ovStep = 1 / sampleCount;
+  const ovLo = Math.max(0, p_ov - ovStep);
+  const ovHi = Math.min(checkpointProgress[0], p_ov + ovStep);
+  for (let i = 0; i <= 100; i++) {
+    const p = ovLo + ((ovHi - ovLo) * i) / 100;
+    const pt = storyTrackEl.getPointAtLength(p * totalLen);
+    const d = (pt.x - overlapTarget.x) ** 2 + (pt.y - overlapTarget.y) ** 2;
+    if (d < bestOvDist) {
+      bestOvDist = d;
+      p_ov = p;
+    }
+  }
+  const ovPctStr = `${(p_ov * 100).toFixed(2)}%`;
+  const measuredBridgeLen = sBridgeMaskPathEl?.getTotalLength() || 0;
+  const bridgeTotalLen = measuredBridgeLen > 1 ? measuredBridgeLen : 188.648 + p_ov * totalLen;
+  const bridgeHeadPct = Math.max(0, Math.min(100, ((bridgeTotalLen - p_ov * totalLen) / bridgeTotalLen) * 100));
 
-  // Awalnya track solid dan track putus-putus benar-benar tersembunyi (opacity: 0 pada dashed agar tidak bocor di bawah OUR STORIES)
-  gsap.set(storyTrackEl, { drawSVG: '0% 0%', opacity: 1 });
-  if (storyTrackDashedEl) {
-    gsap.set(storyTrackDashedEl, { opacity: 0 });
-  }
-  if (storyTrailMaskEl) {
-    gsap.set(storyTrailMaskEl, { drawSVG: '0% 0%' });
-  }
-  gsap.set(storyTitleLetters, {
-    opacity: 0,
-    strokeDasharray: 600,
-    strokeDashoffset: 600,
-    fill: 'rgba(43,38,32,0)'
+  // Initial clean state (restored identically on scrub back to 0 without onLeaveBack snap)
+  if (sMaskPreRectEl) gsap.set(sMaskPreRectEl, { opacity: 1 });
+  if (sBridgeMaskPathEl) gsap.set(sBridgeMaskPathEl, { drawSVG: '0% 100%' });
+  if (storiesSWrapEl) gsap.set(storiesSWrapEl, { opacity: 1 });
+  if (storyIntroWrapEl) gsap.set(storyIntroWrapEl, { opacity: 1 });
+  if (storyExitWrapEl) gsap.set(storyExitWrapEl, { opacity: 0 });
+  gsap.set(storyIntroStrokeEls, { drawSVG: '0% 0%', opacity: 0 });
+  gsap.set(storyIntroFillEls, { opacity: 0 });
+  gsap.set(storyExitFillEls, { opacity: 1 });
+  storyExitLetterEls.forEach((branches) => {
+    gsap.set(branches, { drawSVG: '0% 100%', opacity: 1 });
   });
-  if (storyBridgeEl) {
-    gsap.set(storyBridgeEl, { attr: { d: exactSGlyphPath }, strokeWidth: 3 });
-  }
+  if (sEraseTopEl) gsap.set(sEraseTopEl, { drawSVG: '0% 100%', opacity: 1 });
+  if (sEraseMidEl) gsap.set(sEraseMidEl, { drawSVG: '0% 100%', opacity: 1 });
+  if (sEraseBotEl) gsap.set(sEraseBotEl, { drawSVG: '0% 100%', opacity: 1 });
+  if (storyBridgeEl) gsap.set(storyBridgeEl, { attr: { d: storyFinalS.morphOpen }, strokeWidth: 3 });
+  gsap.set(storyTrackEl, { drawSVG: `${ovPctStr} ${ovPctStr}`, opacity: 0 });
+  if (storyTrackDashedEl) gsap.set(storyTrackDashedEl, { opacity: 0 });
+  if (storyTrailMaskEl) gsap.set(storyTrailMaskEl, { drawSVG: '0% 0%' });
   gsap.set('#stories .story-frame', { opacity: 0, scale: 0.88, transformOrigin: 'center center' });
   gsap.set(storyPlaneEl, {
-    attr: { d: lineSeedData },
+    attr: { d: centerSeedData },
+    strokeWidth: 2.5,
     opacity: 0,
     scale: 1,
     motionPath: {
@@ -448,8 +484,8 @@ if (storyTrackEl && storyPlaneEl) {
       align: storyTrackEl,
       alignOrigin: [0.5, 0.5],
       autoRotate: true,
-      start: planeSpawnP,
-      end: planeSpawnP
+      start: p_ov,
+      end: p_ov
     }
   });
 
@@ -461,59 +497,34 @@ if (storyTrackEl && storyPlaneEl) {
     return Math.min(0, -(svgY * scale - window.innerHeight * 0.48));
   };
 
-  // Intro tunggal (bebas double S):
-  // 1. Gores semua huruf kiri->kanan (termasuk S asli sebagai path) -> 2. Diam -> 3. O..E memudar ke S -> 4. S asli langsung morph menjadi garis awal lintasan
-  const leadLetters = storyTitleLetters.slice(0, -1);
-
+  // Disjoint introTl: draws and fills all 10 letters OUR STORIES by the exact pin start (.stories-stage top top)
   const introTl = gsap.timeline({
     scrollTrigger: {
       trigger: '#storiesTitleGroup',
       start: 'top 85%',
-      end: 'top 32%',
-      scrub: 1
+      endTrigger: '.stories-stage',
+      end: 'top top',
+      scrub: true
     }
   });
 
   introTl
-    .to(storyTitleLetters, {
+    .to(storyIntroStrokeEls, {
       opacity: 1,
-      strokeDashoffset: 0,
-      stagger: 0.08,
-      duration: 0.45,
+      drawSVG: '0% 100%',
+      stagger: 0.055,
+      duration: 0.28,
       ease: 'none'
     })
-    .to(storyTitleLetters, {
-      fill: 'rgba(43,38,32,1)',
-      stagger: 0.06,
-      duration: 0.3,
+    .to(storyIntroFillEls, {
+      opacity: 1,
+      stagger: 0.05,
+      duration: 0.24,
       ease: 'power1.out'
     }, '-=0.35')
-    .to({}, { duration: 0.35 })
-    .to(storyTitleLetters, {
-      fill: 'rgba(43,38,32,0)',
-      stagger: 0.04,
-      duration: 0.2,
-      ease: 'power1.in'
-    })
-    .to(leadLetters, {
-      strokeDashoffset: -600,
-      opacity: 0,
-      stagger: 0.05,
-      duration: 0.3,
-      ease: 'none'
-    }, '-=0.16');
+    .to({}, { duration: 0.08 });
 
-  if (storyBridgeEl) {
-    introTl.to(storyBridgeEl, {
-      morphSVG: trackHeadCurve,
-      strokeWidth: 2.5,
-      stroke: '#2b2620',
-      duration: 0.45,
-      ease: 'power2.inOut'
-    }, '-=0.08');
-  }
-
-  // 3. Pin .stories-stage di checkpoint: morphing ada DI DALAM storiesTl sehingga 100% sinkron saat maju maupun mundur ke atas
+  // Pin .stories-stage di checkpoint: exit outline kiri->kanan 2 arah, S buka kiri & merentang, + overlap ke track 100% sinkron maju/mundur
   const toggleClusterExtras = (idx: number, show: boolean) => {
     const extrasSelector = `#story-cluster-${idx + 1} .story-frame-extra`;
     gsap.to(extrasSelector, {
@@ -526,68 +537,134 @@ if (storyTrackEl && storyPlaneEl) {
     });
   };
 
-  const resetTrail = () => {
-    gsap.set(storyTrackEl, { drawSVG: '0% 0%', opacity: 0 });
-    if (storyTrackDashedEl) gsap.set(storyTrackDashedEl, { opacity: 0 });
-    if (storyTrailMaskEl) gsap.set(storyTrailMaskEl, { drawSVG: '0% 0%' });
-  };
-
   const storiesTl = gsap.timeline({
     scrollTrigger: {
       trigger: '.stories-stage',
       start: 'top top',
-      end: '+=580%',
-      scrub: 1,
+      end: '+=620%',
+      scrub: true,
       pin: true,
       anticipatePin: 1,
-      invalidateOnRefresh: true,
-      onLeaveBack: resetTrail,
-      onRefresh: (self) => {
-        if (self.progress <= 0.001) resetTrail();
-      }
+      invalidateOnRefresh: true
     }
   });
 
-  // Awal: pastikan track solid & dashed tetap mati (opacity 0) sampai storiesTl benar-benar mulai (progress > 0.001)
-  resetTrail();
+  storiesTl.to({}, { duration: 0.04 });
 
-  const spawnProxy = { p: 0 };
-  storiesTl
-    .to(spawnProxy, {
-      p: 1,
-      duration: 0.28,
-      ease: 'power1.out',
-      onUpdate: () => {
-        const st = storiesTl.scrollTrigger;
-        if (!st || st.progress <= 0.001) {
-          resetTrail();
-          if (storyBridgeEl) gsap.set(storyBridgeEl, { opacity: 1 });
-          return;
-        }
-        const curP = headP + (planeSpawnP - headP) * spawnProxy.p;
-        gsap.set(storyTrackEl, {
-          opacity: 1,
-          drawSVG: `0% ${(curP * 100).toFixed(2)}%`
-        });
-        if (storyTrackDashedEl) gsap.set(storyTrackDashedEl, { opacity: 0 });
-        if (storyBridgeEl) gsap.set(storyBridgeEl, { opacity: spawnProxy.p < 0.15 ? 1 : 0 });
-      }
-    })
-    .set(storyPlaneEl, { opacity: 1, immediateRender: false }, 0.04)
-    .to(storyPlaneEl, {
-      morphSVG: planePathData,
-      duration: 0.24,
-      ease: 'power2.out'
-    }, 0.04);
+  if (storyExitWrapEl) {
+    storiesTl.fromTo(storyExitWrapEl, { opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, 0.025);
+  }
+  if (storyIntroWrapEl) {
+    storiesTl.fromTo(storyIntroWrapEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, 0.026);
+  }
 
-  // 1. Terbang mengikuti track:
-  //    - Didominasi garis solid panjang (4.6%)
-  //    - Di belakang solid baru muncul bertahap 1..2..3 putus-putus (span 2.2%)
-  //    - Opacity dimatikan ketika 0-length agar tidak meninggalkan titik nyangkut
-  const syncTrailWindow = (head: number, segStart: number, progressInSeg: number, powerExp: number) => {
-    const traveled = Math.max(0, head - segStart);
+  storiesTl.fromTo(storyExitFillEls,
+    { opacity: 1 },
+    { opacity: 0, stagger: 0.012, duration: 0.07, ease: 'power1.in', immediateRender: false },
+    0.04
+  );
+
+  // Setiap huruf O U R S T O R I E terputus di sisi kiri lalu 2 cabang gerak ke kanan / kanan bawah sampai bertemu hilang (stagger overlap mulus)
+  storyExitLetterEls.forEach((branches, i) => {
+    const tStart = 0.18 + i * 0.032;
+    storiesTl
+      .fromTo(branches,
+        { drawSVG: '0% 100%' },
+        { drawSVG: '100% 100%', duration: 0.18, ease: 'power1.inOut', immediateRender: false },
+        tStart
+      )
+      .fromTo(branches,
+        { opacity: 1 },
+        { opacity: 0, duration: 0.004, immediateRender: false },
+        tStart + 0.176
+      );
+  });
+
+  // Huruf S terakhir: ikut putus dari sisi kiri ke arah kanan lalu merentang lurus jadi kurva lintasan tanpa pernah menjadi pipih
+  if (sEraseMidEl && sEraseBotEl) {
+    const midBot = [sEraseMidEl, sEraseBotEl];
+    storiesTl
+      .fromTo(midBot,
+        { drawSVG: '0% 100%' },
+        { drawSVG: '100% 100%', duration: 0.15, ease: 'power1.in', immediateRender: false },
+        0.46
+      )
+      .fromTo(midBot,
+        { opacity: 1 },
+        { opacity: 0, duration: 0.004, immediateRender: false },
+        0.606
+      );
+  }
+  if (sEraseTopEl) {
+    storiesTl
+      .fromTo(sEraseTopEl,
+        { drawSVG: '0% 100%' },
+        { drawSVG: '100% 100%', duration: 0.18, ease: 'power1.inOut', immediateRender: false },
+        0.46
+      )
+      .fromTo(sEraseTopEl,
+        { opacity: 1 },
+        { opacity: 0, duration: 0.004, immediateRender: false },
+        0.636
+      );
+  }
+
+  if (storyBridgeEl) {
+    storiesTl.fromTo(storyBridgeEl,
+      { attr: { d: storyFinalS.morphOpen }, strokeWidth: 3 },
+      {
+        morphSVG: { shape: extendedHeadCurve, precompile: sUncurlPair, type: 'linear' },
+        strokeWidth: 2.5,
+        stroke: '#2b2620',
+        duration: 0.58,
+        ease: 'none',
+        immediateRender: false
+      },
+      0.64
+    );
+  }
+
+  if (sMaskPreRectEl) {
+    storiesTl.fromTo(sMaskPreRectEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, 1.22);
+  }
+
+  const syncTrailWindow = (head: number, segStart: number, progressInSeg: number, powerExp: number, isFirstSeg: boolean) => {
     const solidLen = 0.046;
     const dashSpan = 0.022;
+
+    if (isFirstSeg && head <= solidLen) {
+      const w = Math.max(0, Math.min(1, (head - p_ov) / Math.max(0.0001, solidLen - p_ov)));
+      const bridgeStartPct = w * bridgeHeadPct;
+      const bridgeEndPct = 100 - w * (100 - bridgeHeadPct);
+      const trackStartP = p_ov * (1 - w);
+
+      if (sBridgeMaskPathEl) {
+        gsap.set(sBridgeMaskPathEl, {
+          drawSVG: `${bridgeStartPct.toFixed(2)}% ${bridgeEndPct.toFixed(2)}%`
+        });
+      }
+      if (storiesSWrapEl) {
+        gsap.set(storiesSWrapEl, { opacity: w < 0.995 ? 1 : 0 });
+      }
+      gsap.set(storyTrackEl, {
+        opacity: head > trackStartP + 0.0005 ? 1 : 0,
+        drawSVG: `${(trackStartP * 100).toFixed(2)}% ${(head * 100).toFixed(2)}%`
+      });
+      if (storyTrackDashedEl) gsap.set(storyTrackDashedEl, { opacity: 0 });
+      if (storyTrailMaskEl) gsap.set(storyTrailMaskEl, { drawSVG: '0% 0%' });
+      return;
+    }
+
+    if (storiesSWrapEl) {
+      gsap.set(storiesSWrapEl, { opacity: 0 });
+    }
+    if (isFirstSeg && sBridgeMaskPathEl) {
+      gsap.set(sBridgeMaskPathEl, {
+        drawSVG: `${bridgeHeadPct.toFixed(2)}% ${bridgeHeadPct.toFixed(2)}%`
+      });
+    }
+
+    const traveled = Math.max(0, head - segStart);
     const solidStart = traveled <= solidLen ? segStart : head - solidLen;
 
     gsap.set(storyTrackEl, {
@@ -614,26 +691,46 @@ if (storyTrackEl && storyPlaneEl) {
     }
   };
 
-  let prevP = planeSpawnP;
+  // Terbang langsung mulai dari ujung extendedHeadCurve (618.0104, 423.723) sambil membuka sayap
+  let prevP = p_ov;
   checkpointProgress.forEach((nextP, idx) => {
     const cp = checkpoints[idx];
     const mainFrameSelector = `#story-cluster-${idx + 1} .story-frame-main`;
     const segOrigin = prevP;
     const segStart = idx === 0 ? 0 : segOrigin;
     const segLen = Math.max(0.001, nextP - segOrigin);
+    const flightDur = idx === 0 ? 0.64 : 1.25;
     const powerExp = idx % 2 === 0 ? 2.2 : 2.6;
     const flightProxy = { t: 0 };
+
+    if (idx === 0) {
+      storiesTl.fromTo(storyPlaneEl,
+        { attr: { d: centerSeedData }, strokeWidth: 2.5 },
+        {
+          morphSVG: { shape: planePathData, precompile: planeEmergePair },
+          strokeWidth: 3.5,
+          duration: 0.28,
+          ease: 'power2.out',
+          immediateRender: false
+        },
+        1.23
+      );
+    }
 
     storiesTl
       .to(flightProxy, {
         t: 1,
-        duration: 1.25,
+        duration: flightDur,
         ease: 'none',
         onUpdate: () => {
           const curP = segOrigin + segLen * flightProxy.t;
-          syncTrailWindow(curP, segStart, flightProxy.t, powerExp);
+          if (idx === 0) {
+            const showPlane = flightProxy.t > 0.01 && curP >= p_ov + 0.0005;
+            gsap.set(storyPlaneEl, { opacity: showPlane ? 1 : 0 });
+          }
+          syncTrailWindow(curP, segStart, flightProxy.t, powerExp, idx === 0);
         }
-      })
+      }, idx === 0 ? 1.22 : undefined)
       .to(storyPlaneEl, {
         motionPath: {
           path: storyTrackEl,
@@ -643,14 +740,14 @@ if (storyTrackEl && storyPlaneEl) {
           start: segOrigin,
           end: nextP
         },
-        duration: 1.25,
+        duration: flightDur,
         ease: 'none'
       }, '<');
 
     if (svgEl) {
       storiesTl.to(svgEl, {
         y: () => getStageY(cp.y),
-        duration: 1.25,
+        duration: flightDur,
         ease: 'none'
       }, '<');
     }
@@ -689,13 +786,18 @@ if (storyTrackEl && storyPlaneEl) {
           }
         }
       }, '<')
-      .to(storyPlaneEl, {
-        morphSVG: frameCenterData,
-        duration: 0.6,
-        ease: 'power2.inOut',
-        onComplete: () => toggleClusterExtras(idx, true),
-        onReverseComplete: () => toggleClusterExtras(idx, false)
-      }, '<');
+      .fromTo(storyPlaneEl,
+        { attr: { d: planePathData } },
+        {
+          morphSVG: { shape: frameCenterData, precompile: planeToFramePair },
+          duration: 0.6,
+          ease: 'power2.inOut',
+          immediateRender: false,
+          onComplete: () => toggleClusterExtras(idx, true),
+          onReverseComplete: () => toggleClusterExtras(idx, false)
+        },
+        '<'
+      );
 
     storiesTl
       .set(mainFrameSelector, { opacity: 1 })
@@ -707,7 +809,7 @@ if (storyTrackEl && storyPlaneEl) {
       const outP = Math.min(1, nextP + 0.018);
       storiesTl
         .set(storyPlaneEl, {
-          morphSVG: planePathData,
+          attr: { d: planePathData },
           scale: 0.22,
           opacity: 0
         })
@@ -778,7 +880,14 @@ onUnmounted(() => {
         @click="toggleMusicPopover"
       >
         <span v-if="currentTrack && isPlaying" class="nav-disc-wrap" aria-hidden="true">
-          <img :src="currentTrack.cover" alt="" class="nav-disc-img" />
+          <img v-if="currentTrack.cover" :src="currentTrack.cover" alt="" class="nav-disc-img" />
+          <span v-else class="nav-disc-fallback">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M6.5 11.75V4.2L13 3V10.55" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="4.75" cy="11.75" r="1.75" stroke="currentColor" stroke-width="1.5"/>
+              <circle cx="11.25" cy="10.55" r="1.75" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+          </span>
         </span>
         <svg v-else width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M4.5 3.2L13 8L4.5 12.8V3.2Z" fill="currentColor"/>
@@ -848,7 +957,12 @@ onUnmounted(() => {
                 'is-spinning': currentTrackId === track.id && isPlaying
               }"
             >
-              <img :src="track.cover" :alt="track.title" />
+              <img v-if="track.cover" :src="track.cover" :alt="track.title" />
+              <svg v-else class="track-cover-fallback" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M6.5 11.75V4.2L13 3V10.55" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="4.75" cy="11.75" r="1.75" stroke="currentColor" stroke-width="1.5"/>
+                <circle cx="11.25" cy="10.55" r="1.75" stroke="currentColor" stroke-width="1.5"/>
+              </svg>
             </div>
 
             <div class="track-meta">
@@ -973,12 +1087,12 @@ onUnmounted(() => {
   <div class="stories-stage">
     <svg class="stories-svg" viewBox="0 0 1200 3260" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet">
       <defs>
-        <!-- Mask DrawSVG untuk jejak putus-putus di belakang bagian solid pesawat -->
+        <!-- Mask DrawSVG untuk jejak putus-putus di belakang bagian solid pesawat (mulai tepat di ujung trackHeadCurve 759,372) -->
         <mask id="trailDashMask">
           <path
             id="storiesTrailMaskPath"
-            d="M 918,272
-               C 810,375 560,460 320,480
+            d="M 759,372
+               C 636,427 476,467 320,480
                C 230,486 260,700 880,900
                C 960,945 940,1130 320,1320
                C 230,1360 260,1550 880,1740
@@ -991,13 +1105,24 @@ onUnmounted(() => {
             stroke-linejoin="round"
           />
         </mask>
+        <mask id="sBridgeConsumeMask">
+          <rect id="sMaskPreRect" x="580" y="180" width="400" height="270" fill="#fff" />
+          <path
+            id="sBridgeMaskPath"
+            d="M 918,272 C 880,308 825,342 759,372 C 715.95,391.25 668.3675,408.6625 618.0104,423.723"
+            stroke="#fff"
+            stroke-width="10"
+            stroke-linecap="butt"
+            stroke-linejoin="round"
+          />
+        </mask>
       </defs>
 
       <!-- Jejak ekor putus-putus yang memudar hilang mengikuti arah gerak pesawat -->
       <path
         id="storiesTrackDashed"
-        d="M 918,272
-           C 810,375 560,460 320,480
+        d="M 759,372
+           C 636,427 476,467 320,480
            C 230,486 260,700 880,900
            C 960,945 940,1130 320,1320
            C 230,1360 260,1550 880,1740
@@ -1015,8 +1140,8 @@ onUnmounted(() => {
       <!-- Track tipis solid di bagian depan tepat di belakang pesawat -->
       <path
         id="storiesTrack"
-        d="M 918,272
-           C 810,375 560,460 320,480
+        d="M 759,372
+           C 636,427 476,467 320,480
            C 230,486 260,700 880,900
            C 960,945 940,1130 320,1320
            C 230,1360 260,1550 880,1740
@@ -1029,22 +1154,56 @@ onUnmounted(() => {
         stroke-linejoin="round"
       />
 
-      <!-- Judul OUR STORIES memakai font ELCIONE (Bagel Fat One); S terakhir adalah path vektor asli Bagel Fat One agar 1 wujud menyatu untuk MorphSVG -->
-      <g id="storiesTitleGroup" text-anchor="middle" font-family="'Bagel Fat One', sans-serif" font-size="108" stroke="#2b2620" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-        <text class="story-letter" x="235" y="290">O</text>
-        <text class="story-letter" x="315" y="290">U</text>
-        <text class="story-letter" x="392" y="290">R</text>
-        <text class="story-letter" x="498" y="290">S</text>
-        <text class="story-letter" x="568" y="290">T</text>
-        <text class="story-letter" x="645" y="290">O</text>
-        <text class="story-letter" x="724" y="290">R</text>
-        <text class="story-letter" x="780" y="290">I</text>
-        <text class="story-letter" x="836" y="290">E</text>
-        <path
-          id="storyMorphBridge"
-          class="story-letter"
-          d="M909.94 290.32Q903.90 290.32 897.79 289.08Q891.69 287.84 886.56 285.41Q881.43 282.98 878.30 279.47Q875.17 275.96 875.17 271.32Q875.17 265.38 878.95 261.81Q882.73 258.25 887.80 258.46Q891.80 258.57 895.80 260.14Q899.79 261.70 903.95 263.22Q908.11 264.73 912.32 264.73Q916.53 264.73 918.15 263.65Q919.77 262.57 919.77 260.73Q919.77 258.57 917.50 257.17Q915.24 255.76 911.78 255.01L906.49 253.71Q898.28 251.77 891.80 249.34Q885.32 246.91 881.59 242.86Q877.87 238.81 877.87 232Q877.87 224.55 881.97 219.85Q886.08 215.16 893.10 213Q900.12 210.84 908.76 210.84Q917.61 210.84 924.31 212.67Q931 214.51 934.73 217.96Q938.46 221.42 938.46 226.39Q938.46 231.68 935.59 234.65Q932.73 237.62 927.98 237.62Q924.85 237.62 921.45 236.54Q918.04 235.46 914.32 234.43Q910.59 233.41 906.38 233.41Q902.60 233.41 900.66 234.54Q898.71 235.68 898.71 237.51Q898.71 239.78 901.30 240.86Q903.90 241.94 909.84 243.45L915.88 244.86Q923.34 246.69 928.95 249.28Q934.57 251.88 937.70 256.09Q940.83 260.30 940.83 267.10Q940.83 275.31 936.94 280.44Q933.06 285.57 926.14 287.95Q919.23 290.32 909.94 290.32Z"
-        />
+      <!-- Judul OUR STORIES memakai vektor asli Bagel Fat One; intro menggambar outline+fill, exit memutus outline sisi kiri ke kanan 2 arah lalu S terbuka & merentang ke jalur pesawat -->
+      <g id="storiesTitleGroup" stroke="#2b2620" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <g class="story-intro-wrap">
+          <path
+            v-for="(item, li) in storyLeadLetters"
+            :key="'if-' + li"
+            class="story-intro-fill"
+            :d="item.fillD"
+            fill="#2b2620"
+            fill-rule="evenodd"
+            stroke="none"
+          />
+          <path class="story-intro-fill" :d="storyFinalS.fillD" fill="#2b2620" stroke="none" />
+          <path
+            v-for="(item, li) in storyLeadLetters"
+            :key="'is-' + li"
+            class="story-intro-stroke"
+            :d="item.fillD"
+            fill="none"
+          />
+          <path class="story-intro-stroke" :d="storyFinalS.fillD" fill="none" />
+        </g>
+
+        <g class="story-exit-wrap">
+          <path
+            v-for="(item, li) in storyLeadLetters"
+            :key="'ef-' + li"
+            class="story-exit-fill"
+            :d="item.fillD"
+            fill="#2b2620"
+            fill-rule="evenodd"
+            stroke="none"
+          />
+          <path class="story-exit-fill" :d="storyFinalS.fillD" fill="#2b2620" stroke="none" />
+          <g v-for="(item, li) in storyLeadLetters" :key="'el-' + li" class="story-exit-letter">
+            <path
+              v-for="(b, bi) in item.branches"
+              :key="'eb-' + li + '-' + bi"
+              class="story-exit-branch"
+              :d="b"
+              fill="none"
+            />
+          </g>
+          <path id="sEraseTop" :d="storyFinalS.eraseTop" fill="none" />
+          <path id="sEraseMid" :d="storyFinalS.eraseMid" fill="none" />
+          <path id="sEraseBot" :d="storyFinalS.eraseBot" fill="none" />
+          <g id="storiesSWrap" mask="url(#sBridgeConsumeMask)">
+            <path id="storyMorphBridge" :d="storyFinalS.morphOpen" fill="none" />
+          </g>
+        </g>
       </g>
 
       <!-- 7 Checkpoint masing-masing berisi tepat 3 frame foto kosong tumpang tindih; frame utama di lapisan tengah (kotak kanan dinaikkan) -->
@@ -1135,6 +1294,7 @@ onUnmounted(() => {
 #island .island-play-btn.is-playing{background:transparent;padding:0;overflow:hidden}
 .nav-disc-wrap{position:relative;width:34px;height:34px;border-radius:50%;display:block;animation:vinylSpin 6s linear infinite}
 .nav-disc-img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;border:1.5px solid #2b2620}
+.nav-disc-fallback{width:100%;height:100%;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#2b2620;color:#fdfaf3;border:1.5px solid #2b2620}
 .nav-disc-hole{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:8px;height:8px;border-radius:50%;background:#fdfaf3;border:1.5px solid #2b2620}
 
 .music-popover{position:absolute;top:calc(100% + 14px);right:0;width:min(380px,90vw);padding:14px;border-radius:20px;background:rgba(255,255,255,.97);backdrop-filter:blur(18px);color:#2b2620;border:1px solid rgba(43,38,32,.08);box-shadow:0 20px 44px rgba(43,38,32,.18);transform-origin:top right;opacity:0;transform:translate3d(0,-10px,0) scale(.62);pointer-events:none;transition:opacity .28s cubic-bezier(.22,1,.36,1),transform .34s cubic-bezier(.22,1,.36,1)}
@@ -1161,10 +1321,11 @@ onUnmounted(() => {
 .music-list::-webkit-scrollbar-button:single-button:vertical:increment{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M4 6.5L.8 2h6.4L4 6.5z' fill='%236b6052'/%3E%3C/svg%3E")}
 .music-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:#fff;border:1px solid rgba(43,38,32,.08);box-shadow:0 4px 10px rgba(43,38,32,.08),0 2px 0 rgba(43,38,32,.06),inset 0 1px 0 rgba(255,255,255,.95);transition:transform .2s ease,box-shadow .2s ease}
 .music-item:hover,.music-item.is-active{background:#fff;transform:translateY(-1px);box-shadow:0 7px 16px rgba(43,38,32,.12),0 2px 0 rgba(43,38,32,.08),inset 0 1px 0 #fff}
-.track-cover{position:relative;width:40px;height:40px;flex-shrink:0;border-radius:6px;overflow:hidden;border:1px solid rgba(43,38,32,.1);transition:border-radius .4s cubic-bezier(.22,1,.36,1)}
+.track-cover{position:relative;width:40px;height:40px;flex-shrink:0;border-radius:6px;overflow:hidden;border:1px solid rgba(43,38,32,.1);display:flex;align-items:center;justify-content:center;background:#f7f2e9;color:#2b2620;transition:border-radius .4s cubic-bezier(.22,1,.36,1)}
 .track-cover.is-circle{border-radius:50%}
 .track-cover.is-spinning{animation:vinylSpin 7s linear infinite}
 .track-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.track-cover-fallback{display:block;flex-shrink:0}
 .cover-hole{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:9px;height:9px;border-radius:50%;background:#fff;border:1.5px solid #2b2620}
 .track-meta{flex:1;min-width:0;text-align:left}
 .track-title{font-size:12px;font-weight:700;color:#2b2620;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
