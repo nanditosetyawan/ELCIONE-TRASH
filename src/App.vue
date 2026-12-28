@@ -237,8 +237,23 @@ const scrollToStories = () => {
   }
 }
 
+// Patokan viewport CSS asli laptop desain (1900x914 fisik @ 125% Windows DPI = 1520x731 CSS px, rasio 2.08:1)
+const REF_STAGE_W = 1520
+const REF_STAGE_H = 731
+const getViewportWidth = () => document.documentElement.clientWidth || window.innerWidth
+const getUiScale = () => Math.min(getViewportWidth() / REF_STAGE_W, window.innerHeight / REF_STAGE_H)
+
 onMounted(() => {
   window.addEventListener('keydown', handleKeyDown)
+  let removeRefreshInitListener: (() => void) | null = null
+  const syncRootViewportVars = () => {
+    const vw = getViewportWidth()
+    const vh = window.innerHeight
+    const rootStyle = document.documentElement.style
+    rootStyle.setProperty('--vw', `${vw}px`)
+    rootStyle.setProperty('--vh', `${vh}px`)
+  }
+  syncRootViewportVars()
   ctx = gsap.context(() => {
 
 // ScrollSmoother: transisi main ke bab 2 mulus berlapis parallax
@@ -253,28 +268,28 @@ smoother = ScrollSmoother.create({
 gsap.set('#hero .hero-copy',{transformOrigin:'50% 0%',force3D:true});
 gsap.to('#hero .hero-copy',{opacity:0,scale:.48,ease:'none',force3D:true,
   scrollTrigger:{trigger:'#hero',start:'top top',end:'bottom top',scrub:true}});
-gsap.to('#hero .scroll',{opacity:0,y:-60,ease:'none',
-  scrollTrigger:{trigger:'#hero',start:'top top',end:'bottom top',scrub:true}});
+gsap.to('#hero .scroll',{opacity:0,y:()=>-60*getUiScale(),ease:'none',
+  scrollTrigger:{trigger:'#hero',start:'top top',end:'bottom top',scrub:true,invalidateOnRefresh:true}});
 ScrollTrigger.create({trigger:'#hero',start:'top top',end:'+=100%',pin:true,pinSpacing:false});
 gsap.fromTo('#bab2',{yPercent:0},{yPercent:0,ease:'none'});
 // bab 2: judul "Pictures" muncul smooth di tengah saat halaman kosong, jeda dulu, lalu memudar & mengecil cepat di tempat sambil foto masuk 1 per 1
 gsap.set('.title2-wrap', { xPercent: -50, yPercent: -50 });
 gsap.fromTo('.title2-wrap',
-  { opacity: 0, scale: .82, y: 40, filter: 'blur(10px)' },
+  { opacity: 0, scale: .82, y: () => 40 * getUiScale(), filter: 'blur(10px)' },
   { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)', ease: 'power2.out',
-    scrollTrigger: { trigger: '#bab2', start: 'top 80%', end: 'top 10%', scrub: 1 } }
+    scrollTrigger: { trigger: '#bab2', start: 'top 80%', end: 'top 10%', scrub: 1, invalidateOnRefresh: true } }
 );
 const order=[1,2,3,4,5,6,8],tilts: Record<number, number> = {1:0,2:-1,3:1,4:0,5:0,6:0,8:0};
 const enterFrom: Record<number, gsap.TweenVars> = {
-  1: { opacity:0, y:-70, scale:.72, filter:'blur(12px)' },
-  2: { opacity:0, x:-140, y:30, rotate:-6, scale:.85, filter:'blur(12px)' },
-  3: { opacity:0, x:140, y:30, rotate:6, scale:.85, filter:'blur(12px)' },
-  4: { opacity:0, y:130, scale:.78, filter:'blur(12px)' },
-  5: { opacity:0, x:90, y:50, scale:.55, rotate:5, filter:'blur(12px)' },
-  6: { opacity:0, x:-100, y:100, scale:.75, rotate:-4, filter:'blur(12px)' },
-  8: { opacity:0, scale:.55, y:40, filter:'blur(16px)' }
+  1: { opacity:0, y:()=>-70*getUiScale(), scale:.72, filter:'blur(12px)' },
+  2: { opacity:0, x:()=>-140*getUiScale(), y:()=>30*getUiScale(), rotate:-6, scale:.85, filter:'blur(12px)' },
+  3: { opacity:0, x:()=>140*getUiScale(), y:()=>30*getUiScale(), rotate:6, scale:.85, filter:'blur(12px)' },
+  4: { opacity:0, y:()=>130*getUiScale(), scale:.78, filter:'blur(12px)' },
+  5: { opacity:0, x:()=>90*getUiScale(), y:()=>50*getUiScale(), scale:.55, rotate:5, filter:'blur(12px)' },
+  6: { opacity:0, x:()=>-100*getUiScale(), y:()=>100*getUiScale(), scale:.75, rotate:-4, filter:'blur(12px)' },
+  8: { opacity:0, scale:.55, y:()=>40*getUiScale(), filter:'blur(16px)' }
 };
-const tl2=gsap.timeline({scrollTrigger:{trigger:'#bab2',start:'top top',end:'+=460%',scrub:1,pin:true}});
+const tl2=gsap.timeline({scrollTrigger:{trigger:'#bab2',start:'top top',end:'+=460%',scrub:1,pin:true,invalidateOnRefresh:true}});
 tl2.to({},{duration:.8});
 tl2.to('#title2',{opacity:0,scale:.6,filter:'blur(14px)',duration:1.4,ease:'power3.in',immediateRender:false});
 tl2.to({},{duration:.6});
@@ -283,7 +298,7 @@ order.forEach((n, idx)=>{
   tl2.fromTo('#p'+n, enterFrom[n],
     {opacity:1,x:0,y:0,scale:1,rotate:tilts[n],filter:'blur(0px)',duration:1,ease:'power3.out'});
   if (idx === order.length - 1) {
-    tl2.fromTo('.speaker-icon',{opacity:0,y:24},{opacity:1,y:0,duration:.9,ease:'power3.out'},'<');
+    tl2.fromTo('.speaker-icon',{opacity:0,y:()=>24*getUiScale()},{opacity:1,y:0,duration:.9,ease:'power3.out'},'<');
     tl2.to('.bab2 .stamp',{opacity:1,duration:.1,
       onStart:()=>{ gsap.fromTo('.bab2 .stamp .ch',{opacity:0},{opacity:1,stagger:.03,duration:.02,ease:'none',overwrite:true}) },
       onReverseComplete:()=>{ gsap.set('.bab2 .stamp .ch',{opacity:0}) }
@@ -305,12 +320,12 @@ const exitRolls: Array<{ sel: string; x: number; y: number; rot: number }> = [
 ];
 exitRolls.forEach(({ sel, x, y, rot }) => {
   gsap.to(sel, {
-    x,
-    y,
+    x: () => x * getUiScale(),
+    y: () => y * getUiScale(),
     rotation: rot,
     opacity: 0,
     ease: 'none',
-    scrollTrigger: { trigger: '#bab3', start: 'top 95%', end: 'top 20%', scrub: true }
+    scrollTrigger: { trigger: '#bab3', start: 'top 95%', end: 'top 20%', scrub: true, invalidateOnRefresh: true }
   });
 });
 gsap.fromTo('body, #smooth-wrapper, #bab2',{backgroundColor:'#f7f2e9'},{backgroundColor:'#17140f',ease:'none',
@@ -354,9 +369,9 @@ if (track) {
     }});
 
   gsap.fromTo('#bab3 .card-enter',
-    { y: 80, scale: .92, opacity: 0 },
+    { y: () => 80 * getUiScale(), scale: .92, opacity: 0 },
     { y: 0, scale: 1, opacity: 1, stagger: .06, ease: 'none', force3D: true,
-      scrollTrigger: { trigger: '#bab3', start: 'top 90%', end: 'top 25%', scrub: true } }
+      scrollTrigger: { trigger: '#bab3', start: 'top 90%', end: 'top 25%', scrub: true, invalidateOnRefresh: true } }
   );
 
   // Hover 60fps GSAP: efek suram + zoom dulu, lalu berputar 3D campuran kanan/kiri/sudut ke sisi belakang polosan putih
@@ -464,7 +479,7 @@ if (track) {
     gsap.fromTo(exitEl,
       { y: 0, opacity: 1 },
       {
-        y: cardExitOffsets[idx] ?? -270,
+        y: () => (cardExitOffsets[idx] ?? -270) * getUiScale(),
         opacity: 0,
         ease: 'none',
         force3D: true,
@@ -474,7 +489,8 @@ if (track) {
           start: 'top 95%',
           endTrigger: '.stories-stage',
           end: 'top 15%',
-          scrub: true
+          scrub: true,
+          invalidateOnRefresh: true
         }
       }
     );
@@ -496,7 +512,7 @@ if (track) {
     gsap.fromTo(bab3Stamp,
       { y: 0, opacity: 1 },
       {
-        y: -320,
+        y: () => -320 * getUiScale(),
         opacity: 0,
         ease: 'none',
         force3D: true,
@@ -506,7 +522,8 @@ if (track) {
           start: 'top 95%',
           endTrigger: '.stories-stage',
           end: 'top 15%',
-          scrub: true
+          scrub: true,
+          invalidateOnRefresh: true
         }
       }
     );
@@ -517,8 +534,8 @@ if (track) {
 // bab 4 stacked cards, kartu video menumpuk dan yang lama mengecil
 document.querySelectorAll('.vcard').forEach((card,i,cards)=>{
   if(i===cards.length-1)return;
-  gsap.to(card,{scale:.92,rotate:-1.5,y:-14,filter:'brightness(.75)',ease:'none',
-    scrollTrigger:{trigger:cards[i+1],start:'top bottom',end:'top top+=120',scrub:true}});
+  gsap.to(card,{scale:.92,rotate:-1.5,y:()=>-14*getUiScale(),filter:'brightness(.75)',ease:'none',
+    scrollTrigger:{trigger:cards[i+1],start:'top bottom',end:'top top+=120',scrub:true,invalidateOnRefresh:true}});
 });
 
 // bab OUR STORIES: DrawSVG tulisan tangan -> S morph jadi pesawat kertas -> MotionPath + DrawSVG track + MorphSVG 7 checkpoint
@@ -628,6 +645,7 @@ if (storyTrackEl && storyPlaneEl) {
   if (storyTrackDashedEl) gsap.set(storyTrackDashedEl, { opacity: 0 });
   if (storyTrailMaskEl) gsap.set(storyTrailMaskEl, { drawSVG: '0% 0%' });
   const clusterBundles = storyClusterList.map((cl) => {
+    const exitGroup = document.querySelector(`#story-cluster-${cl.clusterId} .story-cluster-exit`) as SVGGElement | null;
     const groups = Array.from(document.querySelectorAll(`#story-cluster-${cl.clusterId} .c-pigura-group`)) as SVGGElement[];
     const items = cl.piguras.map((pig, pi) => {
       const group = groups[pi];
@@ -638,13 +656,14 @@ if (storyTrackEl && storyPlaneEl) {
       const itemPairs = pig.items.map((item) => MorphSVGPlugin.normalizeStrings(item.seedD, item.targetD, { shapeIndex: 0 }));
       return { group, baseEl, edgeEl, detailEls, pig, basePair, itemPairs };
     });
+    if (exitGroup) gsap.set(exitGroup, { x: 0, y: 0, opacity: 1 });
     gsap.set(groups, { opacity: 0 });
     items.forEach(({ baseEl, edgeEl, detailEls, pig }) => {
       if (baseEl) gsap.set(baseEl, { attr: { d: planePathData }, stroke: '#2b2620', fill: '#f7f2e9', strokeWidth: 3.5, strokeOpacity: 1 });
       if (edgeEl) gsap.set(edgeEl, { opacity: 0 });
       detailEls.forEach((el, i) => gsap.set(el, { attr: { d: pig.items[i].seedD }, opacity: 0 }));
     });
-    return { groups, items };
+    return { exitGroup, groups, items };
   });
   gsap.set(storyPlaneEl, {
     attr: { d: centerSeedData },
@@ -661,57 +680,121 @@ if (storyTrackEl && storyPlaneEl) {
     }
   });
 
-  const stageEl = document.querySelector('.stories-stage') as HTMLElement | null;
+  const storiesViewportEl = document.querySelector('.stories-viewport') as HTMLElement | null;
+  const storiesDecorClipEl = document.querySelector('.stories-decor-clip') as HTMLElement | null;
   const svgEl = document.querySelector('.stories-svg') as SVGSVGElement | null;
   const storyDecorEl = document.querySelector('.stories-decor') as HTMLElement | null;
   const storyKincirWrapEl = document.querySelector('.stories-kincir-wrap') as HTMLElement | null;
   const storyKincirSpinEl = document.querySelector('.stories-kincir-spin') as HTMLElement | null;
+  const storyKincirBlueWrapEl = document.querySelector('.stories-kincir-blue-wrap') as HTMLElement | null;
   const storyKincirBlueSpinEl = document.querySelector('.stories-kincir-blue-spin') as HTMLElement | null;
   const storyCaptionsEl = document.querySelector('.stories-captions') as HTMLElement | null;
   const reduceStoryMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const syncViewportLayout = () => {
+    syncRootViewportVars();
+    const isTall = window.innerHeight > REF_STAGE_H * getUiScale() + 4;
+    storiesViewportEl?.classList.toggle('is-tall-viewport', isTall);
+    storiesDecorClipEl?.classList.toggle('is-tall-viewport', isTall);
+  };
+  syncViewportLayout();
+  ScrollTrigger.addEventListener('refreshInit', syncViewportLayout);
+  removeRefreshInitListener = () => ScrollTrigger.removeEventListener('refreshInit', syncViewportLayout);
+
   if (storyDecorEl) {
     gsap.set(storyDecorEl, { y: 0, force3D: true });
   }
-  if (storyKincirWrapEl) {
-    gsap.set(storyKincirWrapEl, { opacity: 0, scale: reduceStoryMotion ? 1 : 0.92, transformOrigin: '50% 50%', force3D: true });
-  }
   if (storyKincirSpinEl) {
     gsap.set(storyKincirSpinEl, { transformOrigin: '50% 50%', rotation: 0, force3D: true });
-    gsap.to(storyKincirSpinEl, {
-      rotation: -360,
-      duration: 9,
-      ease: 'none',
-      repeat: -1,
-      force3D: true
-    });
   }
+  const redSpinTween = storyKincirSpinEl
+    ? gsap.to(storyKincirSpinEl, {
+        rotation: -360,
+        duration: 9,
+        ease: 'none',
+        repeat: -1,
+        paused: true,
+        force3D: true
+      })
+    : null;
   if (storyKincirBlueSpinEl) {
     gsap.set(storyKincirBlueSpinEl, { transformOrigin: '50% 50%', rotation: 0, force3D: true });
-    gsap.to(storyKincirBlueSpinEl, {
-      rotation: 360,
-      duration: 9,
-      ease: 'none',
-      repeat: -1,
-      force3D: true
-    });
   }
-  const storyCaptionMap = new Map<number, HTMLElement>();
+  const blueSpinTween = storyKincirBlueSpinEl
+    ? gsap.to(storyKincirBlueSpinEl, {
+        rotation: 360,
+        duration: 9,
+        ease: 'none',
+        repeat: -1,
+        paused: true,
+        force3D: true
+      })
+    : null;
+  const isPinwheelVisible = (wrapEl: HTMLElement | null): boolean => {
+    if (!wrapEl || !storiesDecorClipEl) return false;
+    const clipRect = storiesDecorClipEl.getBoundingClientRect();
+    const visTop = Math.max(0, clipRect.top);
+    const visBottom = Math.min(window.innerHeight, clipRect.bottom);
+    const visLeft = Math.max(0, clipRect.left);
+    const visRight = Math.min(window.innerWidth, clipRect.right);
+    if (visBottom <= visTop || visRight <= visLeft) return false;
+    const rect = wrapEl.getBoundingClientRect();
+    const padY = rect.height * 0.03;
+    return (
+      rect.bottom - padY > visTop &&
+      rect.top + padY < visBottom &&
+      rect.right > visLeft &&
+      rect.left < visRight
+    );
+  };
+  const syncKincirPlayback = () => {
+    if (reduceStoryMotion) {
+      if (redSpinTween && !redSpinTween.paused()) redSpinTween.pause();
+      if (blueSpinTween && !blueSpinTween.paused()) blueSpinTween.pause();
+      return;
+    }
+    if (redSpinTween) {
+      const visible = isPinwheelVisible(storyKincirWrapEl);
+      if (visible && redSpinTween.paused()) redSpinTween.play();
+      else if (!visible && !redSpinTween.paused()) redSpinTween.pause();
+    }
+    if (blueSpinTween) {
+      const visible = isPinwheelVisible(storyKincirBlueWrapEl);
+      if (visible && blueSpinTween.paused()) blueSpinTween.play();
+      else if (!visible && !blueSpinTween.paused()) blueSpinTween.pause();
+    }
+  };
+  const storyCaptionMap = new Map<number, { slot: HTMLElement; exitEl: HTMLElement | null; side: 'left' | 'right' }>();
+  const captionSideById = new Map(storyCaptions.map((c) => [c.clusterId, c.side] as const));
   if (storyCaptionsEl) {
     gsap.set(storyCaptionsEl, { y: 0, force3D: true });
     storyCaptionsEl.querySelectorAll<HTMLElement>('.story-caption-slot').forEach((el) => {
       const cid = Number(el.dataset.cluster);
+      const exitEl = el.querySelector<HTMLElement>('.story-caption-exit');
       if (!Number.isNaN(cid)) {
-        storyCaptionMap.set(cid, el);
+        storyCaptionMap.set(cid, { slot: el, exitEl, side: captionSideById.get(cid) ?? 'right' });
       }
-      gsap.set(el, { opacity: 0, y: reduceStoryMotion ? 0 : 12, force3D: true });
+      gsap.set(el, { opacity: 0, y: reduceStoryMotion ? 0 : 12 * getUiScale(), force3D: true });
+      if (exitEl) gsap.set(exitEl, { x: 0, y: 0, opacity: 1, force3D: true });
     });
   }
   const stageLayers = [svgEl, storyDecorEl, storyCaptionsEl].filter((el): el is SVGSVGElement | HTMLElement => el !== null);
   const getStageY = (svgY: number) => {
-    if (!stageEl) return 0;
-    const scale = stageEl.clientWidth / 1200;
-    return Math.min(0, -(svgY * scale - window.innerHeight * 0.48));
+    if (!storiesViewportEl) return 0;
+    const scale = storiesViewportEl.clientWidth / 1200;
+    return Math.min(0, -(svgY * scale - storiesViewportEl.clientHeight * 0.48));
   };
+
+  ScrollTrigger.create({
+    trigger: '#stories',
+    start: 'top bottom',
+    end: 'bottom top',
+    onUpdate: syncKincirPlayback,
+    onEnter: syncKincirPlayback,
+    onLeave: syncKincirPlayback,
+    onEnterBack: syncKincirPlayback,
+    onLeaveBack: syncKincirPlayback,
+    onRefresh: syncKincirPlayback
+  });
 
   // Disjoint introTl: draws and fills all 10 letters OUR STORIES by the exact pin start (.stories-stage top top)
   const introTl = gsap.timeline({
@@ -749,7 +832,13 @@ if (storyTrackEl && storyPlaneEl) {
       scrub: true,
       pin: true,
       anticipatePin: 1,
-      invalidateOnRefresh: true
+      invalidateOnRefresh: true,
+      onUpdate: syncKincirPlayback,
+      onEnter: syncKincirPlayback,
+      onLeave: syncKincirPlayback,
+      onEnterBack: syncKincirPlayback,
+      onLeaveBack: syncKincirPlayback,
+      onRefresh: syncKincirPlayback
     }
   });
 
@@ -957,19 +1046,45 @@ if (storyTrackEl && storyPlaneEl) {
       }, '<');
     }
 
-    if (idx === 2 && storyKincirWrapEl) {
-      storiesTl.fromTo(
-        storyKincirWrapEl,
-        { opacity: 0, scale: reduceStoryMotion ? 1 : 0.92 },
-        {
-          opacity: 1,
-          scale: 1,
-          duration: 0.65,
-          ease: 'power2.out',
-          immediateRender: false
-        },
-        segFlightStartT + 0.2
-      );
+    // Cross-parallax diagonal exit untuk cluster sebelumnya (1->2..6->7): sisi kiri terbang kiri-atas, sisi kanan terbang kanan-atas
+    if (idx >= 1) {
+      const prevIdx = idx - 1;
+      const prevCluster = storyClusterList[prevIdx];
+      const prevBundle = clusterBundles[prevIdx];
+      const exitDur = flightDur * 0.72;
+      if (prevBundle?.exitGroup && prevCluster) {
+        const frameDir = prevCluster.cx < 600 ? -1 : 1;
+        storiesTl.fromTo(
+          prevBundle.exitGroup,
+          { x: 0, y: 0, opacity: 1 },
+          {
+            x: reduceStoryMotion ? 0 : frameDir * 260,
+            y: reduceStoryMotion ? 0 : -340,
+            opacity: 0,
+            duration: exitDur,
+            ease: 'power1.in',
+            immediateRender: false
+          },
+          segFlightStartT
+        );
+      }
+      const prevCaption = prevCluster ? storyCaptionMap.get(prevCluster.clusterId) : undefined;
+      if (prevCaption?.exitEl) {
+        const capDir = prevCaption.side === 'left' ? -1 : 1;
+        storiesTl.fromTo(
+          prevCaption.exitEl,
+          { x: 0, y: 0, opacity: 1 },
+          {
+            x: () => (reduceStoryMotion ? 0 : capDir * 300 * getUiScale()),
+            y: () => (reduceStoryMotion ? 0 : -360 * getUiScale()),
+            opacity: 0,
+            duration: exitDur,
+            ease: 'power1.in',
+            immediateRender: false
+          },
+          segFlightStartT
+        );
+      }
     }
 
     // 2. Stop di checkpoint: garis solid dipecah bertahap jadi garis putus-putus sambil menghabiskan diri masuk ke pesawat yang morphing jadi pigura
@@ -1074,11 +1189,11 @@ if (storyTrackEl && storyPlaneEl) {
     });
 
     const framesDoneOffset = (Math.max(1, clusterBundle.items.length) - 1) * 0.025 + 0.71;
-    const captionEl = storyCaptionMap.get(storyClusterList[idx]?.clusterId ?? -1);
-    if (captionEl) {
+    const captionEntry = storyCaptionMap.get(storyClusterList[idx]?.clusterId ?? -1);
+    if (captionEntry) {
       storiesTl.fromTo(
-        captionEl,
-        { opacity: 0, y: reduceStoryMotion ? 0 : 12 },
+        captionEntry.slot,
+        { opacity: 0, y: () => (reduceStoryMotion ? 0 : 12 * getUiScale()) },
         {
           opacity: 1,
           y: 0,
@@ -1124,12 +1239,18 @@ if (storyTrackEl && storyPlaneEl) {
       prevP = nextP;
     }
   });
+
+  syncKincirPlayback();
 }
 // bab 5 DrawSVG garis menggambar menuju Our Member
 gsap.fromTo('#drawPath',{drawSVG:'0%'},{drawSVG:'100%',ease:'none',
   scrollTrigger:{trigger:'#bab5',start:'top 80%',end:'bottom 60%',scrub:1}});
 
-}) })
+})
+  hoverCleanups.push(() => {
+    removeRefreshInitListener?.()
+  })
+})
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown)
   hoverCleanups.splice(0).forEach((fn) => fn())
@@ -1330,6 +1451,7 @@ onUnmounted(() => {
 <div class="scroll"><span class="scroll-bob">Scroll<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11.293 17.707L7.293 13.707C6.902 13.317 6.902 12.683 7.293 12.293C7.683 11.902 8.317 11.902 8.707 12.293L11 14.586V7C11 6.448 11.448 6 12 6C12.552 6 13 6.448 13 7V14.586L15.293 12.293C15.683 11.902 16.317 11.902 16.707 12.293C17.098 12.683 17.098 13.317 16.707 13.707L12.707 17.707C12.317 18.098 11.683 18.098 11.293 17.707Z" fill="currentColor"/></svg></span></div>
 </section>
 <section class="bab2" id="bab2">
+<div class="bab2-viewport">
 <div class="bab2-inner">
 <div class="ph" id="p1"><div class="ph-roll"><img src="/foto-5.jpg"></div></div>
 <div class="ph" id="p2"><div class="ph-roll"><img src="/foto-3.jpg"></div></div>
@@ -1367,6 +1489,7 @@ onUnmounted(() => {
   </div>
 </div>
 </div>
+</div>
 </section>
 <section class="bab3" id="bab3"><div id="track">
 <div class="card c1"><div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip"><div class="card-face card-front"><img src="/foto-1.jpg"><div class="card-shade"></div></div><div class="card-face card-back"></div></div></div></div></div></div>
@@ -1379,6 +1502,35 @@ onUnmounted(() => {
 <section class="stories" id="stories">
   <h2 class="sr-only">Our Stories</h2>
   <div class="stories-stage">
+    <div class="stories-decor-clip" aria-hidden="true">
+      <div class="stories-decor">
+        <div class="stories-kincir-wrap">
+          <div class="stories-kincir-spin">
+            <img
+              class="stories-kincir"
+              src="/kincir-merah.svg"
+              alt=""
+              width="1000"
+              height="1000"
+              decoding="async"
+            />
+          </div>
+        </div>
+        <div class="stories-kincir-blue-wrap">
+          <div class="stories-kincir-blue-spin">
+            <img
+              class="stories-kincir-blue"
+              src="/kincir-biru.svg"
+              alt=""
+              width="1000"
+              height="1000"
+              decoding="async"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="stories-viewport">
     <svg class="stories-svg" viewBox="0 0 1200 3845" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
       <defs>
         <!-- Mask DrawSVG untuk jejak putus-putus di belakang bagian solid pesawat (mulai tepat di ujung trackHeadCurve 759,372) -->
@@ -1508,6 +1660,7 @@ onUnmounted(() => {
         class="story-frame-wrap"
         :transform="`translate(${cl.cx}, ${cl.cy})`"
       >
+        <g class="story-cluster-exit">
         <g v-for="p in cl.piguras" :key="p.id" class="c-pigura-group" :data-pigura="p.id">
           <path
             class="c-pigura-base"
@@ -1536,6 +1689,7 @@ onUnmounted(() => {
             stroke-width="0.9"
           />
         </g>
+        </g>
       </g>
 
       <!-- Pesawat kertas yang menyusuri track & berubah morph jadi frame kosong -->
@@ -1548,32 +1702,6 @@ onUnmounted(() => {
         stroke-linejoin="round"
       />
     </svg>
-    <div class="stories-decor" aria-hidden="true">
-      <div class="stories-kincir-wrap">
-        <div class="stories-kincir-spin">
-          <img
-            class="stories-kincir"
-            src="/kincir-merah.svg"
-            alt=""
-            width="1000"
-            height="1000"
-            decoding="async"
-          />
-        </div>
-      </div>
-      <div class="stories-kincir-blue-wrap">
-        <div class="stories-kincir-blue-spin">
-          <img
-            class="stories-kincir-blue"
-            src="/kincir-biru.svg"
-            alt=""
-            width="1000"
-            height="1000"
-            decoding="async"
-          />
-        </div>
-      </div>
-    </div>
     <ol class="stories-captions" aria-label="Our Stories chapters">
       <li
         v-for="cap in storyCaptions"
@@ -1587,6 +1715,7 @@ onUnmounted(() => {
           textAlign: cap.align
         }"
       >
+        <div class="story-caption-exit">
         <p class="story-caption">
           <span
             v-for="(line, li) in cap.lines"
@@ -1594,8 +1723,10 @@ onUnmounted(() => {
             class="story-caption-line"
           >{{ line }}<template v-if="li === 0">{{ ' ' }}</template></span>
         </p>
+        </div>
       </li>
     </ol>
+    </div>
   </div>
 </section>
 <section class="bab4" id="bab4"><div class="stack">
@@ -1605,7 +1736,7 @@ onUnmounted(() => {
 <div class="vcard"><video autoplay muted loop playsinline src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"></video><span>VIDEO 04</span></div>
 </div></section>
 <section class="bab5" id="bab5">
-<svg viewBox="0 0 1000 520" style="width:86vw"><path id="drawPath" d="M120,60 C60,300 420,420 560,240 C680,90 420,60 520,300 C600,480 900,420 940,140" fill="none" stroke="#35d461" stroke-width="5" stroke-linecap="round"/></svg>
+<svg viewBox="0 0 1000 520"><path id="drawPath" d="M120,60 C60,300 420,420 560,240 C680,90 420,60 520,300 C600,480 900,420 940,140" fill="none" stroke="#35d461" stroke-width="5" stroke-linecap="round"/></svg>
 <h2>Our Member</h2>
 </section>
 <section class="end">ELCIONE</section>
@@ -1615,70 +1746,85 @@ onUnmounted(() => {
 <style>
 @font-face { font-family:'Bagel Fat One'; src:url('/BagelFatOne-Regular.ttf'); font-weight:400; }
 
+/* Keamanan viewport desktop (patokan 1520x731 CSS px = 1900x914 fisik @ 125% DPI, wajib untuk semua section saat ini & pengembangan selanjutnya) */
+:root{
+  --ref-w:1520;
+  --ref-h:731;
+  --vw:100vw;
+  --vh:100vh;
+  --u:min(calc(var(--vw) / 1520), calc(var(--vh) / 731));
+  --stage-w:calc(1520 * var(--u));
+  --stage-h:calc(731 * var(--u));
+}
+
 *{margin:0;box-sizing:border-box}body{background:#f7f2e9;color:#2b2620;font-family:'Space Mono',monospace;overflow-x:hidden}
-#island{position:fixed;top:0;left:50%;transform:translate3d(-50%,0,0);width:100vw;z-index:90;display:flex;justify-content:space-between;align-items:center;padding:28px 44px;border-radius:0;background:transparent;backdrop-filter:blur(0px) saturate(1);border:1px solid transparent;box-shadow:none;color:#fff;font-size:17px;white-space:nowrap;transition:top .55s cubic-bezier(.22,1,.36,1),width .55s cubic-bezier(.22,1,.36,1),padding .55s cubic-bezier(.22,1,.36,1),border-radius .55s cubic-bezier(.22,1,.36,1),background .55s cubic-bezier(.22,1,.36,1),backdrop-filter .55s cubic-bezier(.22,1,.36,1),border-color .55s cubic-bezier(.22,1,.36,1),box-shadow .55s cubic-bezier(.22,1,.36,1),color .45s ease,transform .45s cubic-bezier(.22,1,.36,1),opacity .4s ease}
-#island.is-island{top:22px;width:min(820px,92vw);padding:12px 26px 12px 34px;border-radius:999px;background:rgba(255,255,255,.72);backdrop-filter:blur(20px) saturate(1.6);border-color:rgba(255,255,255,.85);box-shadow:0 14px 36px rgba(43,38,32,.14);color:#2b2620}
+#island{position:fixed;top:0;left:calc(var(--vw) / 2);transform:translate3d(-50%,0,0);width:var(--vw);z-index:90;display:flex;justify-content:space-between;align-items:center;padding:max(18px,calc(28 * var(--u))) max(26px,calc(44 * var(--u)));border-radius:0;background:transparent;backdrop-filter:blur(0px) saturate(1);border:1px solid transparent;box-shadow:none;color:#fff;font-size:max(13px,calc(17 * var(--u)));white-space:nowrap;transition:top .55s cubic-bezier(.22,1,.36,1),width .55s cubic-bezier(.22,1,.36,1),padding .55s cubic-bezier(.22,1,.36,1),border-radius .55s cubic-bezier(.22,1,.36,1),background .55s cubic-bezier(.22,1,.36,1),backdrop-filter .55s cubic-bezier(.22,1,.36,1),border-color .55s cubic-bezier(.22,1,.36,1),box-shadow .55s cubic-bezier(.22,1,.36,1),color .45s ease,transform .45s cubic-bezier(.22,1,.36,1),opacity .4s ease}
+#island.is-island{top:max(14px,calc(22 * var(--u)));width:min(max(620px,calc(820 * var(--u))),calc(0.92 * var(--vw)));padding:max(9px,calc(12 * var(--u))) max(18px,calc(26 * var(--u))) max(9px,calc(12 * var(--u))) max(24px,calc(34 * var(--u)));border-radius:999px;background:rgba(255,255,255,.72);backdrop-filter:blur(20px) saturate(1.6);border-color:rgba(255,255,255,.85);box-shadow:0 calc(14 * var(--u)) calc(36 * var(--u)) rgba(43,38,32,.14);color:#2b2620}
 #island.is-hidden{transform:translate3d(-50%,-140%,0);opacity:0;pointer-events:none}
 #island button{font-family:inherit;color:inherit;background:none;border:none;padding:0;cursor:pointer}
 #island button:focus-visible,#island input:focus-visible{outline:none}
-#island .nav-links button:focus-visible{text-decoration:underline;text-underline-offset:6px}
-#island .nav-brand{font-family:'Bagel Fat One';font-size:30px;font-weight:400;line-height:1;transition:font-size .55s cubic-bezier(.22,1,.36,1)}
-#island.is-island .nav-brand{font-size:26px}
+#island .nav-links button:focus-visible{text-decoration:underline;text-underline-offset:calc(6 * var(--u))}
+#island .nav-brand{font-family:'Bagel Fat One';font-size:max(22px,calc(30 * var(--u)));font-weight:400;line-height:1;transition:font-size .55s cubic-bezier(.22,1,.36,1)}
+#island.is-island .nav-brand{font-size:max(20px,calc(26 * var(--u)))}
 #island .nav-right{display:flex;align-items:center;justify-content:flex-end}
-#island .nav-links{display:flex;gap:36px;align-items:center;transition:gap .55s cubic-bezier(.22,1,.36,1)}
-#island.is-island .nav-links{gap:28px}
-#island .nav-links button{font-size:17px;transition:opacity .2s ease}
+#island .nav-links{display:flex;gap:max(20px,calc(36 * var(--u)));align-items:center;transition:gap .55s cubic-bezier(.22,1,.36,1)}
+#island.is-island .nav-links{gap:max(18px,calc(28 * var(--u)))}
+#island .nav-links button{font-size:max(13px,calc(17 * var(--u)));transition:opacity .2s ease}
 #island .nav-links button:hover{opacity:.68}
 
 .music-anchor{position:relative;display:flex;align-items:center;max-width:0;opacity:0;margin-left:0;transform:scale(.6);pointer-events:none;transition:max-width .5s cubic-bezier(.22,1,.36,1),opacity .4s ease,margin-left .5s cubic-bezier(.22,1,.36,1),transform .5s cubic-bezier(.22,1,.36,1)}
-.music-anchor.is-visible{max-width:48px;opacity:1;margin-left:18px;transform:scale(1);pointer-events:auto}
-#island .island-play-btn{width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#2b2620;color:#fdfaf3;box-shadow:0 4px 12px rgba(43,38,32,.18);transition:transform .25s cubic-bezier(.22,1,.36,1),background .25s ease}
+.music-anchor.is-visible{max-width:max(42px,calc(48 * var(--u)));opacity:1;margin-left:max(12px,calc(18 * var(--u)));transform:scale(1);pointer-events:auto}
+#island .island-play-btn{width:max(30px,calc(34 * var(--u)));height:max(30px,calc(34 * var(--u)));border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#2b2620;color:#fdfaf3;box-shadow:0 calc(4 * var(--u)) calc(12 * var(--u)) rgba(43,38,32,.18);transition:transform .25s cubic-bezier(.22,1,.36,1),background .25s ease}
+#island .island-play-btn svg{width:max(12px,calc(14 * var(--u)));height:max(12px,calc(14 * var(--u)))}
 #island .island-play-btn:hover{transform:scale(1.08)}
 #island .island-play-btn.is-playing{background:transparent;padding:0;overflow:hidden}
-.nav-disc-wrap{position:relative;width:34px;height:34px;border-radius:50%;display:block;animation:vinylSpin 6s linear infinite}
+.nav-disc-wrap{position:relative;width:max(30px,calc(34 * var(--u)));height:max(30px,calc(34 * var(--u)));border-radius:50%;display:block;animation:vinylSpin 6s linear infinite}
 .nav-disc-img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;border:1.5px solid #2b2620}
 .nav-disc-fallback{width:100%;height:100%;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#2b2620;color:#fdfaf3;border:1.5px solid #2b2620}
-.nav-disc-hole{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:8px;height:8px;border-radius:50%;background:#fdfaf3;border:1.5px solid #2b2620}
+.nav-disc-hole{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(7px,calc(8 * var(--u)));height:max(7px,calc(8 * var(--u)));border-radius:50%;background:#fdfaf3;border:1.5px solid #2b2620}
 
-.music-popover{position:absolute;top:calc(100% + 14px);right:0;width:min(380px,90vw);padding:14px;border-radius:20px;background:rgba(255,255,255,.97);backdrop-filter:blur(18px);color:#2b2620;border:1px solid rgba(43,38,32,.08);box-shadow:0 20px 44px rgba(43,38,32,.18);transform-origin:top right;opacity:0;transform:translate3d(0,-10px,0) scale(.62);pointer-events:none;transition:opacity .28s cubic-bezier(.22,1,.36,1),transform .34s cubic-bezier(.22,1,.36,1)}
+.music-popover{position:absolute;top:calc(100% + max(10px,calc(14 * var(--u))));right:0;width:min(max(310px,calc(380 * var(--u))),calc(0.9 * var(--vw)));padding:max(11px,calc(14 * var(--u)));border-radius:max(16px,calc(20 * var(--u)));background:rgba(255,255,255,.97);backdrop-filter:blur(18px);color:#2b2620;border:1px solid rgba(43,38,32,.08);box-shadow:0 calc(20 * var(--u)) calc(44 * var(--u)) rgba(43,38,32,.18);transform-origin:top right;opacity:0;transform:translate3d(0,calc(-10 * var(--u)),0) scale(.62);pointer-events:none;transition:opacity .28s cubic-bezier(.22,1,.36,1),transform .34s cubic-bezier(.22,1,.36,1)}
 .music-popover.is-open{opacity:1;transform:translate3d(0,0,0) scale(1);pointer-events:auto}
-.music-search-wrap{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:#f4f4f5;border:1px solid rgba(43,38,32,.08);margin-bottom:8px;color:#5f5549;transition:border-color .2s ease,box-shadow .2s ease}
+.music-search-wrap{display:flex;align-items:center;gap:max(6px,calc(8 * var(--u)));padding:max(7px,calc(8 * var(--u))) max(10px,calc(12 * var(--u)));border-radius:max(8px,calc(10 * var(--u)));background:#f4f4f5;border:1px solid rgba(43,38,32,.08);margin-bottom:max(6px,calc(8 * var(--u)));color:#5f5549;transition:border-color .2s ease,box-shadow .2s ease}
+.music-search-wrap svg{width:max(13px,calc(14 * var(--u)));height:max(13px,calc(14 * var(--u)));flex-shrink:0}
 .music-search-wrap:focus-within{border-color:rgba(43,38,32,.42);box-shadow:0 0 0 2px rgba(43,38,32,.1)}
-.music-search{width:100%;border:none;background:transparent;font-family:inherit;font-size:12px;color:#2b2620}
+.music-search{width:100%;border:none;background:transparent;font-family:inherit;font-size:max(11px,calc(12 * var(--u)));color:#2b2620}
 #island .music-search:focus,#island .music-search:focus-visible{outline:none}
 .music-search::placeholder{color:#7a6f61}
-.music-toolbar{display:flex;align-items:center;justify-content:space-between;padding:0 4px 8px;font-size:11px;color:#6b6052}
+.music-toolbar{display:flex;align-items:center;justify-content:space-between;padding:0 max(4px,calc(4 * var(--u))) max(6px,calc(8 * var(--u)));font-size:max(10px,calc(11 * var(--u)));color:#6b6052}
 .music-total{letter-spacing:.03em}
 .shuffle-wrap{position:relative;display:inline-flex;align-items:center}
-.shuffle-tip{position:absolute;right:calc(100% + 8px);top:50%;transform:translate3d(8px,-50%,0) scale(.86);transform-origin:right center;padding:4px 9px;border-radius:8px;background:#2b2620;color:#fff;font-size:10px;white-space:nowrap;opacity:0;pointer-events:none;box-shadow:0 6px 14px rgba(43,38,32,.18);transition:opacity .2s ease,transform .24s cubic-bezier(.22,1,.36,1)}
+.shuffle-tip{position:absolute;right:calc(100% + max(6px,calc(8 * var(--u))));top:50%;transform:translate3d(calc(8 * var(--u)),-50%,0) scale(.86);transform-origin:right center;padding:max(4px,calc(4 * var(--u))) max(8px,calc(9 * var(--u)));border-radius:max(6px,calc(8 * var(--u)));background:#2b2620;color:#fff;font-size:max(9.5px,calc(10 * var(--u)));white-space:nowrap;opacity:0;pointer-events:none;box-shadow:0 calc(6 * var(--u)) calc(14 * var(--u)) rgba(43,38,32,.18);transition:opacity .2s ease,transform .24s cubic-bezier(.22,1,.36,1)}
 .shuffle-wrap:hover .shuffle-tip,.shuffle-wrap:has(.shuffle-btn:focus-visible) .shuffle-tip{opacity:1;transform:translate3d(0,-50%,0) scale(1)}
-#island .shuffle-btn{width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:#6b6052;background:transparent;transition:background .2s ease,color .2s ease,transform .15s ease}
+#island .shuffle-btn{width:max(24px,calc(26 * var(--u)));height:max(24px,calc(26 * var(--u)));border-radius:max(7px,calc(8 * var(--u)));display:inline-flex;align-items:center;justify-content:center;color:#6b6052;background:transparent;transition:background .2s ease,color .2s ease,transform .15s ease}
+#island .shuffle-btn svg{width:max(12px,calc(13 * var(--u)));height:max(12px,calc(13 * var(--u)))}
 #island .shuffle-btn:hover{background:rgba(43,38,32,.08);color:#2b2620}
 #island .shuffle-btn.is-active{background:#2b2620;color:#fff}
-.music-list{list-style:none;padding:4px 6px 6px 2px;margin:0;display:flex;flex-direction:column;gap:8px;max-height:124px;overflow-y:scroll}
+.music-list{list-style:none;padding:max(4px,calc(4 * var(--u))) max(6px,calc(6 * var(--u))) max(6px,calc(6 * var(--u))) 2px;margin:0;display:flex;flex-direction:column;gap:max(6px,calc(8 * var(--u)));max-height:max(116px,calc(124 * var(--u)));overflow-y:scroll}
 .music-list::-webkit-scrollbar{width:5px}
 .music-list::-webkit-scrollbar-track{background:rgba(43,38,32,.05);border-radius:999px}
 .music-list::-webkit-scrollbar-thumb{background:rgba(43,38,32,.32);border-radius:999px}
 .music-list::-webkit-scrollbar-button:single-button{display:block;height:10px;width:7px;background-color:transparent;background-repeat:no-repeat;background-position:center;background-size:6px 6px}
 .music-list::-webkit-scrollbar-button:single-button:vertical:decrement{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M4 1.5L7.2 6H.8L4 1.5z' fill='%236b6052'/%3E%3C/svg%3E")}
 .music-list::-webkit-scrollbar-button:single-button:vertical:increment{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M4 6.5L.8 2h6.4L4 6.5z' fill='%236b6052'/%3E%3C/svg%3E")}
-.music-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:#fff;border:1px solid rgba(43,38,32,.08);box-shadow:0 4px 10px rgba(43,38,32,.08),0 2px 0 rgba(43,38,32,.06),inset 0 1px 0 rgba(255,255,255,.95);transition:transform .2s ease,box-shadow .2s ease}
-.music-item:hover,.music-item.is-active{background:#fff;transform:translateY(-1px);box-shadow:0 7px 16px rgba(43,38,32,.12),0 2px 0 rgba(43,38,32,.08),inset 0 1px 0 #fff}
-.track-cover{position:relative;width:40px;height:40px;flex-shrink:0;border-radius:6px;overflow:hidden;border:1px solid rgba(43,38,32,.1);display:flex;align-items:center;justify-content:center;background:#f7f2e9;color:#2b2620;transition:border-radius .4s cubic-bezier(.22,1,.36,1)}
+.music-item{display:flex;align-items:center;gap:max(8px,calc(10 * var(--u)));padding:max(7px,calc(8 * var(--u))) max(8px,calc(10 * var(--u)));border-radius:max(11px,calc(14 * var(--u)));background:#fff;border:1px solid rgba(43,38,32,.08);box-shadow:0 calc(4 * var(--u)) calc(10 * var(--u)) rgba(43,38,32,.08),0 2px 0 rgba(43,38,32,.06),inset 0 1px 0 rgba(255,255,255,.95);transition:transform .2s ease,box-shadow .2s ease}
+.music-item:hover,.music-item.is-active{background:#fff;transform:translateY(-1px);box-shadow:0 calc(7 * var(--u)) calc(16 * var(--u)) rgba(43,38,32,.12),0 2px 0 rgba(43,38,32,.08),inset 0 1px 0 #fff}
+.track-cover{position:relative;width:max(34px,calc(40 * var(--u)));height:max(34px,calc(40 * var(--u)));flex-shrink:0;border-radius:max(5px,calc(6 * var(--u)));overflow:hidden;border:1px solid rgba(43,38,32,.1);display:flex;align-items:center;justify-content:center;background:#f7f2e9;color:#2b2620;transition:border-radius .4s cubic-bezier(.22,1,.36,1)}
 .track-cover.is-circle{border-radius:50%}
 .track-cover.is-spinning{animation:vinylSpin 7s linear infinite}
 .track-cover img{width:100%;height:100%;object-fit:cover;display:block}
-.track-cover-fallback{display:block;flex-shrink:0}
-.cover-hole{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:9px;height:9px;border-radius:50%;background:#fff;border:1.5px solid #2b2620}
+.track-cover-fallback{display:block;flex-shrink:0;width:max(14px,calc(16 * var(--u)));height:max(14px,calc(16 * var(--u)))}
+.cover-hole{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(8px,calc(9 * var(--u)));height:max(8px,calc(9 * var(--u)));border-radius:50%;background:#fff;border:1.5px solid #2b2620}
 .track-meta{flex:1;min-width:0;text-align:left}
-.track-title{font-size:12px;font-weight:700;color:#2b2620;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.track-artist{font-size:10px;color:#6b6052;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.track-controls{display:flex;align-items:center;gap:4px;flex-shrink:0}
-#island .mini-ctrl-btn{width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:#2b2620;background:transparent;transition:opacity .2s ease,transform .15s ease}
+.track-title{font-size:max(11px,calc(12 * var(--u)));font-weight:700;color:#2b2620;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track-artist{font-size:max(9.5px,calc(10 * var(--u)));color:#6b6052;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track-controls{display:flex;align-items:center;gap:max(3px,calc(4 * var(--u)));flex-shrink:0}
+#island .mini-ctrl-btn{width:max(24px,calc(26 * var(--u)));height:max(24px,calc(26 * var(--u)));border-radius:max(7px,calc(8 * var(--u)));display:inline-flex;align-items:center;justify-content:center;color:#2b2620;background:transparent;transition:opacity .2s ease,transform .15s ease}
+#island .mini-ctrl-btn svg{width:max(11px,calc(12 * var(--u)));height:max(11px,calc(12 * var(--u)))}
 #island .mini-ctrl-btn:hover{opacity:.65;transform:scale(1.08)}
 #island .mini-ctrl-btn.is-primary{background:#2b2620;color:#fff;border-radius:50%;opacity:1}
 #island .mini-ctrl-btn.is-primary:hover{background:#433c33;opacity:1}
-.music-empty{padding:18px 8px;text-align:center;font-size:12px;color:#6b6052}
+.music-empty{padding:max(14px,calc(18 * var(--u))) max(8px,calc(8 * var(--u)));text-align:center;font-size:max(11px,calc(12 * var(--u)));color:#6b6052}
 @keyframes vinylSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.nav-disc-wrap,.track-cover.is-spinning{animation:none}}
 section{position:relative;overflow:hidden}
@@ -1686,21 +1832,21 @@ section{position:relative;overflow:hidden}
 .hero .grid{position:absolute;inset:0;display:grid;grid-template-columns:58% 42%;grid-template-rows:52% 48%}
 .hero .grid img{width:100%;height:100%;object-fit:cover}
 .hero .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.3),rgba(0,0,0,.62) 55%,rgba(0,0,0,.68))}
-.hero nav{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:28px 44px;color:#fff;z-index:5}
-.hero nav b{font-family:'Bagel Fat One';font-size:30px}.hero nav span{margin-left:36px}
 .hero .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;z-index:4}
 .hero .hero-copy{display:flex;flex-direction:column;align-items:center;will-change:transform,opacity}
-.hero h1{font-family:'Bagel Fat One';font-size:clamp(80px,13vw,200px);line-height:1}
-.hero .hero-wave{margin:18px 0;display:block}
-.hero .sub{font-family:'Bagel Fat One';font-size:clamp(20px,2.4vw,34px);letter-spacing:.14em}
-.hero .scroll{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);color:#fff;text-align:center;z-index:5}
+.hero h1{font-family:'Bagel Fat One';font-size:calc(200 * var(--u));line-height:1}
+.hero .hero-wave{width:calc(136 * var(--u));height:calc(14 * var(--u));margin:calc(18 * var(--u)) 0;display:block}
+.hero .sub{font-family:'Bagel Fat One';font-size:calc(34 * var(--u));letter-spacing:.14em}
+.hero .scroll{position:absolute;bottom:max(22px,calc(34 * var(--u)));left:50%;transform:translateX(-50%);color:#fff;font-size:max(13px,calc(16 * var(--u)));text-align:center;z-index:5}
 .hero .scroll-bob{display:inline-block;animation:pulse 1.6s ease-in-out infinite}
-.hero .scroll svg{display:block;margin:6px auto 0}
-@keyframes pulse{0%,100%{transform:translateY(0);opacity:1}50%{transform:translateY(8px);opacity:.55}}
-/* bab 2 Pictures, susunan acc rusdi tanpa foto 7 dan 9, posisi sisanya tetap */
-.bab2{height:calc(100vh + 150px);z-index:10;background:#f7f2e9}
-.bab2-inner{position:relative;width:100%;height:100vh;top:-4vh}
-.speaker-icon{position:absolute;left:4vw;bottom:4vh;z-index:40;background:none;border:none;padding:0;cursor:pointer;transition:transform .25s cubic-bezier(.22,1,.36,1)}
+.hero .scroll svg{display:block;width:max(16px,calc(20 * var(--u)));height:max(16px,calc(20 * var(--u)));margin:calc(6 * var(--u)) auto 0}
+@keyframes pulse{0%,100%{transform:translateY(0);opacity:1}50%{transform:translateY(calc(8 * var(--u)));opacity:.55}}
+/* bab 2 Pictures, susunan acc rusdi tanpa foto 7 dan 9, terkunci pada rasio stage 1520x731 CSS px */
+.bab2{height:calc(100vh + 150 * var(--u));z-index:10;background:#f7f2e9}
+.bab2-viewport{position:relative;width:100%;height:100vh;display:flex;align-items:center;justify-content:center}
+.bab2-inner{position:relative;width:var(--stage-w);height:var(--stage-h);transform:translateY(calc(-0.04 * var(--stage-h)))}
+.speaker-icon{position:absolute;left:4%;bottom:4%;z-index:40;background:none;border:none;padding:0;cursor:pointer;transition:transform .25s cubic-bezier(.22,1,.36,1)}
+.speaker-icon svg{display:block;width:max(44px,calc(64 * var(--u)));height:max(44px,calc(64 * var(--u)))}
 .speaker-icon:hover{transform:scale(1.12) rotate(-6deg)}
 .speaker-icon:focus-visible{outline:2px solid #2b2620;outline-offset:6px;border-radius:12px}
 .speaker-idle-svg{animation:speakerNudge 2.6s ease-in-out infinite}
@@ -1712,68 +1858,73 @@ section{position:relative;overflow:hidden}
 .stamp .ch{display:inline-block}
 .speaker-roll,.stamp-roll{display:inline-block}
 .ph{position:absolute;cursor:pointer}
-.ph-roll{width:100%;height:100%;overflow:hidden;box-shadow:0 18px 44px rgba(43,38,32,.24);transition:box-shadow .42s cubic-bezier(.22,1,.36,1)}
+.ph-roll{width:100%;height:100%;overflow:hidden;box-shadow:0 calc(18 * var(--u)) calc(44 * var(--u)) rgba(43,38,32,.24);transition:box-shadow .42s cubic-bezier(.22,1,.36,1)}
 .ph:hover{z-index:30}
-.ph:hover .ph-roll{box-shadow:0 28px 60px rgba(43,38,32,.4)}
+.ph:hover .ph-roll{box-shadow:0 calc(28 * var(--u)) calc(60 * var(--u)) rgba(43,38,32,.4)}
 .ph img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .55s cubic-bezier(.22,1,.36,1),filter .4s ease}
 .ph:hover img{transform:scale(1.07);filter:brightness(1.05) contrast(1.03)}
-#p1{left:40vw;top:18vh;width:15vw;aspect-ratio:4/3;z-index:1}
-#p2{left:15vw;top:21vh;width:28vw;aspect-ratio:16/10;z-index:2}
-#p3{left:54vw;top:20vh;width:26vw;aspect-ratio:16/10;z-index:3}
-#p4{left:46vw;top:60vh;width:29vw;aspect-ratio:16/9;z-index:4}
-#p5{left:71vw;top:38vh;width:19vw;aspect-ratio:4/3;z-index:5}
-#p6{left:13vw;top:54vh;width:32vw;aspect-ratio:16/10;z-index:6}
-#p8{left:34vw;top:34vh;width:32vw;aspect-ratio:16/10;z-index:8}
+#p1{left:40%;top:18%;width:15%;aspect-ratio:4/3;z-index:1}
+#p2{left:15%;top:21%;width:28%;aspect-ratio:16/10;z-index:2}
+#p3{left:54%;top:20%;width:26%;aspect-ratio:16/10;z-index:3}
+#p4{left:46%;top:60%;width:29%;aspect-ratio:16/9;z-index:4}
+#p5{left:71%;top:38%;width:19%;aspect-ratio:4/3;z-index:5}
+#p6{left:13%;top:54%;width:32%;aspect-ratio:16/10;z-index:6}
+#p8{left:34%;top:34%;width:32%;aspect-ratio:16/10;z-index:8}
 .title2-wrap{position:absolute;left:50%;top:43%;z-index:20;pointer-events:none}
-.bab2 h2{font-family:'Bagel Fat One';font-size:clamp(68px,10.5vw,165px);line-height:1;margin:0}
-.stamp{position:absolute;right:4vw;bottom:4vh;z-index:40;font-size:11px;letter-spacing:.14em;line-height:1.9;text-transform:uppercase;color:#6f6455;text-align:right;background:transparent;padding:6px 10px}
+.bab2 h2{font-family:'Bagel Fat One';font-size:calc(161 * var(--u));line-height:1;margin:0}
+.stamp{position:absolute;right:4%;bottom:4%;z-index:40;font-size:max(10px,calc(11 * var(--u)));letter-spacing:.14em;line-height:1.9;text-transform:uppercase;color:#6f6455;text-align:right;background:transparent;padding:max(5px,calc(6 * var(--u))) max(8px,calc(10 * var(--u)))}
 /* bab 3 horizontal, background gelap dibedakan */
 .bab3{height:100vh;background:transparent;color:#f5f0e6;overflow:hidden}
-#track{display:flex;align-items:center;gap:6vw;height:100%;padding:0 8vw;width:max-content;will-change:transform}
+#track{display:flex;align-items:center;gap:calc(0.06 * var(--stage-w));height:100%;padding:0 calc(0.08 * var(--stage-w));width:max-content;will-change:transform}
 .card{flex:0 0 auto;position:relative;transform:rotate(-2deg);cursor:pointer;perspective:1400px}
 .card:hover{z-index:20}
 .card-exit,.card-enter,.card-3d,.card-flip{width:100%;height:100%;transform-style:preserve-3d;will-change:transform}
-.card-face{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;backface-visibility:hidden;outline:1px solid transparent;box-shadow:0 24px 54px rgba(0,0,0,.5)}
+.card-face{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;backface-visibility:hidden;outline:1px solid transparent;box-shadow:0 calc(24 * var(--u)) calc(54 * var(--u)) rgba(0,0,0,.5)}
 .card-front img{display:block;width:100%;height:100%;object-fit:cover}
 .card-shade{position:absolute;inset:0;background:#17140f;opacity:0;pointer-events:none}
 .card-back{background:#ffffff;transform:rotateY(180deg)}
-.c1{width:36vw;aspect-ratio:16/10;transform:rotate(-2deg)}
-.c2{width:24vw;aspect-ratio:3/4;transform:rotate(2deg)}
-.c3{width:32vw;aspect-ratio:4/3;transform:rotate(-1deg)}
-.c4{width:38vw;aspect-ratio:16/9;transform:rotate(1.5deg)}
-.c5{width:26vw;aspect-ratio:4/3;transform:rotate(-1.5deg)}
-.c6{width:34vw;aspect-ratio:16/10;transform:rotate(1deg)}
+.c1{width:calc(0.36 * var(--stage-w));aspect-ratio:16/10;transform:rotate(-2deg)}
+.c2{width:calc(0.24 * var(--stage-w));aspect-ratio:3/4;transform:rotate(2deg)}
+.c3{width:calc(0.32 * var(--stage-w));aspect-ratio:4/3;transform:rotate(-1deg)}
+.c4{width:calc(0.38 * var(--stage-w));aspect-ratio:16/9;transform:rotate(1.5deg)}
+.c5{width:calc(0.26 * var(--stage-w));aspect-ratio:4/3;transform:rotate(-1.5deg)}
+.c6{width:calc(0.34 * var(--stage-w));aspect-ratio:16/10;transform:rotate(1deg)}
 @media (max-width:768px){
   .c1,.c3,.c4,.c6{width:72vw}
   .c2,.c5{width:58vw}
 }
-.bab3 .stamp{background:transparent;color:#a89b8c}
+.bab3 .stamp{right:calc(0.04 * var(--stage-w));bottom:calc(0.04 * var(--stage-h));background:transparent;color:#a89b8c}
 /* bab 4 stacked cards 4 video */
-.bab4{min-height:100vh;background:transparent;padding:14vh 0 10vh}
-.stack{position:relative;width:min(72vw,980px);margin:0 auto}
-.vcard{position:sticky;top:16vh;aspect-ratio:16/9;border-radius:22px;overflow:hidden;box-shadow:0 26px 60px rgba(43,38,32,.3);margin-bottom:8vh;background:#000}
+.bab4{min-height:100vh;background:transparent;padding:calc(0.14 * var(--stage-h)) 0 calc(0.1 * var(--stage-h))}
+.stack{position:relative;width:calc(980 * var(--u));margin:0 auto}
+.vcard{position:sticky;top:16vh;aspect-ratio:16/9;border-radius:calc(22 * var(--u));overflow:hidden;box-shadow:0 calc(26 * var(--u)) calc(60 * var(--u)) rgba(43,38,32,.3);margin-bottom:calc(0.08 * var(--stage-h));background:#000}
 .vcard video{width:100%;height:100%;object-fit:cover;display:block}
-.vcard span{position:absolute;left:22px;bottom:18px;color:#fff;font-size:12px;letter-spacing:.2em}
+.vcard span{position:absolute;left:calc(22 * var(--u));bottom:calc(18 * var(--u));color:#fff;font-size:max(11px,calc(12 * var(--u)));letter-spacing:.2em}
 /* bab OUR STORIES */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .stories{position:relative;background:transparent;color:#2b2620}
-.stories-stage{position:relative;width:100%;height:100vh;overflow:hidden}
+.stories-stage{position:relative;width:100%;height:100vh;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.stories-viewport{position:relative;width:var(--stage-w);height:var(--stage-h);overflow-x:visible;overflow-y:clip;z-index:2}
+.stories-decor-clip{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);height:var(--stage-h);overflow:hidden;pointer-events:none;z-index:1}
+.stories-viewport.is-tall-viewport,.stories-decor-clip.is-tall-viewport{-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 3%,#000 97%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0%,#000 3%,#000 97%,transparent 100%)}
 .stories-svg{display:block;width:100%;height:auto;overflow:visible;will-change:transform}
-.stories-decor{position:absolute;top:0;left:0;width:100%;aspect-ratio:1200/3845;pointer-events:none;overflow:hidden;will-change:transform;z-index:1}
-.stories-kincir-wrap{position:absolute;left:72.5%;top:34.07%;width:45%;aspect-ratio:1/1;transform-origin:50% 50%;will-change:transform,opacity}
+.stories-decor{position:relative;width:100%;height:calc(var(--stage-w) * 3845 / 1200);pointer-events:none;overflow:hidden;will-change:transform}
+.stories-kincir-wrap{position:absolute;right:calc(-0.175 * var(--stage-w));top:34.07%;width:calc(0.45 * var(--stage-w));aspect-ratio:1/1;transform-origin:50% 50%}
 .stories-kincir-spin{width:100%;height:100%;transform-origin:50% 50%;will-change:transform}
 .stories-kincir{display:block;width:100%;height:100%;object-fit:contain;transform:scaleX(-1);transform-origin:50% 50%}
-.stories-kincir-blue-wrap{position:absolute;left:-17.5%;top:75.45%;width:45%;aspect-ratio:1/1;transform-origin:50% 50%}
+.stories-kincir-blue-wrap{position:absolute;left:calc(-0.175 * var(--stage-w));top:75.45%;width:calc(0.45 * var(--stage-w));aspect-ratio:1/1;transform-origin:50% 50%}
 .stories-kincir-blue-spin{width:100%;height:100%;transform-origin:50% 50%;will-change:transform}
 .stories-kincir-blue{display:block;width:100%;height:100%;object-fit:contain;transform-origin:50% 50%}
 .stories-captions{position:absolute;top:0;left:0;width:100%;aspect-ratio:1200/3845;list-style:none;padding:0;margin:0;pointer-events:none;will-change:transform;z-index:2}
 .story-caption-slot{position:absolute;will-change:opacity,transform}
-.story-caption{margin:0;font-family:'Bagel Fat One';font-weight:400;font-size:clamp(14px,3.9vw,76px);line-height:1.12;letter-spacing:.015em;color:#2b2620;transform:translateY(-50%)}
+.story-caption-exit{will-change:opacity,transform}
+.story-caption{margin:0;font-family:'Bagel Fat One';font-weight:400;font-size:calc(59.9 * var(--u));line-height:1.12;letter-spacing:.015em;color:#2b2620;transform:translateY(-50%)}
 .story-caption-line{display:block;white-space:nowrap}
 .story-frame{fill:#f7f2e9;stroke:#2b2620;stroke-width:3.5;stroke-linejoin:round}
 /* bab DrawSVG */
 .bab5{height:100vh;background:#141414;color:#f5f0e6;display:flex;align-items:center;justify-content:center}
-.bab5 h2{position:absolute;font-family:'Bagel Fat One';font-size:clamp(56px,8vw,120px)}
-.end{height:70vh;display:flex;align-items:center;justify-content:center;font-family:'Bagel Fat One';font-size:52px;background:#f7f2e9}
+.bab5 svg{width:calc(0.86 * var(--stage-w));height:auto}
+.bab5 h2{position:absolute;font-family:'Bagel Fat One';font-size:calc(120 * var(--u))}
+.end{height:70vh;display:flex;align-items:center;justify-content:center;font-family:'Bagel Fat One';font-size:calc(52 * var(--u));background:#f7f2e9}
 
 </style>

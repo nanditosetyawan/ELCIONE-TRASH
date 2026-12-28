@@ -1,1 +1,2 @@
 wajib pakai ponytail, @antislop, @gtstack, @impecable, @agy-fast dalam setiap respone, dan tidak boleh asal bilang selesai wajib dicek dan di pahami.
+wajib gunakan sistem keamanan viewport desktop 1520x731 CSS px (1900x914 fisik @ 125% DPI, rasio 2.08:1) lewat `--vw`, `--vh`, `--u`, `--stage-w`, `--stage-h`, dan `getUiScale()` (ditambah floor `max(...)` untuk teks/tombol kecil) pada seluruh section saat ini maupun pengembangan selanjutnya agar elemen selalu scale-up/scale-down proporsional dan tidak bocor di layar rasio lebih tinggi/lebar (mobile belum diurus).

@@ -218,8 +218,22 @@ const scrollToStories = () => {
         document.querySelector('#stories')?.scrollIntoView({ behavior: 'smooth' });
     }
 };
+// Patokan viewport CSS asli laptop desain (1900x914 fisik @ 125% Windows DPI = 1520x731 CSS px, rasio 2.08:1)
+const REF_STAGE_W = 1520;
+const REF_STAGE_H = 731;
+const getViewportWidth = () => document.documentElement.clientWidth || window.innerWidth;
+const getUiScale = () => Math.min(getViewportWidth() / REF_STAGE_W, window.innerHeight / REF_STAGE_H);
 onMounted(() => {
     window.addEventListener('keydown', handleKeyDown);
+    let removeRefreshInitListener = null;
+    const syncRootViewportVars = () => {
+        const vw = getViewportWidth();
+        const vh = window.innerHeight;
+        const rootStyle = document.documentElement.style;
+        rootStyle.setProperty('--vw', `${vw}px`);
+        rootStyle.setProperty('--vh', `${vh}px`);
+    };
+    syncRootViewportVars();
     ctx = gsap.context(() => {
         // ScrollSmoother: transisi main ke bab 2 mulus berlapis parallax
         smoother = ScrollSmoother.create({
@@ -233,25 +247,25 @@ onMounted(() => {
         gsap.set('#hero .hero-copy', { transformOrigin: '50% 0%', force3D: true });
         gsap.to('#hero .hero-copy', { opacity: 0, scale: .48, ease: 'none', force3D: true,
             scrollTrigger: { trigger: '#hero', start: 'top top', end: 'bottom top', scrub: true } });
-        gsap.to('#hero .scroll', { opacity: 0, y: -60, ease: 'none',
-            scrollTrigger: { trigger: '#hero', start: 'top top', end: 'bottom top', scrub: true } });
+        gsap.to('#hero .scroll', { opacity: 0, y: () => -60 * getUiScale(), ease: 'none',
+            scrollTrigger: { trigger: '#hero', start: 'top top', end: 'bottom top', scrub: true, invalidateOnRefresh: true } });
         ScrollTrigger.create({ trigger: '#hero', start: 'top top', end: '+=100%', pin: true, pinSpacing: false });
         gsap.fromTo('#bab2', { yPercent: 0 }, { yPercent: 0, ease: 'none' });
         // bab 2: judul "Pictures" muncul smooth di tengah saat halaman kosong, jeda dulu, lalu memudar & mengecil cepat di tempat sambil foto masuk 1 per 1
         gsap.set('.title2-wrap', { xPercent: -50, yPercent: -50 });
-        gsap.fromTo('.title2-wrap', { opacity: 0, scale: .82, y: 40, filter: 'blur(10px)' }, { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)', ease: 'power2.out',
-            scrollTrigger: { trigger: '#bab2', start: 'top 80%', end: 'top 10%', scrub: 1 } });
+        gsap.fromTo('.title2-wrap', { opacity: 0, scale: .82, y: () => 40 * getUiScale(), filter: 'blur(10px)' }, { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)', ease: 'power2.out',
+            scrollTrigger: { trigger: '#bab2', start: 'top 80%', end: 'top 10%', scrub: 1, invalidateOnRefresh: true } });
         const order = [1, 2, 3, 4, 5, 6, 8], tilts = { 1: 0, 2: -1, 3: 1, 4: 0, 5: 0, 6: 0, 8: 0 };
         const enterFrom = {
-            1: { opacity: 0, y: -70, scale: .72, filter: 'blur(12px)' },
-            2: { opacity: 0, x: -140, y: 30, rotate: -6, scale: .85, filter: 'blur(12px)' },
-            3: { opacity: 0, x: 140, y: 30, rotate: 6, scale: .85, filter: 'blur(12px)' },
-            4: { opacity: 0, y: 130, scale: .78, filter: 'blur(12px)' },
-            5: { opacity: 0, x: 90, y: 50, scale: .55, rotate: 5, filter: 'blur(12px)' },
-            6: { opacity: 0, x: -100, y: 100, scale: .75, rotate: -4, filter: 'blur(12px)' },
-            8: { opacity: 0, scale: .55, y: 40, filter: 'blur(16px)' }
+            1: { opacity: 0, y: () => -70 * getUiScale(), scale: .72, filter: 'blur(12px)' },
+            2: { opacity: 0, x: () => -140 * getUiScale(), y: () => 30 * getUiScale(), rotate: -6, scale: .85, filter: 'blur(12px)' },
+            3: { opacity: 0, x: () => 140 * getUiScale(), y: () => 30 * getUiScale(), rotate: 6, scale: .85, filter: 'blur(12px)' },
+            4: { opacity: 0, y: () => 130 * getUiScale(), scale: .78, filter: 'blur(12px)' },
+            5: { opacity: 0, x: () => 90 * getUiScale(), y: () => 50 * getUiScale(), scale: .55, rotate: 5, filter: 'blur(12px)' },
+            6: { opacity: 0, x: () => -100 * getUiScale(), y: () => 100 * getUiScale(), scale: .75, rotate: -4, filter: 'blur(12px)' },
+            8: { opacity: 0, scale: .55, y: () => 40 * getUiScale(), filter: 'blur(16px)' }
         };
-        const tl2 = gsap.timeline({ scrollTrigger: { trigger: '#bab2', start: 'top top', end: '+=460%', scrub: 1, pin: true } });
+        const tl2 = gsap.timeline({ scrollTrigger: { trigger: '#bab2', start: 'top top', end: '+=460%', scrub: 1, pin: true, invalidateOnRefresh: true } });
         tl2.to({}, { duration: .8 });
         tl2.to('#title2', { opacity: 0, scale: .6, filter: 'blur(14px)', duration: 1.4, ease: 'power3.in', immediateRender: false });
         tl2.to({}, { duration: .6 });
@@ -259,7 +273,7 @@ onMounted(() => {
         order.forEach((n, idx) => {
             tl2.fromTo('#p' + n, enterFrom[n], { opacity: 1, x: 0, y: 0, scale: 1, rotate: tilts[n], filter: 'blur(0px)', duration: 1, ease: 'power3.out' });
             if (idx === order.length - 1) {
-                tl2.fromTo('.speaker-icon', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: .9, ease: 'power3.out' }, '<');
+                tl2.fromTo('.speaker-icon', { opacity: 0, y: () => 24 * getUiScale() }, { opacity: 1, y: 0, duration: .9, ease: 'power3.out' }, '<');
                 tl2.to('.bab2 .stamp', { opacity: 1, duration: .1,
                     onStart: () => { gsap.fromTo('.bab2 .stamp .ch', { opacity: 0 }, { opacity: 1, stagger: .03, duration: .02, ease: 'none', overwrite: true }); },
                     onReverseComplete: () => { gsap.set('.bab2 .stamp .ch', { opacity: 0 }); }
@@ -281,12 +295,12 @@ onMounted(() => {
         ];
         exitRolls.forEach(({ sel, x, y, rot }) => {
             gsap.to(sel, {
-                x,
-                y,
+                x: () => x * getUiScale(),
+                y: () => y * getUiScale(),
                 rotation: rot,
                 opacity: 0,
                 ease: 'none',
-                scrollTrigger: { trigger: '#bab3', start: 'top 95%', end: 'top 20%', scrub: true }
+                scrollTrigger: { trigger: '#bab3', start: 'top 95%', end: 'top 20%', scrub: true, invalidateOnRefresh: true }
             });
         });
         gsap.fromTo('body, #smooth-wrapper, #bab2', { backgroundColor: '#f7f2e9' }, { backgroundColor: '#17140f', ease: 'none',
@@ -325,8 +339,8 @@ onMounted(() => {
                     onEnterBack: updateCards3D,
                     onRefresh: updateCards3D
                 } });
-            gsap.fromTo('#bab3 .card-enter', { y: 80, scale: .92, opacity: 0 }, { y: 0, scale: 1, opacity: 1, stagger: .06, ease: 'none', force3D: true,
-                scrollTrigger: { trigger: '#bab3', start: 'top 90%', end: 'top 25%', scrub: true } });
+            gsap.fromTo('#bab3 .card-enter', { y: () => 80 * getUiScale(), scale: .92, opacity: 0 }, { y: 0, scale: 1, opacity: 1, stagger: .06, ease: 'none', force3D: true,
+                scrollTrigger: { trigger: '#bab3', start: 'top 90%', end: 'top 25%', scrub: true, invalidateOnRefresh: true } });
             // Hover 60fps GSAP: efek suram + zoom dulu, lalu berputar 3D campuran kanan/kiri/sudut ke sisi belakang polosan putih
             const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             const flipVariants = [
@@ -424,7 +438,7 @@ onMounted(() => {
                 if (!exitEl)
                     return;
                 gsap.fromTo(exitEl, { y: 0, opacity: 1 }, {
-                    y: cardExitOffsets[idx] ?? -270,
+                    y: () => (cardExitOffsets[idx] ?? -270) * getUiScale(),
                     opacity: 0,
                     ease: 'none',
                     force3D: true,
@@ -434,7 +448,8 @@ onMounted(() => {
                         start: 'top 95%',
                         endTrigger: '.stories-stage',
                         end: 'top 15%',
-                        scrub: true
+                        scrub: true,
+                        invalidateOnRefresh: true
                     }
                 });
             });
@@ -452,7 +467,7 @@ onMounted(() => {
                     }
                 });
                 gsap.fromTo(bab3Stamp, { y: 0, opacity: 1 }, {
-                    y: -320,
+                    y: () => -320 * getUiScale(),
                     opacity: 0,
                     ease: 'none',
                     force3D: true,
@@ -462,7 +477,8 @@ onMounted(() => {
                         start: 'top 95%',
                         endTrigger: '.stories-stage',
                         end: 'top 15%',
-                        scrub: true
+                        scrub: true,
+                        invalidateOnRefresh: true
                     }
                 });
             }
@@ -472,8 +488,8 @@ onMounted(() => {
         document.querySelectorAll('.vcard').forEach((card, i, cards) => {
             if (i === cards.length - 1)
                 return;
-            gsap.to(card, { scale: .92, rotate: -1.5, y: -14, filter: 'brightness(.75)', ease: 'none',
-                scrollTrigger: { trigger: cards[i + 1], start: 'top bottom', end: 'top top+=120', scrub: true } });
+            gsap.to(card, { scale: .92, rotate: -1.5, y: () => -14 * getUiScale(), filter: 'brightness(.75)', ease: 'none',
+                scrollTrigger: { trigger: cards[i + 1], start: 'top bottom', end: 'top top+=120', scrub: true, invalidateOnRefresh: true } });
         });
         // bab OUR STORIES: DrawSVG tulisan tangan -> S morph jadi pesawat kertas -> MotionPath + DrawSVG track + MorphSVG 7 checkpoint
         const storyTrackEl = document.querySelector('#storiesTrack');
@@ -587,6 +603,7 @@ onMounted(() => {
             if (storyTrailMaskEl)
                 gsap.set(storyTrailMaskEl, { drawSVG: '0% 0%' });
             const clusterBundles = storyClusterList.map((cl) => {
+                const exitGroup = document.querySelector(`#story-cluster-${cl.clusterId} .story-cluster-exit`);
                 const groups = Array.from(document.querySelectorAll(`#story-cluster-${cl.clusterId} .c-pigura-group`));
                 const items = cl.piguras.map((pig, pi) => {
                     const group = groups[pi];
@@ -597,6 +614,8 @@ onMounted(() => {
                     const itemPairs = pig.items.map((item) => MorphSVGPlugin.normalizeStrings(item.seedD, item.targetD, { shapeIndex: 0 }));
                     return { group, baseEl, edgeEl, detailEls, pig, basePair, itemPairs };
                 });
+                if (exitGroup)
+                    gsap.set(exitGroup, { x: 0, y: 0, opacity: 1 });
                 gsap.set(groups, { opacity: 0 });
                 items.forEach(({ baseEl, edgeEl, detailEls, pig }) => {
                     if (baseEl)
@@ -605,7 +624,7 @@ onMounted(() => {
                         gsap.set(edgeEl, { opacity: 0 });
                     detailEls.forEach((el, i) => gsap.set(el, { attr: { d: pig.items[i].seedD }, opacity: 0 }));
                 });
-                return { groups, items };
+                return { exitGroup, groups, items };
             });
             gsap.set(storyPlaneEl, {
                 attr: { d: centerSeedData },
@@ -621,58 +640,127 @@ onMounted(() => {
                     end: p_ov
                 }
             });
-            const stageEl = document.querySelector('.stories-stage');
+            const storiesViewportEl = document.querySelector('.stories-viewport');
+            const storiesDecorClipEl = document.querySelector('.stories-decor-clip');
             const svgEl = document.querySelector('.stories-svg');
             const storyDecorEl = document.querySelector('.stories-decor');
             const storyKincirWrapEl = document.querySelector('.stories-kincir-wrap');
             const storyKincirSpinEl = document.querySelector('.stories-kincir-spin');
+            const storyKincirBlueWrapEl = document.querySelector('.stories-kincir-blue-wrap');
             const storyKincirBlueSpinEl = document.querySelector('.stories-kincir-blue-spin');
             const storyCaptionsEl = document.querySelector('.stories-captions');
             const reduceStoryMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const syncViewportLayout = () => {
+                syncRootViewportVars();
+                const isTall = window.innerHeight > REF_STAGE_H * getUiScale() + 4;
+                storiesViewportEl?.classList.toggle('is-tall-viewport', isTall);
+                storiesDecorClipEl?.classList.toggle('is-tall-viewport', isTall);
+            };
+            syncViewportLayout();
+            ScrollTrigger.addEventListener('refreshInit', syncViewportLayout);
+            removeRefreshInitListener = () => ScrollTrigger.removeEventListener('refreshInit', syncViewportLayout);
             if (storyDecorEl) {
                 gsap.set(storyDecorEl, { y: 0, force3D: true });
             }
-            if (storyKincirWrapEl) {
-                gsap.set(storyKincirWrapEl, { opacity: 0, scale: reduceStoryMotion ? 1 : 0.92, transformOrigin: '50% 50%', force3D: true });
-            }
             if (storyKincirSpinEl) {
                 gsap.set(storyKincirSpinEl, { transformOrigin: '50% 50%', rotation: 0, force3D: true });
-                gsap.to(storyKincirSpinEl, {
+            }
+            const redSpinTween = storyKincirSpinEl
+                ? gsap.to(storyKincirSpinEl, {
                     rotation: -360,
                     duration: 9,
                     ease: 'none',
                     repeat: -1,
+                    paused: true,
                     force3D: true
-                });
-            }
+                })
+                : null;
             if (storyKincirBlueSpinEl) {
                 gsap.set(storyKincirBlueSpinEl, { transformOrigin: '50% 50%', rotation: 0, force3D: true });
-                gsap.to(storyKincirBlueSpinEl, {
+            }
+            const blueSpinTween = storyKincirBlueSpinEl
+                ? gsap.to(storyKincirBlueSpinEl, {
                     rotation: 360,
                     duration: 9,
                     ease: 'none',
                     repeat: -1,
+                    paused: true,
                     force3D: true
-                });
-            }
+                })
+                : null;
+            const isPinwheelVisible = (wrapEl) => {
+                if (!wrapEl || !storiesDecorClipEl)
+                    return false;
+                const clipRect = storiesDecorClipEl.getBoundingClientRect();
+                const visTop = Math.max(0, clipRect.top);
+                const visBottom = Math.min(window.innerHeight, clipRect.bottom);
+                const visLeft = Math.max(0, clipRect.left);
+                const visRight = Math.min(window.innerWidth, clipRect.right);
+                if (visBottom <= visTop || visRight <= visLeft)
+                    return false;
+                const rect = wrapEl.getBoundingClientRect();
+                const padY = rect.height * 0.03;
+                return (rect.bottom - padY > visTop &&
+                    rect.top + padY < visBottom &&
+                    rect.right > visLeft &&
+                    rect.left < visRight);
+            };
+            const syncKincirPlayback = () => {
+                if (reduceStoryMotion) {
+                    if (redSpinTween && !redSpinTween.paused())
+                        redSpinTween.pause();
+                    if (blueSpinTween && !blueSpinTween.paused())
+                        blueSpinTween.pause();
+                    return;
+                }
+                if (redSpinTween) {
+                    const visible = isPinwheelVisible(storyKincirWrapEl);
+                    if (visible && redSpinTween.paused())
+                        redSpinTween.play();
+                    else if (!visible && !redSpinTween.paused())
+                        redSpinTween.pause();
+                }
+                if (blueSpinTween) {
+                    const visible = isPinwheelVisible(storyKincirBlueWrapEl);
+                    if (visible && blueSpinTween.paused())
+                        blueSpinTween.play();
+                    else if (!visible && !blueSpinTween.paused())
+                        blueSpinTween.pause();
+                }
+            };
             const storyCaptionMap = new Map();
+            const captionSideById = new Map(storyCaptions.map((c) => [c.clusterId, c.side]));
             if (storyCaptionsEl) {
                 gsap.set(storyCaptionsEl, { y: 0, force3D: true });
                 storyCaptionsEl.querySelectorAll('.story-caption-slot').forEach((el) => {
                     const cid = Number(el.dataset.cluster);
+                    const exitEl = el.querySelector('.story-caption-exit');
                     if (!Number.isNaN(cid)) {
-                        storyCaptionMap.set(cid, el);
+                        storyCaptionMap.set(cid, { slot: el, exitEl, side: captionSideById.get(cid) ?? 'right' });
                     }
-                    gsap.set(el, { opacity: 0, y: reduceStoryMotion ? 0 : 12, force3D: true });
+                    gsap.set(el, { opacity: 0, y: reduceStoryMotion ? 0 : 12 * getUiScale(), force3D: true });
+                    if (exitEl)
+                        gsap.set(exitEl, { x: 0, y: 0, opacity: 1, force3D: true });
                 });
             }
             const stageLayers = [svgEl, storyDecorEl, storyCaptionsEl].filter((el) => el !== null);
             const getStageY = (svgY) => {
-                if (!stageEl)
+                if (!storiesViewportEl)
                     return 0;
-                const scale = stageEl.clientWidth / 1200;
-                return Math.min(0, -(svgY * scale - window.innerHeight * 0.48));
+                const scale = storiesViewportEl.clientWidth / 1200;
+                return Math.min(0, -(svgY * scale - storiesViewportEl.clientHeight * 0.48));
             };
+            ScrollTrigger.create({
+                trigger: '#stories',
+                start: 'top bottom',
+                end: 'bottom top',
+                onUpdate: syncKincirPlayback,
+                onEnter: syncKincirPlayback,
+                onLeave: syncKincirPlayback,
+                onEnterBack: syncKincirPlayback,
+                onLeaveBack: syncKincirPlayback,
+                onRefresh: syncKincirPlayback
+            });
             // Disjoint introTl: draws and fills all 10 letters OUR STORIES by the exact pin start (.stories-stage top top)
             const introTl = gsap.timeline({
                 scrollTrigger: {
@@ -707,7 +795,13 @@ onMounted(() => {
                     scrub: true,
                     pin: true,
                     anticipatePin: 1,
-                    invalidateOnRefresh: true
+                    invalidateOnRefresh: true,
+                    onUpdate: syncKincirPlayback,
+                    onEnter: syncKincirPlayback,
+                    onLeave: syncKincirPlayback,
+                    onEnterBack: syncKincirPlayback,
+                    onLeaveBack: syncKincirPlayback,
+                    onRefresh: syncKincirPlayback
                 }
             });
             storiesTl.to({}, { duration: 0.04 });
@@ -863,14 +957,35 @@ onMounted(() => {
                         ease: 'none'
                     }, '<');
                 }
-                if (idx === 2 && storyKincirWrapEl) {
-                    storiesTl.fromTo(storyKincirWrapEl, { opacity: 0, scale: reduceStoryMotion ? 1 : 0.92 }, {
-                        opacity: 1,
-                        scale: 1,
-                        duration: 0.65,
-                        ease: 'power2.out',
-                        immediateRender: false
-                    }, segFlightStartT + 0.2);
+                // Cross-parallax diagonal exit untuk cluster sebelumnya (1->2..6->7): sisi kiri terbang kiri-atas, sisi kanan terbang kanan-atas
+                if (idx >= 1) {
+                    const prevIdx = idx - 1;
+                    const prevCluster = storyClusterList[prevIdx];
+                    const prevBundle = clusterBundles[prevIdx];
+                    const exitDur = flightDur * 0.72;
+                    if (prevBundle?.exitGroup && prevCluster) {
+                        const frameDir = prevCluster.cx < 600 ? -1 : 1;
+                        storiesTl.fromTo(prevBundle.exitGroup, { x: 0, y: 0, opacity: 1 }, {
+                            x: reduceStoryMotion ? 0 : frameDir * 260,
+                            y: reduceStoryMotion ? 0 : -340,
+                            opacity: 0,
+                            duration: exitDur,
+                            ease: 'power1.in',
+                            immediateRender: false
+                        }, segFlightStartT);
+                    }
+                    const prevCaption = prevCluster ? storyCaptionMap.get(prevCluster.clusterId) : undefined;
+                    if (prevCaption?.exitEl) {
+                        const capDir = prevCaption.side === 'left' ? -1 : 1;
+                        storiesTl.fromTo(prevCaption.exitEl, { x: 0, y: 0, opacity: 1 }, {
+                            x: () => (reduceStoryMotion ? 0 : capDir * 300 * getUiScale()),
+                            y: () => (reduceStoryMotion ? 0 : -360 * getUiScale()),
+                            opacity: 0,
+                            duration: exitDur,
+                            ease: 'power1.in',
+                            immediateRender: false
+                        }, segFlightStartT);
+                    }
                 }
                 // 2. Stop di checkpoint: garis solid dipecah bertahap jadi garis putus-putus sambil menghabiskan diri masuk ke pesawat yang morphing jadi pigura
                 const arriveSolidStart = Math.max(segStart, nextP - 0.046);
@@ -947,9 +1062,9 @@ onMounted(() => {
                     });
                 });
                 const framesDoneOffset = (Math.max(1, clusterBundle.items.length) - 1) * 0.025 + 0.71;
-                const captionEl = storyCaptionMap.get(storyClusterList[idx]?.clusterId ?? -1);
-                if (captionEl) {
-                    storiesTl.fromTo(captionEl, { opacity: 0, y: reduceStoryMotion ? 0 : 12 }, {
+                const captionEntry = storyCaptionMap.get(storyClusterList[idx]?.clusterId ?? -1);
+                if (captionEntry) {
+                    storiesTl.fromTo(captionEntry.slot, { opacity: 0, y: () => (reduceStoryMotion ? 0 : 12 * getUiScale()) }, {
                         opacity: 1,
                         y: 0,
                         duration: 0.28,
@@ -989,10 +1104,14 @@ onMounted(() => {
                     prevP = nextP;
                 }
             });
+            syncKincirPlayback();
         }
         // bab 5 DrawSVG garis menggambar menuju Our Member
         gsap.fromTo('#drawPath', { drawSVG: '0%' }, { drawSVG: '100%', ease: 'none',
             scrollTrigger: { trigger: '#bab5', start: 'top 80%', end: 'bottom 60%', scrub: 1 } });
+    });
+    hoverCleanups.push(() => {
+        removeRefreshInitListener?.();
     });
 });
 onUnmounted(() => {
@@ -1527,6 +1646,9 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
     id: "bab2",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "bab2-viewport" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "bab2-inner" },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
@@ -1887,6 +2009,44 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.h2, __VLS_intrinsicElements.h2
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     ...{ class: "stories-stage" },
 });
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "stories-decor-clip" },
+    'aria-hidden': "true",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "stories-decor" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "stories-kincir-wrap" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "stories-kincir-spin" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img)({
+    ...{ class: "stories-kincir" },
+    src: "/kincir-merah.svg",
+    alt: "",
+    width: "1000",
+    height: "1000",
+    decoding: "async",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "stories-kincir-blue-wrap" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "stories-kincir-blue-spin" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.img)({
+    ...{ class: "stories-kincir-blue" },
+    src: "/kincir-biru.svg",
+    alt: "",
+    width: "1000",
+    height: "1000",
+    decoding: "async",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "stories-viewport" },
+});
 __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
     ...{ class: "stories-svg" },
     viewBox: "0 0 1200 3845",
@@ -2047,6 +2207,9 @@ for (const [cl] of __VLS_getVForSourceType((__VLS_ctx.storyClusterList))) {
         ...{ class: "story-frame-wrap" },
         transform: (`translate(${cl.cx}, ${cl.cy})`),
     });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+        ...{ class: "story-cluster-exit" },
+    });
     for (const [p] of __VLS_getVForSourceType((cl.piguras))) {
         __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
             key: (p.id),
@@ -2090,38 +2253,6 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     'stroke-width': "3.5",
     'stroke-linejoin': "round",
 });
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "stories-decor" },
-    'aria-hidden': "true",
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "stories-kincir-wrap" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "stories-kincir-spin" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.img)({
-    ...{ class: "stories-kincir" },
-    src: "/kincir-merah.svg",
-    alt: "",
-    width: "1000",
-    height: "1000",
-    decoding: "async",
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "stories-kincir-blue-wrap" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
-    ...{ class: "stories-kincir-blue-spin" },
-});
-__VLS_asFunctionalElement(__VLS_intrinsicElements.img)({
-    ...{ class: "stories-kincir-blue" },
-    src: "/kincir-biru.svg",
-    alt: "",
-    width: "1000",
-    height: "1000",
-    decoding: "async",
-});
 __VLS_asFunctionalElement(__VLS_intrinsicElements.ol, __VLS_intrinsicElements.ol)({
     ...{ class: "stories-captions" },
     'aria-label': "Our Stories chapters",
@@ -2137,6 +2268,9 @@ for (const [cap] of __VLS_getVForSourceType((__VLS_ctx.storyCaptions))) {
                 width: cap.widthPct + '%',
                 textAlign: cap.align
             }) },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ class: "story-caption-exit" },
     });
     __VLS_asFunctionalElement(__VLS_intrinsicElements.p, __VLS_intrinsicElements.p)({
         ...{ class: "story-caption" },
@@ -2209,7 +2343,6 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
     viewBox: "0 0 1000 520",
-    ...{ style: {} },
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     id: "drawPath",
@@ -2264,6 +2397,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['scroll']} */ ;
 /** @type {__VLS_StyleScopedClasses['scroll-bob']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab2']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab2-viewport']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab2-inner']} */ ;
 /** @type {__VLS_StyleScopedClasses['ph']} */ ;
 /** @type {__VLS_StyleScopedClasses['ph-roll']} */ ;
@@ -2362,6 +2496,15 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['stories']} */ ;
 /** @type {__VLS_StyleScopedClasses['sr-only']} */ ;
 /** @type {__VLS_StyleScopedClasses['stories-stage']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories-decor-clip']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories-decor']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories-kincir-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories-kincir-spin']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories-kincir']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories-kincir-blue-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories-kincir-blue-spin']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories-kincir-blue']} */ ;
+/** @type {__VLS_StyleScopedClasses['stories-viewport']} */ ;
 /** @type {__VLS_StyleScopedClasses['stories-svg']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-intro-wrap']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-intro-fill']} */ ;
@@ -2374,18 +2517,13 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
 /** @type {__VLS_StyleScopedClasses['story-exit-letter']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-exit-branch']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-frame-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-cluster-exit']} */ ;
 /** @type {__VLS_StyleScopedClasses['c-pigura-group']} */ ;
 /** @type {__VLS_StyleScopedClasses['c-pigura-base']} */ ;
 /** @type {__VLS_StyleScopedClasses['c-pigura-edge']} */ ;
-/** @type {__VLS_StyleScopedClasses['stories-decor']} */ ;
-/** @type {__VLS_StyleScopedClasses['stories-kincir-wrap']} */ ;
-/** @type {__VLS_StyleScopedClasses['stories-kincir-spin']} */ ;
-/** @type {__VLS_StyleScopedClasses['stories-kincir']} */ ;
-/** @type {__VLS_StyleScopedClasses['stories-kincir-blue-wrap']} */ ;
-/** @type {__VLS_StyleScopedClasses['stories-kincir-blue-spin']} */ ;
-/** @type {__VLS_StyleScopedClasses['stories-kincir-blue']} */ ;
 /** @type {__VLS_StyleScopedClasses['stories-captions']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-caption-slot']} */ ;
+/** @type {__VLS_StyleScopedClasses['story-caption-exit']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-caption']} */ ;
 /** @type {__VLS_StyleScopedClasses['story-caption-line']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab4']} */ ;
