@@ -278,8 +278,8 @@ let audioEl = null;
 let closeDelayTimer = null;
 const syncNavbarMusicVolume = (immediate = false) => {
     const hasPlayingVideo = Object.values(videoStates).some((s) => s.isPlaying);
-    const targetMusicVol = hasPlayingVideo ? 0.06 : isAmbiencePlaying.value ? 0.18 : 1;
-    const targetAmbienceVol = hasPlayingVideo ? 0.06 : 0.85;
+    const targetMusicVol = hasPlayingVideo ? 0.06 : isAmbiencePlaying.value ? 0.1 : 1;
+    const targetAmbienceVol = hasPlayingVideo ? 0.06 : 1;
     if (audioEl) {
         gsap.killTweensOf(audioEl);
         if (immediate) {
