@@ -48,6 +48,22 @@ const currentTrack = computed(
   () => tracks.find((t) => t.id === currentTrackId.value) ?? null
 )
 
+const introHiText = 'Hey everyone.'
+const introDescText = 'A quiet archive of days we shared, small frames, familiar voices, and light worth keeping. Every ordinary afternoon lives on here, kept inside small prints and steady light.'
+const introHiWords = introHiText.split(' ').map((word, wi, arr) => ({
+  key: `hiw-${wi}`,
+  chars: Array.from(word + (wi < arr.length - 1 ? '\u00A0' : ''))
+}))
+const introDescWords = introDescText.split(' ').map((word, wi, arr) => ({
+  key: `w-${wi}`,
+  chars: Array.from(word + (wi < arr.length - 1 ? '\u00A0' : ''))
+}))
+const introStackPhotos = [
+  { id: 'ip1', src: '/foto-1.jpg', tilt: -3 },
+  { id: 'ip2', src: '/foto-3.jpg', tilt: 2.5 },
+  { id: 'ip3', src: '/foto-4.jpg', tilt: -1 },
+  { id: 'ip4', src: '/foto-5.jpg', tilt: 3.5 }
+]
 const stampLines = ['ordinary days,', 'laughter we keep']
 const bab3StampLines = ['into the dark,', 'still laughing']
 const bab3CardsData: Array<{ id: string; cls: string; src: string; ratio: string; note: string }> = [
@@ -623,6 +639,74 @@ gsap.to('#hero .hero-copy',{opacity:0,scale:.48,ease:'none',force3D:true,
 gsap.to('#hero .scroll',{opacity:0,y:()=>-60*getUiScale(),ease:'none',
   scrollTrigger:{trigger:'#hero',start:'top top',end:'bottom top',scrub:true,invalidateOnRefresh:true}});
 ScrollTrigger.create({trigger:'#hero',start:'top top',end:'+=100%',pin:true,pinSpacing:false});
+// Halaman Intro ("Hey everyone.") tepat di atas SEE ALL (#bab2), scrub dua arah mulus (masuk & balik pergi saat scroll ke atas)
+const reduceIntroMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+gsap.set('.intro-hi-ch', { opacity: 0 });
+gsap.set('.intro-desc-ch', { opacity: 0 });
+introStackPhotos.forEach((p, idx) => {
+  gsap.set('#' + p.id, {
+    opacity: 0,
+    x: reduceIntroMotion ? 0 : (idx % 2 === 0 ? -40 : 40) * getUiScale(),
+    y: reduceIntroMotion ? 0 : (24 + idx * 9) * getUiScale(),
+    scale: reduceIntroMotion ? 1 : 0.86,
+    rotate: p.tilt + (idx % 2 === 0 ? -4 : 4),
+    filter: reduceIntroMotion ? 'blur(0px)' : 'blur(14px)'
+  });
+});
+const introInTl = gsap.timeline({
+  scrollTrigger: {
+    trigger: '#intro',
+    start: 'top 86%',
+    end: 'top 14%',
+    scrub: true,
+    invalidateOnRefresh: true
+  }
+});
+introInTl
+  .to('.intro-hi-ch', { opacity: 1, stagger: 0.038, duration: 0.04, ease: 'none' }, 0)
+  .to('.intro-desc-ch', { opacity: 1, stagger: 0.008, duration: 0.03, ease: 'none' }, 0.22);
+introStackPhotos.forEach((p, idx) => {
+  introInTl.to(
+    '#' + p.id,
+    {
+      opacity: 1,
+      x: 0,
+      y: 0,
+      scale: 1,
+      rotate: p.tilt,
+      filter: 'blur(0px)',
+      duration: 0.48,
+      ease: 'power2.out'
+    },
+    0.08 + idx * 0.11
+  );
+});
+const introExits: Array<{ sel: string; x: number; y: number; rot?: number; scale?: number }> = [
+  { sel: '.intro-hi-exit', x: -380, y: -160 },
+  { sel: '.intro-desc-exit', x: -240, y: -230, scale: 0.94 },
+  { sel: '#ip1 .intro-stack-roll', x: -40, y: -290, rot: -18 },
+  { sel: '#ip2 .intro-stack-roll', x: 340, y: -210, rot: 22 },
+  { sel: '#ip3 .intro-stack-roll', x: 290, y: -170, rot: -16 },
+  { sel: '#ip4 .intro-stack-roll', x: 390, y: -130, rot: 24 }
+];
+introExits.forEach(({ sel, x, y, rot, scale }) => {
+  gsap.to(sel, {
+    x: () => (reduceIntroMotion ? 0 : x * getUiScale()),
+    y: () => (reduceIntroMotion ? 0 : y * getUiScale()),
+    rotation: reduceIntroMotion ? 0 : (rot ?? 0),
+    scale: scale ?? 1,
+    opacity: 0,
+    filter: () => (reduceIntroMotion ? 'blur(0px)' : 'blur(8px)'),
+    ease: 'none',
+    scrollTrigger: {
+      trigger: '#bab2',
+      start: 'top 85%',
+      end: 'top 40%',
+      scrub: true,
+      invalidateOnRefresh: true
+    }
+  });
+});
 gsap.fromTo('#bab2',{yPercent:0},{yPercent:0,ease:'none'});
 // bab 2: judul "Pictures" muncul smooth di tengah saat halaman kosong, jeda dulu, lalu memudar & mengecil cepat di tempat sambil foto masuk 1 per 1
 gsap.set('.title2-wrap', { xPercent: -50, yPercent: -50 });
@@ -2882,6 +2966,33 @@ onUnmounted(() => {
 <div class="mid"><div class="hero-copy"><h1>ELCIONE</h1><svg class="hero-wave" width="136" height="14" viewBox="0 0 136 14" fill="none" aria-hidden="true"><path d="M4,7 Q20,2.5 36,7 T68,7 T100,7 T132,7" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/></svg><div class="sub">OURS MEMORY</div></div></div>
 <div class="scroll"><span class="scroll-bob">Scroll<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11.293 17.707L7.293 13.707C6.902 13.317 6.902 12.683 7.293 12.293C7.683 11.902 8.317 11.902 8.707 12.293L11 14.586V7C11 6.448 11.448 6 12 6C12.552 6 13 6.448 13 7V14.586L15.293 12.293C15.683 11.902 16.317 11.902 16.707 12.293C17.098 12.683 17.098 13.317 16.707 13.707L12.707 17.707C12.317 18.098 11.683 18.098 11.293 17.707Z" fill="currentColor"/></svg></span></div>
 </section>
+<section class="intro" id="intro" aria-label="Pengenalan ELCIONE">
+  <div class="intro-viewport">
+    <div class="intro-inner">
+      <div class="intro-hi-exit">
+        <h2 class="intro-hi" :aria-label="introHiText">
+          <span v-for="word in introHiWords" :key="word.key" class="intro-word" aria-hidden="true"><span v-for="(ch, ci) in word.chars" :key="ci" class="intro-hi-ch">{{ ch }}</span></span>
+        </h2>
+      </div>
+      <div class="intro-desc-exit">
+        <p class="intro-desc" :aria-label="introDescText">
+          <span v-for="word in introDescWords" :key="word.key" class="intro-word" aria-hidden="true"><span v-for="(ch, ci) in word.chars" :key="ci" class="intro-desc-ch">{{ ch }}</span></span>
+        </p>
+      </div>
+      <div
+        v-for="p in introStackPhotos"
+        :key="p.id"
+        :id="p.id"
+        class="intro-stack-item"
+        data-media-guard="intro-photo"
+      >
+        <div class="intro-stack-roll">
+          <img :src="p.src" alt="Kenangan hangat ELCIONE" />
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 <section class="bab2" id="bab2">
 <div class="bab2-viewport">
 <div class="bab2-inner">
@@ -3572,9 +3683,9 @@ body{background:#f7f2e9;color:#2b2620;font-family:'Space Mono',monospace;overflo
 @keyframes vinylSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.nav-disc-wrap,.track-cover.is-spinning{animation:none}}
 section{position:relative;overflow:hidden}
-.hero{height:100vh;background:#111}
-.hero .grid{position:absolute;inset:0;display:grid;grid-template-columns:58% 42%;grid-template-rows:52% 48%}
-.hero .grid img{width:100%;height:100%;object-fit:cover;object-position:center 26%}
+.hero{height:100vh;height:100dvh;background:#111}
+.hero .grid{position:absolute;inset:0;width:100%;height:100%;display:grid;grid-template-columns:58% 42%;grid-template-rows:52% 48%}
+.hero .grid img{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:cover;object-position:center 26%}
 .hero .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.3),rgba(0,0,0,.62) 55%,rgba(0,0,0,.68))}
 .hero .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;z-index:4}
 .hero .hero-copy{display:flex;flex-direction:column;align-items:center;will-change:transform,opacity}
@@ -3585,6 +3696,27 @@ section{position:relative;overflow:hidden}
 .hero .scroll-bob{display:inline-block;animation:pulse 1.6s ease-in-out infinite}
 .hero .scroll svg{display:block;width:max(16px,calc(20 * var(--u)));height:max(16px,calc(20 * var(--u)));margin:calc(6 * var(--u)) auto 0}
 @keyframes pulse{0%,100%{transform:translateY(0);opacity:1}50%{transform:translateY(calc(8 * var(--u)));opacity:.55}}
+/* halaman intro tepat di atas SEE ALL, turun serentak ~1.5cm tanpa merubah proporsi & rapat tanpa garis pemisah ke SEE ALL */
+.intro{height:calc(100vh - 50 * var(--u));padding-bottom:4px;margin-bottom:-4px;z-index:10;background:#f7f2e9;color:#2b2620}
+.intro-viewport{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.intro-inner{position:relative;width:var(--stage-w);height:100%;transform:translateY(calc(52 * var(--u)))}
+.intro-hi-exit{position:absolute;left:7%;top:29%;width:43%;will-change:transform,opacity,filter}
+.intro-hi{font-family:'Bagel Fat One';font-size:calc(74 * var(--u));font-weight:400;line-height:1.06;color:#2b2620;margin:0}
+.intro-hi-ch{display:inline-block}
+.intro-desc-exit{position:absolute;left:7%;top:49%;width:39%;will-change:transform,opacity,filter}
+.intro-desc{font-family:'Space Mono',monospace;font-size:max(13px,calc(15 * var(--u)));line-height:1.74;color:#5f5549}
+.intro-word{display:inline-block;white-space:nowrap}
+.intro-desc-ch{display:inline-block}
+.intro-stack-item{position:absolute;cursor:pointer;will-change:transform,opacity,filter}
+.intro-stack-item:hover{z-index:20 !important}
+.intro-stack-roll{width:100%;height:100%;overflow:hidden;box-shadow:0 calc(16 * var(--u)) calc(40 * var(--u)) rgba(43,38,32,.22);transition:box-shadow .42s cubic-bezier(.22,1,.36,1)}
+.intro-stack-item:hover .intro-stack-roll{box-shadow:0 calc(26 * var(--u)) calc(54 * var(--u)) rgba(43,38,32,.36)}
+.intro-stack-roll img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .55s cubic-bezier(.22,1,.36,1)}
+.intro-stack-item:hover img{transform:scale(1.06)}
+#ip1{left:54%;top:24%;width:17%;aspect-ratio:4/3;z-index:1}
+#ip2{left:73%;top:26%;width:19%;aspect-ratio:16/10;z-index:2}
+#ip3{left:60%;top:45%;width:22%;aspect-ratio:16/10;z-index:4}
+#ip4{left:75%;top:57%;width:16%;aspect-ratio:4/3;z-index:3}
 /* bab 2 Pictures, susunan acc rusdi tanpa foto 7 dan 9, terkunci pada rasio stage 1520x731 CSS px */
 .bab2{height:calc(100vh + 150 * var(--u));z-index:10;background:#f7f2e9}
 .bab2-viewport{position:relative;width:100%;height:100vh;display:flex;align-items:center;justify-content:center}

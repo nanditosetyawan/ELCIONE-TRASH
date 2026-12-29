@@ -28,6 +28,22 @@ const filteredTracks = computed(() => {
     return tracks.filter((t) => t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q));
 });
 const currentTrack = computed(() => tracks.find((t) => t.id === currentTrackId.value) ?? null);
+const introHiText = 'Hey everyone.';
+const introDescText = 'A quiet archive of days we shared, small frames, familiar voices, and light worth keeping. Every ordinary afternoon lives on here, kept inside small prints and steady light.';
+const introHiWords = introHiText.split(' ').map((word, wi, arr) => ({
+    key: `hiw-${wi}`,
+    chars: Array.from(word + (wi < arr.length - 1 ? '\u00A0' : ''))
+}));
+const introDescWords = introDescText.split(' ').map((word, wi, arr) => ({
+    key: `w-${wi}`,
+    chars: Array.from(word + (wi < arr.length - 1 ? '\u00A0' : ''))
+}));
+const introStackPhotos = [
+    { id: 'ip1', src: '/foto-1.jpg', tilt: -3 },
+    { id: 'ip2', src: '/foto-3.jpg', tilt: 2.5 },
+    { id: 'ip3', src: '/foto-4.jpg', tilt: -1 },
+    { id: 'ip4', src: '/foto-5.jpg', tilt: 3.5 }
+];
 const stampLines = ['ordinary days,', 'laughter we keep'];
 const bab3StampLines = ['into the dark,', 'still laughing'];
 const bab3CardsData = [
@@ -605,6 +621,70 @@ onMounted(() => {
         gsap.to('#hero .scroll', { opacity: 0, y: () => -60 * getUiScale(), ease: 'none',
             scrollTrigger: { trigger: '#hero', start: 'top top', end: 'bottom top', scrub: true, invalidateOnRefresh: true } });
         ScrollTrigger.create({ trigger: '#hero', start: 'top top', end: '+=100%', pin: true, pinSpacing: false });
+        // Halaman Intro ("Hey everyone.") tepat di atas SEE ALL (#bab2), scrub dua arah mulus (masuk & balik pergi saat scroll ke atas)
+        const reduceIntroMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        gsap.set('.intro-hi-ch', { opacity: 0 });
+        gsap.set('.intro-desc-ch', { opacity: 0 });
+        introStackPhotos.forEach((p, idx) => {
+            gsap.set('#' + p.id, {
+                opacity: 0,
+                x: reduceIntroMotion ? 0 : (idx % 2 === 0 ? -40 : 40) * getUiScale(),
+                y: reduceIntroMotion ? 0 : (24 + idx * 9) * getUiScale(),
+                scale: reduceIntroMotion ? 1 : 0.86,
+                rotate: p.tilt + (idx % 2 === 0 ? -4 : 4),
+                filter: reduceIntroMotion ? 'blur(0px)' : 'blur(14px)'
+            });
+        });
+        const introInTl = gsap.timeline({
+            scrollTrigger: {
+                trigger: '#intro',
+                start: 'top 86%',
+                end: 'top 14%',
+                scrub: true,
+                invalidateOnRefresh: true
+            }
+        });
+        introInTl
+            .to('.intro-hi-ch', { opacity: 1, stagger: 0.038, duration: 0.04, ease: 'none' }, 0)
+            .to('.intro-desc-ch', { opacity: 1, stagger: 0.008, duration: 0.03, ease: 'none' }, 0.22);
+        introStackPhotos.forEach((p, idx) => {
+            introInTl.to('#' + p.id, {
+                opacity: 1,
+                x: 0,
+                y: 0,
+                scale: 1,
+                rotate: p.tilt,
+                filter: 'blur(0px)',
+                duration: 0.48,
+                ease: 'power2.out'
+            }, 0.08 + idx * 0.11);
+        });
+        const introExits = [
+            { sel: '.intro-hi-exit', x: -380, y: -160 },
+            { sel: '.intro-desc-exit', x: -240, y: -230, scale: 0.94 },
+            { sel: '#ip1 .intro-stack-roll', x: -40, y: -290, rot: -18 },
+            { sel: '#ip2 .intro-stack-roll', x: 340, y: -210, rot: 22 },
+            { sel: '#ip3 .intro-stack-roll', x: 290, y: -170, rot: -16 },
+            { sel: '#ip4 .intro-stack-roll', x: 390, y: -130, rot: 24 }
+        ];
+        introExits.forEach(({ sel, x, y, rot, scale }) => {
+            gsap.to(sel, {
+                x: () => (reduceIntroMotion ? 0 : x * getUiScale()),
+                y: () => (reduceIntroMotion ? 0 : y * getUiScale()),
+                rotation: reduceIntroMotion ? 0 : (rot ?? 0),
+                scale: scale ?? 1,
+                opacity: 0,
+                filter: () => (reduceIntroMotion ? 'blur(0px)' : 'blur(8px)'),
+                ease: 'none',
+                scrollTrigger: {
+                    trigger: '#bab2',
+                    start: 'top 85%',
+                    end: 'top 40%',
+                    scrub: true,
+                    invalidateOnRefresh: true
+                }
+            });
+        });
         gsap.fromTo('#bab2', { yPercent: 0 }, { yPercent: 0, ease: 'none' });
         // bab 2: judul "Pictures" muncul smooth di tengah saat halaman kosong, jeda dulu, lalu memudar & mengecil cepat di tempat sambil foto masuk 1 per 1
         gsap.set('.title2-wrap', { xPercent: -50, yPercent: -50 });
@@ -2878,6 +2958,74 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     fill: "currentColor",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElements.section)({
+    ...{ class: "intro" },
+    id: "intro",
+    'aria-label': "Pengenalan ELCIONE",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "intro-viewport" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "intro-inner" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "intro-hi-exit" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.h2, __VLS_intrinsicElements.h2)({
+    ...{ class: "intro-hi" },
+    'aria-label': (__VLS_ctx.introHiText),
+});
+for (const [word] of __VLS_getVForSourceType((__VLS_ctx.introHiWords))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+        key: (word.key),
+        ...{ class: "intro-word" },
+        'aria-hidden': "true",
+    });
+    for (const [ch, ci] of __VLS_getVForSourceType((word.chars))) {
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+            key: (ci),
+            ...{ class: "intro-hi-ch" },
+        });
+        (ch);
+    }
+}
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "intro-desc-exit" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.p, __VLS_intrinsicElements.p)({
+    ...{ class: "intro-desc" },
+    'aria-label': (__VLS_ctx.introDescText),
+});
+for (const [word] of __VLS_getVForSourceType((__VLS_ctx.introDescWords))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+        key: (word.key),
+        ...{ class: "intro-word" },
+        'aria-hidden': "true",
+    });
+    for (const [ch, ci] of __VLS_getVForSourceType((word.chars))) {
+        __VLS_asFunctionalElement(__VLS_intrinsicElements.span, __VLS_intrinsicElements.span)({
+            key: (ci),
+            ...{ class: "intro-desc-ch" },
+        });
+        (ch);
+    }
+}
+for (const [p] of __VLS_getVForSourceType((__VLS_ctx.introStackPhotos))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        key: (p.id),
+        id: (p.id),
+        ...{ class: "intro-stack-item" },
+        'data-media-guard': "intro-photo",
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        ...{ class: "intro-stack-roll" },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.img)({
+        src: (p.src),
+        alt: "Kenangan hangat ELCIONE",
+    });
+}
+__VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElements.section)({
     ...{ class: "bab2" },
     id: "bab2",
 });
@@ -3993,6 +4141,19 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElement
 /** @type {__VLS_StyleScopedClasses['sub']} */ ;
 /** @type {__VLS_StyleScopedClasses['scroll']} */ ;
 /** @type {__VLS_StyleScopedClasses['scroll-bob']} */ ;
+/** @type {__VLS_StyleScopedClasses['intro']} */ ;
+/** @type {__VLS_StyleScopedClasses['intro-viewport']} */ ;
+/** @type {__VLS_StyleScopedClasses['intro-inner']} */ ;
+/** @type {__VLS_StyleScopedClasses['intro-hi-exit']} */ ;
+/** @type {__VLS_StyleScopedClasses['intro-hi']} */ ;
+/** @type {__VLS_StyleScopedClasses['intro-word']} */ ;
+/** @type {__VLS_StyleScopedClasses['intro-hi-ch']} */ ;
+/** @type {__VLS_StyleScopedClasses['intro-desc-exit']} */ ;
+/** @type {__VLS_StyleScopedClasses['intro-desc']} */ ;
+/** @type {__VLS_StyleScopedClasses['intro-word']} */ ;
+/** @type {__VLS_StyleScopedClasses['intro-desc-ch']} */ ;
+/** @type {__VLS_StyleScopedClasses['intro-stack-item']} */ ;
+/** @type {__VLS_StyleScopedClasses['intro-stack-roll']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab2']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab2-viewport']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab2-inner']} */ ;
@@ -4162,6 +4323,11 @@ const __VLS_self = (await import('vue')).defineComponent({
             isShuffle: isShuffle,
             filteredTracks: filteredTracks,
             currentTrack: currentTrack,
+            introHiText: introHiText,
+            introDescText: introDescText,
+            introHiWords: introHiWords,
+            introDescWords: introDescWords,
+            introStackPhotos: introStackPhotos,
             stampLines: stampLines,
             bab3StampLines: bab3StampLines,
             bab3CardsData: bab3CardsData,
