@@ -438,10 +438,6 @@ export const memberBranchGroups: MemberGroup[] = [
   }
 ]
 
-// Lintasan garis hijau fase awal mengelilingi judul Our Member
-export const memberDrawPathOrigD = 'M120,60 C60,300 420,420 560,240 C680,90 420,60 520,300 C600,480 900,420 940,140'
-
-
 // Lintasan garis hijau panjang dari kurva Our Member memutar hingga sumbu vertikal tengah (500, 198..352)
 export const memberDrawPathExtendedD = 'M120.00 60.00C60.00 300.00 420.00 420.00 560.00 240.00C680.00 90.00 420.00 60.00 520.00 300.00C600.00 480.00 900.00 420.00 940.00 140.00C955.00 62.00 905.00 42.00 838.00 105.00C771.00 168.00 548.00 296.00 308.00 358.00C178.00 392.00 76.00 338.00 76.00 255.00C76.00 165.00 198.00 102.00 355.00 108.00C456.00 112.00 500.00 134.00 500.00 198.00C500.00 249.00 500.00 301.00 500.00 352.00'
 

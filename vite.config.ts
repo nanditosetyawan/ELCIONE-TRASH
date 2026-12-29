@@ -6,12 +6,29 @@ import vue from '@vitejs/plugin-vue'
 
 
 
-// Pengaturan build Vite: memisahkan output video ke folder dist/videos/ dan aset lain ke dist/assets/
+// Pengaturan build Vite: injeksi CSP build-only, pemisahan chunk vendor, dan subfolder aset video
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    {
+      name: 'elcione-build-csp',
+      apply: 'build',
+      transformIndexHtml(html) {
+        const cspMeta =
+          `  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">`
+        return html.replace(/(<meta name="viewport"[^>]*>)/i, `$1\n${cspMeta}`)
+      }
+    }
+  ],
   build: {
+    target: 'es2022',
+    sourcemap: false,
     rollupOptions: {
       output: {
+        manualChunks: {
+          vue: ['vue'],
+          gsap: ['gsap']
+        },
         // Fungsi penentu subfolder output berdasarkan ekstensi file aset
         assetFileNames: (assetInfo) => {
           const fileName = assetInfo.names?.[0] ?? assetInfo.name ?? ''

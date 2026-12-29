@@ -157,9 +157,15 @@ const fetchTrackCover = async (src: string): Promise<string | null> => {
   }
 }
 
-// Menjalankan ekstraksi cover untuk setiap track saat inisialisasi
-tracks.forEach((track) => {
-  void fetchTrackCover(track.src).then((coverUrl) => {
-    if (coverUrl) track.cover = coverUrl
+let trackCoversLoaded = false
+
+// Menjalankan ekstraksi cover ID3 secara malas (idempoten, hanya sekali saat musik dibuka/diputar)
+export const loadTrackCovers = (): void => {
+  if (trackCoversLoaded) return
+  trackCoversLoaded = true
+  tracks.forEach((track) => {
+    void fetchTrackCover(track.src).then((coverUrl) => {
+      if (coverUrl) track.cover = coverUrl
+    })
   })
-})
+}

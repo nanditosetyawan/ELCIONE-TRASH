@@ -9,7 +9,7 @@ import { ScrollSmoother } from 'gsap/ScrollSmoother'
 import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin'
 import { MorphSVGPlugin } from 'gsap/MorphSVGPlugin'
 import { MotionPathPlugin } from 'gsap/MotionPathPlugin'
-import { tracks, type Track } from './music/tracks'
+import { tracks, loadTrackCovers, type Track } from './music/tracks'
 import { ambienceSources } from './ambience/sounds'
 import { storyLeadLetters, storyFinalS } from './stories/letters'
 import { storyClusters, buildPiguraData } from './stories/pigura'
@@ -243,6 +243,9 @@ const toggleVideoPlay = (id: string) => {
         otherVid.pause()
       }
     })
+    if (vid.preload === 'none') {
+      vid.preload = 'metadata'
+    }
     vid.muted = false
     vid.volume = 1
     vid.play().catch(() => {})
@@ -456,6 +459,9 @@ const toggleAmbience = () => {
   if (isAmbiencePlaying.value) {
     if (!ambienceEl) {
       ambienceEl = new Audio(src)
+      if ('disableRemotePlayback' in ambienceEl) {
+        ambienceEl.disableRemotePlayback = true
+      }
       ambienceEl.onended = () => {
         isAmbiencePlaying.value = false
         syncNavbarMusicVolume()
@@ -510,9 +516,13 @@ const advanceNextTrack = (current: Track) => {
 
 // Memulai pemutaran audio musik dari track yang dipilih
 const startTrackAudio = (track: Track) => {
+  loadTrackCovers()
   stopAudioEngine()
   if (!audioEl) {
     audioEl = new Audio()
+    if ('disableRemotePlayback' in audioEl) {
+      audioEl.disableRemotePlayback = true
+    }
   }
   const targetHref = new URL(track.src, window.location.href).href
   if (audioEl.src !== targetHref) {
@@ -528,6 +538,7 @@ const startTrackAudio = (track: Track) => {
 
 // Tombol play/pause per baris track musik
 const toggleTrackPlay = (track: Track) => {
+  loadTrackCovers()
   if (currentTrackId.value === track.id) {
     if (isPlaying.value) {
       isPlaying.value = false
@@ -559,6 +570,9 @@ const skipTrack = (dir: -1 | 1) => {
 const toggleMusicPopover = () => {
   if (!isIsland.value) return
   isMusicOpen.value = !isMusicOpen.value
+  if (isMusicOpen.value) {
+    loadTrackCovers()
+  }
 }
 
 
@@ -724,7 +738,7 @@ onMounted(() => {
 
   // Pelindung global UI & media (teks anti-blok kecuali form/input; media/SVG anti klik-kanan & drag; otomatis berlaku untuk elemen baru)
   const MEDIA_GUARD_SELECTOR =
-    'img, video, picture, canvas, svg, .ph, .card, .vcard, .vcard-player, .track-cover, .nav-disc-wrap, #hero, .stories-viewport, .c-pigura-group, .c-pigura-exit, [data-media-guard]'
+    'img, video, picture, canvas, svg, image, .ph, .card, .vcard, .vcard-player, .track-cover, .nav-disc-wrap, #hero, .stories-viewport, .c-pigura-group, .c-pigura-exit, [data-media-guard]'
   const EDITABLE_SELECTOR =
     'input, textarea, select, [contenteditable="true"], [contenteditable=""], [data-allow-select]'
   const resolveGuardEl = (target: EventTarget | null): Element | null => {
@@ -732,9 +746,17 @@ onMounted(() => {
     if (target instanceof Node) return target.parentElement
     return null
   }
-  const MEDIA_NOINDEX_SELECTOR = 'img, video, picture, canvas, svg, .c-pigura-group, [data-media-guard]'
+  const MEDIA_DRAGGABLE_SELECTOR = 'img, video, picture, canvas, svg, image'
+  const MEDIA_NOINDEX_SELECTOR = 'img, video, picture, canvas, svg, image, .c-pigura-group, [data-media-guard]'
   const applyMediaAttrs = (node: Element) => {
-    if (node.matches('img, video, picture, canvas, svg')) {
+    const needsDraggable = node.matches(MEDIA_DRAGGABLE_SELECTOR)
+    if (
+      node.hasAttribute('data-media-noindex') &&
+      (!needsDraggable || node.getAttribute('draggable') === 'false')
+    ) {
+      return
+    }
+    if (needsDraggable) {
       if (node.getAttribute('draggable') !== 'true') node.setAttribute('draggable', 'false')
     }
     if (node.matches(MEDIA_NOINDEX_SELECTOR)) {
@@ -808,6 +830,7 @@ gsap.to('#hero .hero-copy',{opacity:0,scale:.48,ease:'none',force3D:true,
 gsap.to('#hero .scroll',{opacity:0,y:()=>-60*getUiScale(),ease:'none',
   scrollTrigger:{trigger:'#hero',start:'top top',end:'bottom top',scrub:true,invalidateOnRefresh:true}});
 ScrollTrigger.create({trigger:'#hero',start:'top top',end:'+=100%',pin:true,pinSpacing:false});
+ScrollTrigger.create({trigger:'#hero',start:'top bottom',end:'bottom top',toggleClass:'is-in-view'});
 
 
 
@@ -818,16 +841,6 @@ ScrollTrigger.create({trigger:'#hero',start:'top top',end:'+=100%',pin:true,pinS
 const reduceIntroMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 gsap.set('.intro-hi-ch', { opacity: 0 });
 gsap.set('.intro-desc-ch', { opacity: 0 });
-introStackPhotos.forEach((p, idx) => {
-  gsap.set('#' + p.id, {
-    opacity: 0,
-    x: reduceIntroMotion ? 0 : (idx % 2 === 0 ? -40 : 40) * getUiScale(),
-    y: reduceIntroMotion ? 0 : (24 + idx * 9) * getUiScale(),
-    scale: reduceIntroMotion ? 1 : 0.86,
-    rotate: p.tilt + (idx % 2 === 0 ? -4 : 4),
-    filter: reduceIntroMotion ? 'blur(0px)' : 'blur(14px)'
-  });
-});
 const introInTl = gsap.timeline({
   scrollTrigger: {
     trigger: '#intro',
@@ -841,8 +854,16 @@ introInTl
   .to('.intro-hi-ch', { opacity: 1, stagger: 0.036, duration: 0.04, ease: 'none' }, 0)
   .to('.intro-desc-ch', { opacity: 1, stagger: 0.004, duration: 0.03, ease: 'none' }, 0.24);
 introStackPhotos.forEach((p, idx) => {
-  introInTl.to(
+  introInTl.fromTo(
     '#' + p.id,
+    {
+      opacity: 0,
+      x: () => (reduceIntroMotion ? 0 : (idx % 2 === 0 ? -40 : 40) * getUiScale()),
+      y: () => (reduceIntroMotion ? 0 : (24 + idx * 9) * getUiScale()),
+      scale: reduceIntroMotion ? 1 : 0.86,
+      rotate: p.tilt + (idx % 2 === 0 ? -4 : 4),
+      filter: reduceIntroMotion ? 'blur(0px)' : 'blur(14px)'
+    },
     {
       opacity: 1,
       x: 0,
@@ -875,14 +896,13 @@ introExits.forEach(({ sel, x, y, rot, scale }) => {
     ease: 'none',
     scrollTrigger: {
       trigger: '#bab2',
-      start: 'top 85%',
-      end: 'top 40%',
+      start: 'top 95%',
+      end: 'top 62%',
       scrub: true,
       invalidateOnRefresh: true
     }
   });
 });
-gsap.fromTo('#bab2',{yPercent:0},{yPercent:0,ease:'none'});
 
 
 
@@ -890,11 +910,12 @@ gsap.fromTo('#bab2',{yPercent:0},{yPercent:0,ease:'none'});
 // SECTION: ANIMASI BAB 2 ("SEE ALL" & 7 FOTO BERANTAKAN + AMBIENCE)
 // ============================================================================
 // Judul SEE ALL muncul halus lalu meredup saat ke-7 foto masuk bergiliran ke layar
+ScrollTrigger.create({trigger:'#bab2',start:'top bottom',end:'bottom top',toggleClass:'is-in-view'});
 gsap.set('.title2-wrap', { xPercent: -50, yPercent: -50 });
 gsap.fromTo('.title2-wrap',
   { opacity: 0, scale: .82, y: () => 40 * getUiScale(), filter: 'blur(10px)' },
   { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)', ease: 'power2.out',
-    scrollTrigger: { trigger: '#bab2', start: 'top 80%', end: 'top 10%', scrub: 1, invalidateOnRefresh: true } }
+    scrollTrigger: { trigger: '#bab2', start: 'top 62%', end: 'top 10%', scrub: 1, invalidateOnRefresh: true } }
 );
 const order=[1,2,3,4,5,6,8],tilts: Record<number, number> = {1:0,2:-1,3:1,4:0,5:0,6:0,8:0};
 const enterFrom: Record<number, gsap.TweenVars> = {
@@ -947,7 +968,7 @@ exitRolls.forEach(({ sel, x, y, rot }) => {
     rotation: rot,
     opacity: 0,
     ease: 'none',
-    scrollTrigger: { trigger: '#bab3', start: 'top 95%', end: 'top 20%', scrub: true, invalidateOnRefresh: true }
+    scrollTrigger: { trigger: '#bab3', start: 'top 100%', end: 'top 52%', scrub: true, invalidateOnRefresh: true }
   });
 });
 gsap.fromTo('body, #smooth-wrapper, #bab2',{backgroundColor:'#f7f2e9'},{backgroundColor:'#17140f',ease:'none',
@@ -972,17 +993,18 @@ if (track) {
     const vw = getViewportWidth();
     const half = vw * 0.5;
     const span = Math.min(vw, REF_STAGE_W * getUiScale()) * 0.65;
-    card3dList.forEach(({ card, el }) => {
-      const rect = card.getBoundingClientRect();
+    const rects = card3dList.map(({ card }) => card.getBoundingClientRect());
+    for (let i = 0; i < card3dList.length; i++) {
+      const rect = rects[i];
       const center = rect.left + rect.width * 0.5;
       const t = gsap.utils.clamp(-1, 1, (center - half) / span);
-      gsap.set(el, {
+      gsap.set(card3dList[i].el, {
         rotateY: 8 * t,
         scale: 1 - 0.04 * Math.abs(t),
         transformPerspective: 1200,
         force3D: true
       });
-    });
+    }
   };
 
   gsap.to(track,{x:()=>-getScrollDist(),ease:'none',force3D:true,
@@ -996,7 +1018,7 @@ if (track) {
   gsap.fromTo('#bab3 .card-enter',
     { y: () => 80 * getUiScale(), scale: .92, opacity: 0 },
     { y: 0, scale: 1, opacity: 1, stagger: .06, ease: 'none', force3D: true,
-      scrollTrigger: { trigger: '#bab3', start: 'top 90%', end: 'top 25%', scrub: true, invalidateOnRefresh: true } }
+      scrollTrigger: { trigger: '#bab3', start: 'top 62%', end: 'top 18%', scrub: true, invalidateOnRefresh: true } }
   );
 
   // Hover 60fps GSAP: efek suram + zoom dulu, lalu berputar 3D campuran kanan/kiri/sudut ke sisi belakang polosan putih
@@ -1113,7 +1135,7 @@ if (track) {
           trigger: '#stories',
           start: 'top 95%',
           endTrigger: '.stories-stage',
-          end: 'top 15%',
+          end: 'top 44%',
           scrub: true,
           invalidateOnRefresh: true
         }
@@ -1146,7 +1168,7 @@ if (track) {
           trigger: '#stories',
           start: 'top 95%',
           endTrigger: '.stories-stage',
-          end: 'top 15%',
+          end: 'top 44%',
           scrub: true,
           invalidateOnRefresh: true
         }
@@ -1393,6 +1415,7 @@ if (storyTrackEl && storyPlaneEl) {
   const storyKincirBlueSpinEl = document.querySelector('.stories-kincir-blue-spin') as HTMLElement | null;
   const storyCaptionsEl = document.querySelector('.stories-captions') as HTMLElement | null;
   const reduceStoryMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cachedVw = getViewportWidth();
   let cachedVh = window.innerHeight;
   let cachedStageW = 0;
   let cachedStageH = 0;
@@ -1401,16 +1424,16 @@ if (storyTrackEl && storyPlaneEl) {
   let cachedClipTopInStage = 0;
   const syncViewportLayout = () => {
     syncRootViewportVars();
+    cachedVw = getViewportWidth();
     cachedVh = window.innerHeight;
     const uiScale = getUiScale();
     const isTall = cachedVh > REF_STAGE_H * uiScale + 4;
     storiesStageEl?.classList.toggle('is-tall-viewport', isTall);
     storiesViewportEl?.classList.toggle('is-tall-viewport', isTall);
-    storiesDecorClipEl?.classList.toggle('is-tall-viewport', isTall);
     cachedStageW = storiesViewportEl?.clientWidth || REF_STAGE_W * uiScale;
     cachedStageH = storiesViewportEl?.clientHeight || REF_STAGE_H * uiScale;
     cachedDecorH = (cachedStageW * 3845) / 1200;
-    cachedWheelSize = 0.45 * cachedStageW;
+    cachedWheelSize = Math.min(Math.max(0.45 * cachedStageW, 0.85 * cachedVh), 0.50 * cachedVw);
     cachedClipTopInStage = (cachedVh - cachedStageH) * 0.5;
   };
   onLiveResizeSync = () => {
@@ -1468,11 +1491,11 @@ if (storyTrackEl && storyPlaneEl) {
   const kincirWheels: Array<{
     wrapEl: HTMLElement | null;
     tween: gsap.core.Tween | null;
-    topRatio: number;
+    centerRatio: number;
     domVisible: boolean | null;
   }> = [
-    { wrapEl: storyKincirWrapEl, tween: redSpinTween, topRatio: 0.3407, domVisible: null },
-    { wrapEl: storyKincirBlueWrapEl, tween: blueSpinTween, topRatio: 0.7545, domVisible: null }
+    { wrapEl: storyKincirWrapEl, tween: redSpinTween, centerRatio: 0.41092, domVisible: null },
+    { wrapEl: storyKincirBlueWrapEl, tween: blueSpinTween, centerRatio: 0.82472, domVisible: null }
   ];
   const syncKincirPlayback = () => {
     if (!storiesOuterSt || !storiesPinSt || !storiesDecorClipEl || cachedStageH <= 0) {
@@ -1486,8 +1509,8 @@ if (storyTrackEl && storyPlaneEl) {
     const pinStart = storiesPinSt.start;
     const pinEnd = storiesPinSt.end;
     const stageTop = scrollY < pinStart ? pinStart - scrollY : scrollY <= pinEnd ? 0 : pinEnd - scrollY;
-    const clipTop = stageTop + cachedClipTopInStage;
-    const clipBottom = clipTop + cachedStageH;
+    const clipTop = stageTop;
+    const clipBottom = stageTop + cachedVh;
     const visTop = Math.max(0, clipTop);
     const visBottom = Math.min(cachedVh, clipBottom);
     const clipVisible = visBottom > visTop;
@@ -1499,8 +1522,9 @@ if (storyTrackEl && storyPlaneEl) {
       let spinVisible = false;
       let domVisible = false;
       if (clipVisible && wheel.wrapEl) {
-        const wheelTop = clipTop + decorY + wheel.topRatio * cachedDecorH;
-        const wheelBottom = wheelTop + cachedWheelSize;
+        const wheelCenterY = stageTop + cachedClipTopInStage + decorY + wheel.centerRatio * cachedDecorH;
+        const wheelTop = wheelCenterY - 0.5 * cachedWheelSize;
+        const wheelBottom = wheelCenterY + 0.5 * cachedWheelSize;
         spinVisible = wheelBottom - padY > visTop && wheelTop + padY < visBottom;
         domVisible = wheelBottom + domPad > visTop && wheelTop - domPad < visBottom;
       }
@@ -2080,7 +2104,7 @@ if (storyTrackEl && storyPlaneEl) {
         scrollTrigger: {
           trigger: '#bab4',
           start: 'top 98%',
-          end: 'top 32%',
+          end: 'top 44%',
           scrub: true,
           invalidateOnRefresh: true
         }
@@ -2108,7 +2132,7 @@ if (storyTrackEl && storyPlaneEl) {
         scrollTrigger: {
           trigger: '#bab4',
           start: 'top 98%',
-          end: 'top 32%',
+          end: 'top 44%',
           scrub: true,
           invalidateOnRefresh: true,
           onUpdate: syncC7Exited,
@@ -2120,7 +2144,7 @@ if (storyTrackEl && storyPlaneEl) {
     ScrollTrigger.create({
       trigger: '#bab4',
       start: 'top 98%',
-      end: 'top 32%',
+      end: 'top 44%',
       onUpdate: syncC7Exited,
       onRefresh: syncC7Exited
     });
@@ -2217,6 +2241,12 @@ if (bab4El && vcards.length > 1) {
   };
 
   const syncBab4VideoPlayback = () => {
+    let hasActiveVideo = false;
+    videoElMap.forEach((vid) => {
+      if (!vid.paused) hasActiveVideo = true;
+    });
+    if (!hasActiveVideo) return;
+
     const bab4Rect = bab4El.getBoundingClientRect();
     const isBab4Visible = bab4Rect.bottom > 60 && bab4Rect.top < window.innerHeight - 60;
     const rects = vcards.map((el) => el.getBoundingClientRect());
@@ -2241,6 +2271,36 @@ if (bab4El && vcards.length > 1) {
       }
     });
   };
+
+  // Jeda otomatis video #bab4 yang sedang berjalan saat tab browser disembunyikan
+  const handleBab4VisibilityChange = () => {
+    if (!document.hidden) return;
+    bab4Videos.forEach((item) => {
+      const vid = videoElMap.get(item.id);
+      if (vid && !vid.paused) {
+        pauseBab4VideoById(item.id);
+      }
+    });
+  };
+  document.addEventListener('visibilitychange', handleBab4VisibilityChange);
+  hoverCleanups.push(() => {
+    document.removeEventListener('visibilitychange', handleBab4VisibilityChange);
+  });
+
+  // Muat metadata video Bab 4 secara malas saat pengguna mulai mencapai area #stories
+  ScrollTrigger.create({
+    trigger: '#stories',
+    start: 'top bottom',
+    once: true,
+    onEnter: () => {
+      videoElMap.forEach((vid) => {
+        if (vid.preload !== 'metadata') {
+          vid.preload = 'metadata';
+          vid.load();
+        }
+      });
+    }
+  });
 
   vcards.forEach((card, i) => {
     gsap.set(card, {
@@ -2417,7 +2477,7 @@ if (bab4El && vcards.length > 1) {
       bab4StackEl,
       { y: 0, scale: 1 },
       {
-        y: () => -380 * getUiScale(),
+        y: () => -Math.round(0.62 * window.innerHeight),
         scale: 0.92,
         ease: 'none',
         force3D: true,
@@ -2425,7 +2485,7 @@ if (bab4El && vcards.length > 1) {
         scrollTrigger: {
           trigger: '#bab5',
           start: 'top 98%',
-          end: 'top 20%',
+          end: 'top 42%',
           scrub: true,
           invalidateOnRefresh: true
         }
@@ -2876,6 +2936,95 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
     }
   };
 
+  let bab5St: ScrollTrigger | null = null;
+  let bab5WheelAttached = false;
+
+  const getClusterScrollY = (idx: number) => {
+    if (!bab5St) return 0;
+    return Math.round(bab5St.start + (bab5St.end - bab5St.start) * CLUSTER_SNAP_P[idx]);
+  };
+
+  const snapScrollToCluster = (idx: number) => {
+    const targetY = getClusterScrollY(idx);
+    snapTargetClusterIdx = idx;
+    window.clearTimeout(snapResetTimer);
+    snapResetTimer = window.setTimeout(() => {
+      snapTargetClusterIdx = null;
+    }, 1600);
+    if (smoother) {
+      smoother.scrollTo(targetY, true);
+    } else {
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
+    }
+  };
+
+  const onBab5Wheel = (e: WheelEvent) => {
+    const now = performance.now();
+    const dy = e.deltaY;
+    if (Math.abs(dy) >= 0.5) {
+      if (isMusicOpen.value || fullscreenVideoId.value !== null) return;
+      if ((e.target as HTMLElement | null)?.closest('.music-popover')) return;
+      const st = bab5St;
+      if (!st || !st.isActive) return;
+      const gap = now - lastWheelTs;
+      lastWheelTs = now;
+      const prevAbs = lastWheelAbsDelta;
+      lastWheelAbsDelta = Math.abs(dy);
+      const p = st.progress;
+      if (p < ZONE_B_START || p > 0.995) return;
+
+      const dir = dy > 0 ? 1 : -1;
+
+      if (now < wheelLockMinUntil) {
+        if (gap <= 140 && dir === lastStepDir) {
+          wheelInertiaTailUntil = now + 180;
+        }
+        e.preventDefault();
+        return;
+      }
+
+      const isReaccelSwipe = Math.abs(dy) >= 28 && Math.abs(dy) > prevAbs * 1.5;
+      if (now < wheelInertiaTailUntil && gap <= 140 && dir === lastStepDir && !isReaccelSwipe) {
+        wheelInertiaTailUntil = now + 180;
+        e.preventDefault();
+        return;
+      }
+
+      if ((dir > 0 && activeClusterIdx >= 3) || (dir < 0 && activeClusterIdx <= 0)) {
+        wheelAccum = 0;
+        return;
+      }
+
+      e.preventDefault();
+      wheelAccum += dy;
+      if (Math.abs(wheelAccum) < 8) return;
+      wheelAccum = 0;
+
+      const nextIdx = Math.max(0, Math.min(3, activeClusterIdx + dir));
+      if (nextIdx !== activeClusterIdx) {
+        desiredClusterIdx = nextIdx;
+        lastStepDir = dir;
+        wheelLockMinUntil = now + 560;
+        wheelInertiaTailUntil = now + 220;
+        stepClusterQueue();
+        snapScrollToCluster(nextIdx);
+      }
+    }
+  };
+
+  const attachBab5Wheel = () => {
+    if (bab5WheelAttached) return;
+    bab5WheelAttached = true;
+    window.addEventListener('wheel', onBab5Wheel, { passive: false });
+  };
+
+  const detachBab5Wheel = () => {
+    if (!bab5WheelAttached) return;
+    bab5WheelAttached = false;
+    window.removeEventListener('wheel', onBab5Wheel);
+  };
+  hoverCleanups.push(detachBab5Wheel);
+
   // Total pin 2.45x tinggi layar agar Zone A tetap ringan (~417px) dan tiap cluster di Zone B punya ~340px
   const bab5MainTl = gsap.timeline({
     onUpdate: () => syncBab5UnifiedThread(bab5MainTl.time()),
@@ -2887,7 +3036,16 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
       pin: true,
       anticipatePin: 1,
       invalidateOnRefresh: true,
-      onRefresh: () => syncBab5UnifiedThread(bab5MainTl.time()),
+      onEnter: attachBab5Wheel,
+      onEnterBack: attachBab5Wheel,
+      onLeave: detachBab5Wheel,
+      onLeaveBack: detachBab5Wheel,
+      onRefresh: (self) => {
+        bab5St = self;
+        if (self.isActive) attachBab5Wheel();
+        else detachBab5Wheel();
+        syncBab5UnifiedThread(bab5MainTl.time());
+      },
       onUpdate: (self) => {
         const p = self.progress;
         const prevP = prevBab5Progress;
@@ -2962,82 +3120,8 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
       }
     }
   });
-
-  const getClusterScrollY = (idx: number) => {
-    const st = bab5MainTl.scrollTrigger;
-    if (!st) return 0;
-    return Math.round(st.start + (st.end - st.start) * CLUSTER_SNAP_P[idx]);
-  };
-
-  const snapScrollToCluster = (idx: number) => {
-    const targetY = getClusterScrollY(idx);
-    snapTargetClusterIdx = idx;
-    window.clearTimeout(snapResetTimer);
-    snapResetTimer = window.setTimeout(() => {
-      snapTargetClusterIdx = null;
-    }, 1600);
-    if (smoother) {
-      smoother.scrollTo(targetY, true);
-    } else {
-      window.scrollTo({ top: targetY, behavior: 'smooth' });
-    }
-  };
-
-  const onBab5Wheel = (e: WheelEvent) => {
-    const now = performance.now();
-    const dy = e.deltaY;
-    if (Math.abs(dy) >= 0.5) {
-      if (isMusicOpen.value || fullscreenVideoId.value !== null) return;
-      if ((e.target as HTMLElement | null)?.closest('.music-popover')) return;
-      const st = bab5MainTl.scrollTrigger;
-      if (!st || !st.isActive) return;
-      const gap = now - lastWheelTs;
-      lastWheelTs = now;
-      const prevAbs = lastWheelAbsDelta;
-      lastWheelAbsDelta = Math.abs(dy);
-      const p = st.progress;
-      if (p < ZONE_B_START || p > 0.995) return;
-
-      const dir = dy > 0 ? 1 : -1;
-
-      if (now < wheelLockMinUntil) {
-        if (gap <= 140 && dir === lastStepDir) {
-          wheelInertiaTailUntil = now + 180;
-        }
-        e.preventDefault();
-        return;
-      }
-
-      const isReaccelSwipe = Math.abs(dy) >= 28 && Math.abs(dy) > prevAbs * 1.5;
-      if (now < wheelInertiaTailUntil && gap <= 140 && dir === lastStepDir && !isReaccelSwipe) {
-        wheelInertiaTailUntil = now + 180;
-        e.preventDefault();
-        return;
-      }
-
-      if ((dir > 0 && activeClusterIdx >= 3) || (dir < 0 && activeClusterIdx <= 0)) {
-        wheelAccum = 0;
-        return;
-      }
-
-      e.preventDefault();
-      wheelAccum += dy;
-      if (Math.abs(wheelAccum) < 8) return;
-      wheelAccum = 0;
-
-      const nextIdx = Math.max(0, Math.min(3, activeClusterIdx + dir));
-      if (nextIdx !== activeClusterIdx) {
-        desiredClusterIdx = nextIdx;
-        lastStepDir = dir;
-        wheelLockMinUntil = now + 560;
-        wheelInertiaTailUntil = now + 220;
-        stepClusterQueue();
-        snapScrollToCluster(nextIdx);
-      }
-    }
-  };
-  window.addEventListener('wheel', onBab5Wheel, { passive: false });
-  hoverCleanups.push(() => window.removeEventListener('wheel', onBab5Wheel));
+  bab5St = bab5MainTl.scrollTrigger ?? null;
+  if (bab5St?.isActive) attachBab5Wheel();
 
   // Jeda awal super singkat supaya huruf solid terlihat utuh lalu langsung merespons scroll
   bab5MainTl.to({}, { duration: 0.015 });
@@ -3213,6 +3297,20 @@ const thankYouExitEl = thankYouEl?.querySelector('.thankyou-exit') as HTMLElemen
 if (thankYouEl && thankYouTitleEl) {
   const reduceThankYouMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const tyFooterEl = document.querySelector('footer.end') as HTMLElement | null;
+
+  // Hitung posisi top #thankyou (px) saat ujung bawah garis hijau & teks LOREM IPSUM #bab5 benar-benar keluar dari atas layar
+  const getBab5ClearTopPx = () => {
+    const vh = window.innerHeight || REF_STAGE_H;
+    const u = getUiScale();
+    const stageH = REF_STAGE_H * u;
+    // Ujung bawah #drawPath berada di +120.3u dari tengah layar (+8u margin tutup garis)
+    const yBottom0 = vh * 0.5 + 128 * u;
+    // Kecepatan keluar vertikal gabungan scroll normal + parallax-out 0.48 * stageH
+    const exitRate = 1 + (0.48 * stageH) / Math.max(1, vh);
+    const deltaClear = yBottom0 / exitRate;
+    return Math.max(0, Math.round(vh - deltaClear));
+  };
+
   gsap.fromTo(
     thankYouTitleEl,
     {
@@ -3228,7 +3326,7 @@ if (thankYouEl && thankYouTitleEl) {
       force3D: true,
       scrollTrigger: {
         trigger: thankYouEl,
-        start: 'top 95%',
+        start: () => 'top ' + getBab5ClearTopPx() + 'px',
         end: 'bottom 100%',
         scrub: true,
         invalidateOnRefresh: true
@@ -3288,7 +3386,11 @@ if (thankYouEl && thankYouTitleEl) {
     const winWithDebug = window as Window & {
       __elcioneFireworksDebug?: () => FireworksDebugState;
     };
-    winWithDebug.__elcioneFireworksDebug = () => fireworks.getDebugState();
+    if (import.meta.env.DEV) {
+      winWithDebug.__elcioneFireworksDebug = () => fireworks.getDebugState();
+    }
+
+    let cachedThankYouHeight = thankYouEl.offsetHeight;
 
     // Memperbarui kotak zona aman teks THANK YOU. agar percikan di belakang huruf meredup lembut
     const syncThankYouSafeRect = (force = false) => {
@@ -3300,19 +3402,6 @@ if (thankYouEl && thankYouTitleEl) {
         width: rect.width,
         height: rect.height
       });
-    };
-
-    // Hitung posisi top #thankyou (px) saat ujung bawah garis hijau & teks LOREM IPSUM #bab5 benar-benar keluar dari atas layar
-    const getBab5ClearTopPx = () => {
-      const vh = window.innerHeight || REF_STAGE_H;
-      const u = getUiScale();
-      const stageH = REF_STAGE_H * u;
-      // Ujung bawah #drawPath berada di +120.3u dari tengah layar (+8u margin tutup garis)
-      const yBottom0 = vh * 0.5 + 128 * u;
-      // Kecepatan keluar vertikal gabungan scroll normal + parallax-out 0.48 * stageH
-      const exitRate = 1 + (0.48 * stageH) / Math.max(1, vh);
-      const deltaClear = yBottom0 / exitRate;
-      return Math.max(0, Math.round(vh - deltaClear));
     };
 
     // Hitung posisi top #thankyou (px) saat scroll naik hingga baris pertama (paling atas) LOREM IPSUM masuk layar dari atas
@@ -3359,7 +3448,7 @@ if (thankYouEl && thankYouTitleEl) {
       }
 
       const clearOffset = Math.max(0, clearTop - tyTop);
-      const exitStartOffset = Math.max(1, row1EnterTop + thankYouEl.offsetHeight - 0.98 * vh);
+      const exitStartOffset = Math.max(1, row1EnterTop + cachedThankYouHeight - 0.98 * vh);
       const enterSpan = Math.max(1, Math.round(12 * u));
       const downEnterAlpha = gsap.utils.clamp(0, 1, clearOffset / enterSpan);
       const upFadeSpan = Math.max(1, Math.round(24 * u));
@@ -3382,6 +3471,7 @@ if (thankYouEl && thankYouTitleEl) {
       }
       fireworksResizeTimer = window.setTimeout(() => {
         fireworksResizeTimer = null;
+        cachedThankYouHeight = thankYouEl.offsetHeight;
         fireworks.resize();
         syncThankYouSafeRect(false);
       }, 140);
@@ -3419,6 +3509,7 @@ if (thankYouEl && thankYouTitleEl) {
         fireworks.stop();
       },
       onRefresh: (self) => {
+        cachedThankYouHeight = thankYouEl.offsetHeight;
         fireworks.resize();
         if (self.isActive && !reduceFireworksMotion.matches) {
           syncFireworksEnvelope(self);
@@ -3434,7 +3525,9 @@ if (thankYouEl && thankYouTitleEl) {
         fireworksResizeTimer = null;
       }
       window.removeEventListener('resize', handleFireworksResize);
-      delete winWithDebug.__elcioneFireworksDebug;
+      if (import.meta.env.DEV) {
+        delete winWithDebug.__elcioneFireworksDebug;
+      }
       fireworks.destroy();
     });
   }
@@ -3519,7 +3612,7 @@ onUnmounted(() => {
         @click="toggleMusicPopover"
       >
         <span v-if="currentTrack && isPlaying" class="nav-disc-wrap" aria-hidden="true">
-          <img v-if="currentTrack.cover" :src="currentTrack.cover" alt="" class="nav-disc-img" />
+          <img v-if="currentTrack.cover" :src="currentTrack.cover" alt="" class="nav-disc-img" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true" />
           <span v-else class="nav-disc-fallback">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M6.5 11.75V4.2L13 3V10.55" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -3596,7 +3689,7 @@ onUnmounted(() => {
                 'is-spinning': currentTrackId === track.id && isPlaying
               }"
             >
-              <img v-if="track.cover" :src="track.cover" :alt="track.title" />
+              <img v-if="track.cover" :src="track.cover" :alt="track.title" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true" />
               <svg v-else class="track-cover-fallback" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <path d="M6.5 11.75V4.2L13 3V10.55" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                 <circle cx="4.75" cy="11.75" r="1.75" stroke="currentColor" stroke-width="1.5"/>
@@ -3682,8 +3775,8 @@ onUnmounted(() => {
 
 
 <!-- SECTION 1: Hero ELCIONE & 4 Foto Grid Penuh Layar -->
-<section class="hero" id="hero">
-<div class="grid"><img src="/foto-1.jpg"><img src="/foto-4.jpg"><img src="/foto-3.jpg"><img src="/foto-5.jpg"></div>
+<section class="hero is-in-view" id="hero">
+<div class="grid"><img src="/foto-1.jpg" alt="" fetchpriority="high" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"><img src="/foto-4.jpg" alt="" fetchpriority="high" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"><img src="/foto-3.jpg" alt="" fetchpriority="high" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"><img src="/foto-5.jpg" alt="" fetchpriority="high" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div>
 <div class="shade"></div>
 <div class="mid"><div class="hero-copy"><h1>ELCIONE</h1><svg class="hero-wave" width="136" height="14" viewBox="0 0 136 14" fill="none" aria-hidden="true"><path d="M4,7 Q20,2.5 36,7 T68,7 T100,7 T132,7" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/></svg><div class="sub">OURS MEMORY</div></div></div>
 <div class="scroll"><span class="scroll-bob">Scroll<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11.293 17.707L7.293 13.707C6.902 13.317 6.902 12.683 7.293 12.293C7.683 11.902 8.317 11.902 8.707 12.293L11 14.586V7C11 6.448 11.448 6 12 6C12.552 6 13 6.448 13 7V14.586L15.293 12.293C15.683 11.902 16.317 11.902 16.707 12.293C17.098 12.683 17.098 13.317 16.707 13.707L12.707 17.707C12.317 18.098 11.683 18.098 11.293 17.707Z" fill="currentColor"/></svg></span></div>
@@ -3713,7 +3806,7 @@ onUnmounted(() => {
         data-media-guard="intro-photo"
       >
         <div class="intro-stack-roll">
-          <img :src="p.src" alt="Kenangan hangat ELCIONE" />
+          <img :src="p.src" alt="Kenangan hangat ELCIONE" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true" />
         </div>
       </div>
     </div>
@@ -3726,13 +3819,13 @@ onUnmounted(() => {
 <section class="bab2" id="bab2">
 <div class="bab2-viewport">
 <div class="bab2-inner">
-<div class="ph" id="p1"><div class="ph-roll"><img src="/foto-5.jpg"></div></div>
-<div class="ph" id="p2"><div class="ph-roll"><img src="/foto-3.jpg"></div></div>
-<div class="ph" id="p3"><div class="ph-roll"><img src="/foto-3.jpg"></div></div>
-<div class="ph" id="p4"><div class="ph-roll"><img src="/foto-2.jpg"></div></div>
-<div class="ph" id="p5"><div class="ph-roll"><img src="/foto-1.jpg"></div></div>
-<div class="ph" id="p6"><div class="ph-roll"><img src="/foto-1.jpg"></div></div>
-<div class="ph" id="p8"><div class="ph-roll"><img src="/foto-3.jpg"></div></div>
+<div class="ph" id="p1"><div class="ph-roll"><img src="/foto-5.jpg" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
+<div class="ph" id="p2"><div class="ph-roll"><img src="/foto-3.jpg" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
+<div class="ph" id="p3"><div class="ph-roll"><img src="/foto-3.jpg" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
+<div class="ph" id="p4"><div class="ph-roll"><img src="/foto-2.jpg" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
+<div class="ph" id="p5"><div class="ph-roll"><img src="/foto-1.jpg" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
+<div class="ph" id="p6"><div class="ph-roll"><img src="/foto-1.jpg" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
+<div class="ph" id="p8"><div class="ph-roll"><img src="/foto-3.jpg" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
 <div class="title2-wrap"><h2 id="title2">SEE ALL</h2></div>
 <button
   type="button"
@@ -3771,7 +3864,7 @@ onUnmounted(() => {
 <section class="bab3" id="bab3"><div id="track">
 <div v-for="item in bab3CardsData" :key="item.id" :class="['card', item.cls]" :style="{ aspectRatio: item.ratio }">
   <div class="card-exit"><div class="card-enter"><div class="card-3d"><div class="card-flip">
-    <div class="card-face card-front"><img :src="item.src" alt=""><div class="card-shade"></div></div>
+    <div class="card-face card-front"><img :src="item.src" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"><div class="card-shade"></div></div>
     <div class="card-face card-back">
       <div class="card-back-note">
         <span class="card-back-rule" aria-hidden="true"></span>
@@ -3798,7 +3891,12 @@ onUnmounted(() => {
               alt=""
               width="1000"
               height="1000"
+              loading="lazy"
               decoding="async"
+              draggable="false"
+              referrerpolicy="no-referrer"
+              data-nosnippet
+              data-media-noindex="true"
             />
           </div>
         </div>
@@ -3810,7 +3908,12 @@ onUnmounted(() => {
               alt=""
               width="1000"
               height="1000"
+              loading="lazy"
               decoding="async"
+              draggable="false"
+              referrerpolicy="no-referrer"
+              data-nosnippet
+              data-media-noindex="true"
             />
           </div>
         </div>
@@ -4088,7 +4191,8 @@ onUnmounted(() => {
           :ref="(el) => setVideoEl(vid.id, el)"
           loop
           playsinline
-          preload="metadata"
+          preload="none"
+          draggable="false"
           controlslist="nodownload noremoteplayback"
           disablepictureinpicture
           disableremoteplayback
@@ -4386,7 +4490,7 @@ onUnmounted(() => {
 *,*::before,*::after{-webkit-user-select:none;user-select:none}
 html,body{-webkit-touch-callout:none}
 input,textarea,select,[contenteditable="true"],[contenteditable=""],[data-allow-select]{-webkit-user-select:text;user-select:text}
-img,video,picture,canvas,svg,.ph,.card,.vcard,.track-cover,.nav-disc-wrap,.stories-kincir,.stories-kincir-blue,.c-pigura-group,[data-media-guard]{-webkit-user-drag:none;-webkit-touch-callout:none}
+img,video,picture,canvas,svg,image,.ph,.card,.vcard,.track-cover,.nav-disc-wrap,.stories-kincir,.stories-kincir-blue,.c-pigura-group,[data-media-guard]{-webkit-user-drag:none;-webkit-touch-callout:none}
 body{background:#f7f2e9;color:#2b2620;font-family:'Space Mono',monospace;overflow-x:hidden}
 
 
@@ -4395,7 +4499,7 @@ body{background:#f7f2e9;color:#2b2620;font-family:'Space Mono',monospace;overflo
    SECTION CSS: NAVBAR ISLAND & JENDELA PEMUTAR MUSIK
    ============================================================================ */
 /* Bar navigasi utama & status mengecil menjadi floating pill island */
-#island{position:fixed;top:0;left:calc(var(--vw) / 2);transform:translate3d(-50%,0,0);width:var(--vw);z-index:90;display:flex;justify-content:space-between;align-items:center;padding:max(18px,calc(28 * var(--u))) max(26px,calc(44 * var(--u)));border-radius:0;background:transparent;-webkit-backdrop-filter:blur(0px) saturate(1);backdrop-filter:blur(0px) saturate(1);border:1px solid transparent;box-shadow:none;color:#fff;font-size:max(13px,calc(17 * var(--u)));white-space:nowrap;transition:top .55s cubic-bezier(.22,1,.36,1),width .55s cubic-bezier(.22,1,.36,1),padding .55s cubic-bezier(.22,1,.36,1),border-radius .55s cubic-bezier(.22,1,.36,1),background .55s cubic-bezier(.22,1,.36,1),-webkit-backdrop-filter .55s cubic-bezier(.22,1,.36,1),backdrop-filter .55s cubic-bezier(.22,1,.36,1),border-color .55s cubic-bezier(.22,1,.36,1),box-shadow .55s cubic-bezier(.22,1,.36,1),color .45s ease,transform .45s cubic-bezier(.22,1,.36,1),opacity .4s ease}
+#island{position:fixed;top:0;left:calc(var(--vw) / 2);transform:translate3d(-50%,0,0);width:var(--vw);z-index:90;display:flex;justify-content:space-between;align-items:center;padding:max(18px,calc(28 * var(--u))) max(26px,calc(44 * var(--u)));border-radius:0;background:transparent;border:1px solid transparent;box-shadow:none;color:#fff;font-size:max(13px,calc(17 * var(--u)));white-space:nowrap;transition:top .55s cubic-bezier(.22,1,.36,1),width .55s cubic-bezier(.22,1,.36,1),padding .55s cubic-bezier(.22,1,.36,1),border-radius .55s cubic-bezier(.22,1,.36,1),background .55s cubic-bezier(.22,1,.36,1),-webkit-backdrop-filter .55s cubic-bezier(.22,1,.36,1),backdrop-filter .55s cubic-bezier(.22,1,.36,1),border-color .55s cubic-bezier(.22,1,.36,1),box-shadow .55s cubic-bezier(.22,1,.36,1),color .45s ease,transform .45s cubic-bezier(.22,1,.36,1),opacity .4s ease}
 #island.is-island{top:max(14px,calc(22 * var(--u)));width:min(max(620px,calc(820 * var(--u))),calc(0.92 * var(--vw)));padding:max(9px,calc(12 * var(--u))) max(18px,calc(26 * var(--u))) max(9px,calc(12 * var(--u))) max(24px,calc(34 * var(--u)));border-radius:999px;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border-color:rgba(255,255,255,.85);box-shadow:0 calc(14 * var(--u)) calc(36 * var(--u)) rgba(43,38,32,.14);color:#2b2620}
 #island.is-hidden{transform:translate3d(-50%,-140%,0);opacity:0;pointer-events:none}
 #island button{font-family:inherit;color:inherit;background:none;border:none;padding:0;cursor:pointer}
@@ -4420,12 +4524,11 @@ body{background:#f7f2e9;color:#2b2620;font-family:'Space Mono',monospace;overflo
 .nav-disc-wrap{position:relative;width:max(30px,calc(34 * var(--u)));height:max(30px,calc(34 * var(--u)));border-radius:50%;display:block;animation:vinylSpin 6s linear infinite}
 .nav-disc-img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
 .nav-disc-fallback{width:100%;height:100%;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#2b2620;color:#fdfaf3}
-.nav-disc-hole{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(7px,calc(8 * var(--u)));height:max(7px,calc(8 * var(--u)));border-radius:50%;background:#fdfaf3;border:1.5px solid #2b2620}
 
 
 /* Jendela daftar musik, pencarian lagu, shuffle, & kontrol track */
-.music-popover{position:absolute;top:calc(100% + max(10px,calc(14 * var(--u))));right:0;width:min(max(310px,calc(380 * var(--u))),calc(0.9 * var(--vw)));padding:max(11px,calc(14 * var(--u)));border-radius:max(16px,calc(20 * var(--u)));background:rgba(255,255,255,.97);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);color:#2b2620;border:1px solid rgba(43,38,32,.08);box-shadow:0 calc(20 * var(--u)) calc(44 * var(--u)) rgba(43,38,32,.18);transform-origin:top right;opacity:0;transform:translate3d(0,calc(-10 * var(--u)),0) scale(.62);pointer-events:none;transition:opacity .28s cubic-bezier(.22,1,.36,1),transform .34s cubic-bezier(.22,1,.36,1)}
-.music-popover.is-open{opacity:1;transform:translate3d(0,0,0) scale(1);pointer-events:auto}
+.music-popover{position:absolute;top:calc(100% + max(10px,calc(14 * var(--u))));right:0;width:min(max(310px,calc(380 * var(--u))),calc(0.9 * var(--vw)));padding:max(11px,calc(14 * var(--u)));border-radius:max(16px,calc(20 * var(--u)));background:rgba(255,255,255,.97);color:#2b2620;border:1px solid rgba(43,38,32,.08);box-shadow:0 calc(20 * var(--u)) calc(44 * var(--u)) rgba(43,38,32,.18);transform-origin:top right;opacity:0;transform:translate3d(0,calc(-10 * var(--u)),0) scale(.62);pointer-events:none;transition:opacity .28s cubic-bezier(.22,1,.36,1),transform .34s cubic-bezier(.22,1,.36,1)}
+.music-popover.is-open{opacity:1;transform:translate3d(0,0,0) scale(1);pointer-events:auto;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 .music-search-wrap{display:flex;align-items:center;gap:max(6px,calc(8 * var(--u)));padding:max(7px,calc(8 * var(--u))) max(10px,calc(12 * var(--u)));border-radius:max(8px,calc(10 * var(--u)));background:#f4f4f5;border:1px solid rgba(43,38,32,.08);margin-bottom:max(6px,calc(8 * var(--u)));color:#5f5549;transition:border-color .2s ease,box-shadow .2s ease}
 .music-search-wrap svg{width:max(13px,calc(14 * var(--u)));height:max(13px,calc(14 * var(--u)));flex-shrink:0}
 .music-search-wrap:focus-within{border-color:rgba(43,38,32,.42);box-shadow:0 0 0 2px rgba(43,38,32,.1)}
@@ -4455,7 +4558,6 @@ body{background:#f7f2e9;color:#2b2620;font-family:'Space Mono',monospace;overflo
 .track-cover.is-spinning{animation:vinylSpin 7s linear infinite}
 .track-cover img{width:100%;height:100%;object-fit:cover;display:block}
 .track-cover-fallback{display:block;flex-shrink:0;width:max(14px,calc(16 * var(--u)));height:max(14px,calc(16 * var(--u)))}
-.cover-hole{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(8px,calc(9 * var(--u)));height:max(8px,calc(9 * var(--u)));border-radius:50%;background:#fff;border:1.5px solid #2b2620}
 .track-meta{flex:1;min-width:0;text-align:left}
 .track-title{font-size:max(11px,calc(12 * var(--u)));font-weight:700;color:#2b2620;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .track-artist{font-size:max(9.5px,calc(10 * var(--u)));color:#6b6052;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -4480,12 +4582,13 @@ section{position:relative;overflow:hidden}
 .hero .grid img{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:cover;object-position:center 26%}
 .hero .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.3),rgba(0,0,0,.62) 55%,rgba(0,0,0,.68))}
 .hero .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;z-index:4}
-.hero .hero-copy{display:flex;flex-direction:column;align-items:center;will-change:transform,opacity}
+.hero .hero-copy{display:flex;flex-direction:column;align-items:center}
 .hero h1{font-family:'Bagel Fat One';font-size:calc(200 * var(--u));line-height:1}
 .hero .hero-wave{width:calc(136 * var(--u));height:calc(14 * var(--u));margin:calc(18 * var(--u)) 0;display:block}
 .hero .sub{font-family:'Bagel Fat One';font-size:calc(34 * var(--u));letter-spacing:.14em}
 .hero .scroll{position:absolute;bottom:max(22px,calc(34 * var(--u)));left:50%;transform:translateX(-50%);color:#fff;font-size:max(13px,calc(16 * var(--u)));text-align:center;z-index:5}
-.hero .scroll-bob{display:inline-block;animation:pulse 1.6s ease-in-out infinite}
+.hero .scroll-bob{display:inline-block;animation:pulse 1.6s ease-in-out infinite;animation-play-state:paused}
+.hero.is-in-view .scroll-bob{animation-play-state:running}
 .hero .scroll svg{display:block;width:max(16px,calc(20 * var(--u)));height:max(16px,calc(20 * var(--u)));margin:calc(6 * var(--u)) auto 0}
 @keyframes pulse{0%,100%{transform:translateY(0);opacity:1}50%{transform:translateY(calc(8 * var(--u)));opacity:.55}}
 
@@ -4495,17 +4598,17 @@ section{position:relative;overflow:hidden}
    SECTION CSS: HALAMAN INTRO ("Hey everyone.") & 4 FOTO KANAN
    ============================================================================ */
 /* halaman intro tepat di atas SEE ALL, turun serentak ~1.5cm tanpa merubah proporsi & rapat tanpa garis pemisah ke SEE ALL */
-.intro{height:calc(100vh - 50 * var(--u));padding-bottom:4px;margin-bottom:-4px;z-index:10;background:#f7f2e9;color:#2b2620}
+.intro{height:100vh;padding-bottom:4px;margin-bottom:-4px;z-index:10;background:#f7f2e9;color:#2b2620}
 .intro-viewport{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
-.intro-inner{position:relative;width:var(--stage-w);height:100%;transform:translateY(calc(52 * var(--u)))}
-.intro-hi-exit{position:absolute;left:7%;top:29%;width:43%;will-change:transform,opacity,filter}
+.intro-inner{position:relative;width:var(--stage-w);height:var(--stage-h);transform:translateY(calc(27 * var(--u)))}
+.intro-hi-exit{position:absolute;left:7%;top:29%;width:43%;will-change:transform,opacity}
 .intro-hi{font-family:'Bagel Fat One';font-size:calc(74 * var(--u));font-weight:400;line-height:1.06;color:#2b2620;margin:0}
 .intro-hi-ch{display:inline-block}
-.intro-desc-exit{position:absolute;left:7%;top:49%;width:39%;will-change:transform,opacity,filter}
+.intro-desc-exit{position:absolute;left:7%;top:49%;width:39%;will-change:transform,opacity}
 .intro-desc{font-family:'Space Mono',monospace;font-size:max(13px,calc(15 * var(--u)));line-height:1.74;color:#5f5549}
 .intro-word{display:inline-block;white-space:nowrap}
 .intro-desc-ch{display:inline-block}
-.intro-stack-item{position:absolute;cursor:pointer;will-change:transform,opacity,filter}
+.intro-stack-item{position:absolute;cursor:pointer;will-change:transform,opacity}
 .intro-stack-roll{width:100%;height:100%;overflow:hidden;box-shadow:0 calc(16 * var(--u)) calc(40 * var(--u)) rgba(43,38,32,.22);transition:box-shadow .42s cubic-bezier(.22,1,.36,1)}
 .intro-stack-item:hover .intro-stack-roll{box-shadow:0 calc(26 * var(--u)) calc(54 * var(--u)) rgba(43,38,32,.36)}
 .intro-stack-roll img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .55s cubic-bezier(.22,1,.36,1)}
@@ -4528,9 +4631,10 @@ section{position:relative;overflow:hidden}
 .speaker-icon svg{display:block;width:max(44px,calc(64 * var(--u)));height:max(44px,calc(64 * var(--u)))}
 .speaker-icon:hover{transform:scale(1.12) rotate(-6deg)}
 .speaker-icon:focus-visible{outline:2px solid #2b2620;outline-offset:6px;border-radius:12px}
-.speaker-idle-svg{animation:speakerNudge 2.6s ease-in-out infinite}
-.speaker-idle-svg .wave-1{animation:wavePulse 1.6s ease-in-out infinite}
-.speaker-idle-svg .wave-2{animation:wavePulse 1.6s ease-in-out .3s infinite}
+.speaker-idle-svg{animation:speakerNudge 2.6s ease-in-out infinite;animation-play-state:paused}
+.speaker-idle-svg .wave-1{animation:wavePulse 1.6s ease-in-out infinite;animation-play-state:paused}
+.speaker-idle-svg .wave-2{animation:wavePulse 1.6s ease-in-out .3s infinite;animation-play-state:paused}
+.bab2.is-in-view .speaker-idle-svg,.bab2.is-in-view .speaker-idle-svg .wave-1,.bab2.is-in-view .speaker-idle-svg .wave-2{animation-play-state:running}
 @keyframes speakerNudge{0%,72%,100%{transform:scale(1) rotate(0deg)}78%{transform:scale(1.08) rotate(-6deg)}84%{transform:scale(1.08) rotate(5deg)}90%{transform:scale(1.03) rotate(-2deg)}}
 @keyframes wavePulse{0%,100%{opacity:.45}50%{opacity:1}}
 .stamp-line{display:block}
@@ -4567,7 +4671,8 @@ section{position:relative;overflow:hidden}
 #track{display:flex;align-items:center;gap:calc(0.06 * var(--stage-w));height:100%;padding:0 calc(0.08 * var(--stage-w));width:max-content;will-change:transform}
 .card{flex:0 0 auto;position:relative;transform:rotate(-2deg);cursor:pointer;perspective:1400px}
 .card:hover{z-index:20}
-.card-exit,.card-enter,.card-3d,.card-flip{width:100%;height:100%;transform-style:preserve-3d;will-change:transform}
+.card-exit,.card-enter,.card-3d,.card-flip{width:100%;height:100%;transform-style:preserve-3d}
+.card-flip{will-change:transform}
 .card-face{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;backface-visibility:hidden;outline:1px solid transparent;box-shadow:0 calc(24 * var(--u)) calc(54 * var(--u)) rgba(0,0,0,.5)}
 .card-front img{display:block;width:100%;height:100%;object-fit:cover}
 .card-shade{position:absolute;inset:0;background:#17140f;opacity:0;pointer-events:none}
@@ -4794,7 +4899,7 @@ section{position:relative;overflow:hidden}
 .vcard-fs-btn:active{transform:scale(.92)}
 .vcard-fs-btn:focus-visible{outline:2px solid var(--surface-light);outline-offset:2px}
 .vcard-fs-btn svg{width:max(16px,calc(18 * var(--u)));height:max(16px,calc(18 * var(--u)))}
-.vcard-dim{position:absolute;inset:0;background:var(--surface-dark);opacity:0;pointer-events:none;z-index:4;will-change:opacity}
+.vcard-dim{position:absolute;inset:0;background:var(--surface-dark);opacity:0;pointer-events:none;z-index:4}
 
 
 
@@ -4806,25 +4911,20 @@ section{position:relative;overflow:hidden}
 .stories{position:relative;background:transparent;color:#2b2620}
 .stories-stage{position:relative;width:100%;height:100vh;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .stories-viewport{position:relative;width:var(--stage-w);height:var(--stage-h);overflow-x:visible;overflow-y:hidden;overflow-y:clip;z-index:2}
-.stories-decor-clip{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);height:var(--stage-h);overflow:hidden;pointer-events:none;z-index:1}
-.stories-viewport.is-tall-viewport,.stories-decor-clip.is-tall-viewport{-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 3%,#000 97%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0%,#000 3%,#000 97%,transparent 100%)}
-.stories-stage.is-pinned .stories-viewport.is-tall-viewport,.stories-stage.is-pinned .stories-decor-clip.is-tall-viewport{-webkit-mask-image:none;mask-image:none}
-.stories-stage.is-tall-viewport.is-pinned::before,.stories-stage.is-tall-viewport.is-pinned::after{content:'';position:absolute;left:0;right:0;height:calc(0.03 * var(--stage-h) + 1px);pointer-events:none;z-index:3}
-.stories-stage.is-tall-viewport.is-pinned::before{top:calc(50% - var(--stage-h) / 2 - 1px);background:linear-gradient(to bottom,#f7f2e9 0%,transparent 100%)}
-.stories-stage.is-tall-viewport.is-pinned::after{bottom:calc(50% - var(--stage-h) / 2 - 1px);background:linear-gradient(to top,#f7f2e9 0%,transparent 100%)}
+.stories-decor-clip{--kincir-size:clamp(calc(0.45 * var(--stage-w)),calc(0.85 * var(--vh)),calc(0.50 * var(--vw)));position:absolute;inset:0;height:100%;overflow:hidden;pointer-events:none;z-index:1}
+.stories-viewport.is-tall-viewport{-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 3%,#000 97%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0%,#000 3%,#000 97%,transparent 100%)}
 .stories-svg{display:block;width:100%;height:auto;overflow:visible;will-change:transform}
-.stories-decor{position:relative;width:100%;height:calc(var(--stage-w) * 3845 / 1200);pointer-events:none;overflow:hidden;will-change:transform}
-.stories-kincir-wrap{position:absolute;right:calc(-0.175 * var(--stage-w));top:34.07%;width:calc(0.45 * var(--stage-w));aspect-ratio:1/1;transform-origin:50% 50%}
+.stories-decor{position:relative;top:calc((var(--vh) - var(--stage-h)) * 0.5);width:100%;height:calc(var(--stage-w) * 3845 / 1200);pointer-events:none;overflow:visible;will-change:transform}
+.stories-kincir-wrap{position:absolute;right:calc(-7 / 18 * var(--kincir-size));top:41.092%;transform:translateY(-50%);width:var(--kincir-size);aspect-ratio:1/1;transform-origin:50% 50%}
 .stories-kincir-spin{width:100%;height:100%;transform-origin:50% 50%;will-change:transform}
 .stories-kincir{display:block;width:100%;height:100%;object-fit:contain;transform:scaleX(-1);transform-origin:50% 50%}
-.stories-kincir-blue-wrap{position:absolute;left:calc(-0.175 * var(--stage-w));top:75.45%;width:calc(0.45 * var(--stage-w));aspect-ratio:1/1;transform-origin:50% 50%}
+.stories-kincir-blue-wrap{position:absolute;left:calc(-7 / 18 * var(--kincir-size));top:82.472%;transform:translateY(-50%);width:var(--kincir-size);aspect-ratio:1/1;transform-origin:50% 50%}
 .stories-kincir-blue-spin{width:100%;height:100%;transform-origin:50% 50%;will-change:transform}
 .stories-kincir-blue{display:block;width:100%;height:100%;object-fit:contain;transform-origin:50% 50%}
 .stories-captions{position:absolute;top:0;left:0;width:100%;aspect-ratio:1200/3845;list-style:none;padding:0;margin:0;pointer-events:none;will-change:transform;z-index:2}
 .story-caption-slot{position:absolute}
 .story-caption{margin:0;font-family:'Bagel Fat One';font-weight:400;font-size:calc(59.9 * var(--u));line-height:1.12;letter-spacing:.015em;color:#2b2620;transform:translateY(-50%)}
 .story-caption-line{display:block;white-space:nowrap}
-.story-frame{fill:#f7f2e9;stroke:#2b2620;stroke-width:3.5;stroke-linejoin:round}
 
 
 
@@ -4873,7 +4973,7 @@ section{position:relative;overflow:hidden}
   color:inherit;
   overflow:visible;
   pointer-events:none;
-  will-change:transform,opacity,filter;
+  will-change:transform,opacity;
   z-index:2;
 }
 .bab5-names-stage{
@@ -4891,12 +4991,6 @@ section{position:relative;overflow:hidden}
 .bab5-name-slot{
   position:absolute;
   will-change:transform,opacity;
-}
-.bab5-lead-slot{
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  text-align:center;
 }
 .bab5-branch-slot{
   width:var(--stage-w);
@@ -4957,7 +5051,10 @@ section{position:relative;overflow:hidden}
 .thankyou{
   position:relative;
   width:100%;
-  padding:calc(16 * var(--u)) 0 calc(292 * var(--u));
+  padding-top:calc(16 * var(--u) + max(0px,(var(--vh) - var(--stage-h)) * 0.5));
+  padding-right:0;
+  padding-bottom:calc(292 * var(--u) + max(0px,(var(--vh) - var(--stage-h)) * 0.5));
+  padding-left:0;
   display:flex;
   align-items:center;
   justify-content:center;
@@ -4977,7 +5074,6 @@ section{position:relative;overflow:hidden}
   display:flex;
   align-items:center;
   justify-content:center;
-  will-change:transform,opacity;
 }
 .thankyou-title{
   margin:0;
@@ -4989,7 +5085,6 @@ section{position:relative;overflow:hidden}
   text-transform:uppercase;
   color:#f5f0e6;
   white-space:nowrap;
-  will-change:transform,opacity;
 }
 
 
