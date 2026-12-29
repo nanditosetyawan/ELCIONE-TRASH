@@ -208,6 +208,8 @@ const seekVideoFromPointer = (id, e) => {
     }
 };
 const startVideoScrub = (id, e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0)
+        return;
     const track = e.currentTarget;
     const st = videoStates[id];
     if (!track || !st)
@@ -535,6 +537,58 @@ onMounted(() => {
     };
     syncRootViewportVars();
     window.addEventListener('resize', handleWindowResize, { passive: true });
+    // Pelindung global UI & media (teks anti-blok kecuali form/input; media/SVG anti klik-kanan & drag; otomatis berlaku untuk elemen baru)
+    const MEDIA_GUARD_SELECTOR = 'img, video, picture, canvas, svg, .ph, .card, .vcard, .vcard-player, .track-cover, .nav-disc-wrap, #hero, .stories-viewport, .c-pigura-group, .c-pigura-exit, [data-media-guard]';
+    const EDITABLE_SELECTOR = 'input, textarea, select, [contenteditable="true"], [contenteditable=""], [data-allow-select]';
+    const resolveGuardEl = (target) => {
+        if (target instanceof Element)
+            return target;
+        if (target instanceof Node)
+            return target.parentElement;
+        return null;
+    };
+    const lockMediaDragAttrs = (root) => {
+        if (root instanceof Element && root.matches('img, video, picture, canvas, svg')) {
+            if (root.getAttribute('draggable') !== 'true')
+                root.setAttribute('draggable', 'false');
+        }
+        root.querySelectorAll('img, video, picture, canvas, svg').forEach((node) => {
+            if (node.getAttribute('draggable') !== 'true')
+                node.setAttribute('draggable', 'false');
+        });
+    };
+    lockMediaDragAttrs(document.body);
+    const mediaGuardObserver = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+            for (const added of m.addedNodes) {
+                if (added instanceof Element)
+                    lockMediaDragAttrs(added);
+            }
+        }
+    });
+    mediaGuardObserver.observe(document.body, { childList: true, subtree: true });
+    const onGuardContextMenu = (e) => {
+        const el = resolveGuardEl(e.target);
+        if (!el || el.closest(EDITABLE_SELECTOR))
+            return;
+        if (el.closest(MEDIA_GUARD_SELECTOR))
+            e.preventDefault();
+    };
+    const onGuardDragStart = (e) => {
+        const el = resolveGuardEl(e.target);
+        if (!el || el.closest(EDITABLE_SELECTOR) || el.closest('[draggable="true"]'))
+            return;
+        e.preventDefault();
+    };
+    const onGuardSelectStart = (e) => {
+        const el = resolveGuardEl(e.target);
+        if (!el || el.closest(EDITABLE_SELECTOR))
+            return;
+        e.preventDefault();
+    };
+    document.addEventListener('contextmenu', onGuardContextMenu, true);
+    document.addEventListener('dragstart', onGuardDragStart, true);
+    document.addEventListener('selectstart', onGuardSelectStart, true);
     ctx = gsap.context(() => {
         // ScrollSmoother: transisi main ke bab 2 mulus berlapis parallax
         smoother = ScrollSmoother.create({
@@ -2278,6 +2332,10 @@ onMounted(() => {
         }
     });
     hoverCleanups.push(() => {
+        mediaGuardObserver.disconnect();
+        document.removeEventListener('contextmenu', onGuardContextMenu, true);
+        document.removeEventListener('dragstart', onGuardDragStart, true);
+        document.removeEventListener('selectstart', onGuardSelectStart, true);
         window.removeEventListener('resize', handleWindowResize);
         if (resizeRafId !== null) {
             window.cancelAnimationFrame(resizeRafId);
@@ -3278,6 +3336,7 @@ for (const [cl] of __VLS_getVForSourceType((__VLS_ctx.storyClusterList))) {
         __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
             ...{ class: "c-pigura-group" },
             'data-pigura': (p.id),
+            'data-media-guard': "story-svg",
         });
         __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
             ...{ class: "c-pigura-base" },

@@ -226,6 +226,7 @@ const seekVideoFromPointer = (id: string, e: PointerEvent) => {
   }
 }
 const startVideoScrub = (id: string, e: PointerEvent) => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return
   const track = e.currentTarget as HTMLElement | null
   const st = videoStates[id]
   if (!track || !st) return
@@ -557,6 +558,54 @@ onMounted(() => {
   }
   syncRootViewportVars()
   window.addEventListener('resize', handleWindowResize, { passive: true })
+
+  // Pelindung global UI & media (teks anti-blok kecuali form/input; media/SVG anti klik-kanan & drag; otomatis berlaku untuk elemen baru)
+  const MEDIA_GUARD_SELECTOR =
+    'img, video, picture, canvas, svg, .ph, .card, .vcard, .vcard-player, .track-cover, .nav-disc-wrap, #hero, .stories-viewport, .c-pigura-group, .c-pigura-exit, [data-media-guard]'
+  const EDITABLE_SELECTOR =
+    'input, textarea, select, [contenteditable="true"], [contenteditable=""], [data-allow-select]'
+  const resolveGuardEl = (target: EventTarget | null): Element | null => {
+    if (target instanceof Element) return target
+    if (target instanceof Node) return target.parentElement
+    return null
+  }
+  const lockMediaDragAttrs = (root: ParentNode) => {
+    if (root instanceof Element && root.matches('img, video, picture, canvas, svg')) {
+      if (root.getAttribute('draggable') !== 'true') root.setAttribute('draggable', 'false')
+    }
+    root.querySelectorAll('img, video, picture, canvas, svg').forEach((node) => {
+      if (node.getAttribute('draggable') !== 'true') node.setAttribute('draggable', 'false')
+    })
+  }
+  lockMediaDragAttrs(document.body)
+  const mediaGuardObserver = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      for (const added of m.addedNodes) {
+        if (added instanceof Element) lockMediaDragAttrs(added)
+      }
+    }
+  })
+  mediaGuardObserver.observe(document.body, { childList: true, subtree: true })
+
+  const onGuardContextMenu = (e: MouseEvent) => {
+    const el = resolveGuardEl(e.target)
+    if (!el || el.closest(EDITABLE_SELECTOR)) return
+    if (el.closest(MEDIA_GUARD_SELECTOR)) e.preventDefault()
+  }
+  const onGuardDragStart = (e: DragEvent) => {
+    const el = resolveGuardEl(e.target)
+    if (!el || el.closest(EDITABLE_SELECTOR) || el.closest('[draggable="true"]')) return
+    e.preventDefault()
+  }
+  const onGuardSelectStart = (e: Event) => {
+    const el = resolveGuardEl(e.target)
+    if (!el || el.closest(EDITABLE_SELECTOR)) return
+    e.preventDefault()
+  }
+  document.addEventListener('contextmenu', onGuardContextMenu, true)
+  document.addEventListener('dragstart', onGuardDragStart, true)
+  document.addEventListener('selectstart', onGuardSelectStart, true)
+
   ctx = gsap.context(() => {
 
 // ScrollSmoother: transisi main ke bab 2 mulus berlapis parallax
@@ -2617,6 +2666,10 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
 
 })
   hoverCleanups.push(() => {
+    mediaGuardObserver.disconnect()
+    document.removeEventListener('contextmenu', onGuardContextMenu, true)
+    document.removeEventListener('dragstart', onGuardDragStart, true)
+    document.removeEventListener('selectstart', onGuardSelectStart, true)
     window.removeEventListener('resize', handleWindowResize)
     if (resizeRafId !== null) {
       window.cancelAnimationFrame(resizeRafId)
@@ -3046,7 +3099,7 @@ onUnmounted(() => {
       >
         <g class="story-cluster-exit">
         <g v-for="p in cl.piguras" :key="p.id" class="c-pigura-exit" :data-pigura-exit="p.id">
-        <g class="c-pigura-group" :data-pigura="p.id">
+        <g class="c-pigura-group" :data-pigura="p.id" data-media-guard="story-svg">
           <path
             class="c-pigura-base"
             d="M -38,-22 L 38,0 L -38,22 L -18,4 L 14,0 L -18,-4 Z"
@@ -3443,7 +3496,12 @@ onUnmounted(() => {
   --stage-h:calc(731 * var(--u));
 }
 
-*{margin:0;box-sizing:border-box}body{background:#f7f2e9;color:#2b2620;font-family:'Space Mono',monospace;overflow-x:hidden}
+*{margin:0;box-sizing:border-box}
+*,*::before,*::after{-webkit-user-select:none;user-select:none}
+html,body{-webkit-touch-callout:none}
+input,textarea,select,[contenteditable="true"],[contenteditable=""],[data-allow-select]{-webkit-user-select:text;user-select:text}
+img,video,picture,canvas,svg,.ph,.card,.vcard,.track-cover,.nav-disc-wrap,.stories-kincir,.stories-kincir-blue,.c-pigura-group,[data-media-guard]{-webkit-user-drag:none;-webkit-touch-callout:none}
+body{background:#f7f2e9;color:#2b2620;font-family:'Space Mono',monospace;overflow-x:hidden}
 #island{position:fixed;top:0;left:calc(var(--vw) / 2);transform:translate3d(-50%,0,0);width:var(--vw);z-index:90;display:flex;justify-content:space-between;align-items:center;padding:max(18px,calc(28 * var(--u))) max(26px,calc(44 * var(--u)));border-radius:0;background:transparent;backdrop-filter:blur(0px) saturate(1);border:1px solid transparent;box-shadow:none;color:#fff;font-size:max(13px,calc(17 * var(--u)));white-space:nowrap;transition:top .55s cubic-bezier(.22,1,.36,1),width .55s cubic-bezier(.22,1,.36,1),padding .55s cubic-bezier(.22,1,.36,1),border-radius .55s cubic-bezier(.22,1,.36,1),background .55s cubic-bezier(.22,1,.36,1),backdrop-filter .55s cubic-bezier(.22,1,.36,1),border-color .55s cubic-bezier(.22,1,.36,1),box-shadow .55s cubic-bezier(.22,1,.36,1),color .45s ease,transform .45s cubic-bezier(.22,1,.36,1),opacity .4s ease}
 #island.is-island{top:max(14px,calc(22 * var(--u)));width:min(max(620px,calc(820 * var(--u))),calc(0.92 * var(--vw)));padding:max(9px,calc(12 * var(--u))) max(18px,calc(26 * var(--u))) max(9px,calc(12 * var(--u))) max(24px,calc(34 * var(--u)));border-radius:999px;background:rgba(255,255,255,.72);backdrop-filter:blur(20px) saturate(1.6);border-color:rgba(255,255,255,.85);box-shadow:0 calc(14 * var(--u)) calc(36 * var(--u)) rgba(43,38,32,.14);color:#2b2620}
 #island.is-hidden{transform:translate3d(-50%,-140%,0);opacity:0;pointer-events:none}
