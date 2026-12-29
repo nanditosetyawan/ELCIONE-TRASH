@@ -1816,7 +1816,7 @@ onMounted(() => {
             //    (c) Langsung luntur ke kanan menyambung huruf ke huruf (O -> u -> r -> M ...) dan terus ke bawah
             // Transisi cluster nama (Lead #1 -> 4-4 g1/g2/g3) dipicu penuh saat melewati ambang scroll,
             // sehingga scroll dikit pun tetap lanjut membuka teks utuh tanpa pernah berhenti terpotong di tengah.
-            const ZONE_B_START = 1.07 / 2.63; // ~0.407
+            const ZONE_B_START = 1.07 / 3.05; // ~0.351 -> ~400px scroll agar Our Member -> Lorem Ipsum #1 tuntas 1x swipe mousepad
             let activeClusterIdx = 0;
             let clusterAnimTl = null;
             hoverCleanups.push(() => {
@@ -1936,12 +1936,12 @@ onMounted(() => {
                     animateBranchSlotDiscrete(tl, bab5BranchSlots[nextIdx - 1], tOpen, 'enter');
                 }
             };
-            // Spacer timeline sesudah t = 1.07 agar durasi pin mantap & pemicu diskrit bekerja di onUpdate
+            // Spacer timeline sesudah t = 1.07 dipanjangkan ke 3.05 dan total jarak pin diperingan ke 1.58x tinggi layar
             const bab5MainTl = gsap.timeline({
                 scrollTrigger: {
                     trigger: bab5StageEl,
                     start: 'top top',
-                    end: () => '+=' + Math.round(2.85 * REF_STAGE_H * getUiScale()),
+                    end: () => '+=' + Math.round(1.58 * REF_STAGE_H * getUiScale()),
                     scrub: true,
                     pin: true,
                     anticipatePin: 1,
@@ -1955,7 +1955,7 @@ onMounted(() => {
                         }
                         if (!bab5BranchSlots.length)
                             return;
-                        const want = p < 0.45 ? 0 : p < 0.62 ? 1 : p < 0.79 ? 2 : 3;
+                        const want = p < 0.42 ? 0 : p < 0.60 ? 1 : p < 0.78 ? 2 : 3;
                         if (want !== activeClusterIdx)
                             transitionToCluster(want);
                     }
@@ -2065,8 +2065,8 @@ onMounted(() => {
                     .fromTo(bab5MaskTopGapEl, { attr: { y: 233, height: 0 } }, { attr: { y: 233, height: 9 }, duration: 0.20, ease: 'power2.out', immediateRender: false }, tMaskLead)
                     .fromTo(bab5MaskBotGapEl, { attr: { y: 308, height: 0 } }, { attr: { y: 308, height: 9 }, duration: 0.20, ease: 'power2.out', immediateRender: false }, tMaskLead);
             }
-            // Ruang scroll akhir pin setelah t=1.07 untuk pemicu diskrit cluster 0 -> 1 -> 2 -> 3 di onUpdate
-            bab5MainTl.to({}, { duration: 1.56 }, 1.07);
+            // Ruang scroll akhir pin setelah t=1.07 hingga t=3.05 untuk pemicu diskrit cluster 0 -> 1 -> 2 -> 3 di onUpdate
+            bab5MainTl.to({}, { duration: 1.98 }, 1.07);
         }
     });
     hoverCleanups.push(() => {
