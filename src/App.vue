@@ -3523,8 +3523,8 @@ body{background:#f7f2e9;color:#2b2620;font-family:'Space Mono',monospace;overflo
 #island .island-play-btn:hover{transform:scale(1.08)}
 #island .island-play-btn.is-playing{background:transparent;padding:0;overflow:hidden}
 .nav-disc-wrap{position:relative;width:max(30px,calc(34 * var(--u)));height:max(30px,calc(34 * var(--u)));border-radius:50%;display:block;animation:vinylSpin 6s linear infinite}
-.nav-disc-img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;border:1.5px solid #2b2620}
-.nav-disc-fallback{width:100%;height:100%;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#2b2620;color:#fdfaf3;border:1.5px solid #2b2620}
+.nav-disc-img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.nav-disc-fallback{width:100%;height:100%;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#2b2620;color:#fdfaf3}
 .nav-disc-hole{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(7px,calc(8 * var(--u)));height:max(7px,calc(8 * var(--u)));border-radius:50%;background:#fdfaf3;border:1.5px solid #2b2620}
 
 .music-popover{position:absolute;top:calc(100% + max(10px,calc(14 * var(--u))));right:0;width:min(max(310px,calc(380 * var(--u))),calc(0.9 * var(--vw)));padding:max(11px,calc(14 * var(--u)));border-radius:max(16px,calc(20 * var(--u)));background:rgba(255,255,255,.97);backdrop-filter:blur(18px);color:#2b2620;border:1px solid rgba(43,38,32,.08);box-shadow:0 calc(20 * var(--u)) calc(44 * var(--u)) rgba(43,38,32,.18);transform-origin:top right;opacity:0;transform:translate3d(0,calc(-10 * var(--u)),0) scale(.62);pointer-events:none;transition:opacity .28s cubic-bezier(.22,1,.36,1),transform .34s cubic-bezier(.22,1,.36,1)}
