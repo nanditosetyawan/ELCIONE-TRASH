@@ -1,0 +1,181 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" fill="none">
+  <defs>
+    <!-- Base traced geometry for 1 blade (top, 0 deg) around exact center (500, 500) -->
+    <path id="bladeWing" d="M 375.5,2 C 355,65 349,155 358,218 C 364,262 374,298 384,326 L 500,500 L 548,260 L 549.2,142 C 508,90 428,36 375.5,2 Z" />
+    <path id="wingCreaseShadow" d="M 549.2,142 C 548,225 536,298 514,358 C 498,402 486,448 500,500 L 456,434 C 468,376 492,306 516,232 C 530,192 541,164 549.2,142 Z" />
+    <path id="lobeCastShadow" d="M 500,500 L 680,382 C 714,414 736,456 726,506 C 712,534 624,528 500,500 Z" />
+    <path id="bladeHollow" d="M 500,500 L 664,364 C 708,396 734,446 720,496 C 710,518 632,514 500,500 Z" />
+    <path id="bladeLobe" d="M 549.2,142 C 586,200 635,286 684,390 C 686,426 650,454 566,484 C 536,494 516,498 500,500 C 484,458 496,412 516,356 C 536,298 552,226 549.2,142 Z" />
+    <path id="lobeRim" d="M 549.2,142 C 586,200 635,286 684,390" />
+    <path id="lobeInnerEdge" d="M 500,500 C 484,458 496,412 516,356 C 536,298 552,226 549.2,142" />
+
+    <!-- Directional 2.5D gradients for the 4 back flat indigo-blue wings -->
+    <linearGradient id="wingGrad0" x1="365" y1="20" x2="540" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4a47d8" />
+      <stop offset="52%" stop-color="#3b35c8" />
+      <stop offset="100%" stop-color="#201ba6" />
+    </linearGradient>
+    <linearGradient id="wingGrad1" x1="365" y1="20" x2="540" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6864df" />
+      <stop offset="52%" stop-color="#4a44ce" />
+      <stop offset="100%" stop-color="#2823aa" />
+    </linearGradient>
+    <linearGradient id="wingGrad2" x1="365" y1="20" x2="540" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3c36c0" />
+      <stop offset="52%" stop-color="#2e28aa" />
+      <stop offset="100%" stop-color="#1a1684" />
+    </linearGradient>
+    <linearGradient id="wingGrad3" x1="365" y1="20" x2="540" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#403ac4" />
+      <stop offset="52%" stop-color="#302ab0" />
+      <stop offset="100%" stop-color="#1c188b" />
+    </linearGradient>
+
+    <!-- Soft crease AO shadow on flat wing beneath the folded lobe -->
+    <linearGradient id="wingAOGrad" x1="538" y1="310" x2="470" y2="290" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b0858" stop-opacity="0.48" />
+      <stop offset="55%" stop-color="#100d68" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#100d68" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Soft cast shadow + deep concave blue paper tunnel -->
+    <linearGradient id="castShadowGrad" x1="585" y1="455" x2="725" y2="490" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#080648" stop-opacity="0.42" />
+      <stop offset="65%" stop-color="#0c0958" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#0c0958" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="hollowGrad" x1="515" y1="490" x2="718" y2="430" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0a0745" />
+      <stop offset="48%" stop-color="#130e66" />
+      <stop offset="100%" stop-color="#1e188a" />
+    </linearGradient>
+
+    <!-- Cylindrical 2.5D paper-roll gradients for the 4 curved front lobes -->
+    <linearGradient id="lobeGrad0" x1="635" y1="265" x2="515" y2="455" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#acb0fc" />
+      <stop offset="22%" stop-color="#8e90f5" />
+      <stop offset="52%" stop-color="#6260e0" />
+      <stop offset="80%" stop-color="#4541c8" />
+      <stop offset="100%" stop-color="#26219e" />
+    </linearGradient>
+    <linearGradient id="lobeGrad1" x1="635" y1="265" x2="515" y2="455" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9093f0" />
+      <stop offset="24%" stop-color="#6566df" />
+      <stop offset="56%" stop-color="#4c4bce" />
+      <stop offset="82%" stop-color="#3432b4" />
+      <stop offset="100%" stop-color="#1f1c90" />
+    </linearGradient>
+    <linearGradient id="lobeGrad2" x1="635" y1="265" x2="515" y2="455" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8487e8" />
+      <stop offset="24%" stop-color="#5859d8" />
+      <stop offset="56%" stop-color="#4242c6" />
+      <stop offset="82%" stop-color="#2d2bab" />
+      <stop offset="100%" stop-color="#1a1886" />
+    </linearGradient>
+    <linearGradient id="lobeGrad3" x1="635" y1="265" x2="515" y2="455" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a7abf9" />
+      <stop offset="22%" stop-color="#8588f1" />
+      <stop offset="52%" stop-color="#5d5de0" />
+      <stop offset="80%" stop-color="#413ec8" />
+      <stop offset="100%" stop-color="#241f9b" />
+    </linearGradient>
+
+    <!-- Satin paper curvature sheen sweeping along the rolled belly -->
+    <linearGradient id="lobeSheenGrad" x1="650" y1="305" x2="525" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#d0d2ff" stop-opacity="0.36" />
+      <stop offset="45%" stop-color="#a9adfb" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#a9adfb" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Center pin contact shadow + glossy 3D golden-yellow spherical pin -->
+    <radialGradient id="pinShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#080638" stop-opacity="0.58" />
+      <stop offset="68%" stop-color="#080638" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#080638" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="goldPinGrad" cx="50%" cy="50%" r="54%" fx="34%" fy="29%">
+      <stop offset="0%" stop-color="#fff3d6" />
+      <stop offset="18%" stop-color="#fde29a" />
+      <stop offset="42%" stop-color="#facc15" />
+      <stop offset="74%" stop-color="#eab308" />
+      <stop offset="92%" stop-color="#9a561a" />
+      <stop offset="100%" stop-color="#65342c" />
+    </radialGradient>
+  </defs>
+
+  <!-- PASS 1: 4 back flat wings (cyclic base layer) -->
+  <g>
+    <g transform="rotate(0 500 500)">
+      <use href="#bladeWing" fill="url(#wingGrad0)" />
+      <use href="#wingCreaseShadow" fill="url(#wingAOGrad)" />
+    </g>
+    <g transform="rotate(90 500 500)">
+      <use href="#bladeWing" fill="url(#wingGrad1)" />
+      <use href="#wingCreaseShadow" fill="url(#wingAOGrad)" />
+    </g>
+    <g transform="rotate(180 500 500)">
+      <use href="#bladeWing" fill="url(#wingGrad2)" />
+      <use href="#wingCreaseShadow" fill="url(#wingAOGrad)" />
+    </g>
+    <g transform="rotate(270 500 500)">
+      <use href="#bladeWing" fill="url(#wingGrad3)" />
+      <use href="#wingCreaseShadow" fill="url(#wingAOGrad)" />
+    </g>
+  </g>
+
+  <!-- PASS 2: 4 cast shadows + deep concave dark paper tunnels -->
+  <g>
+    <g transform="rotate(0 500 500)">
+      <use href="#lobeCastShadow" fill="url(#castShadowGrad)" />
+      <use href="#bladeHollow" fill="url(#hollowGrad)" />
+    </g>
+    <g transform="rotate(90 500 500)">
+      <use href="#lobeCastShadow" fill="url(#castShadowGrad)" />
+      <use href="#bladeHollow" fill="url(#hollowGrad)" />
+    </g>
+    <g transform="rotate(180 500 500)">
+      <use href="#lobeCastShadow" fill="url(#castShadowGrad)" />
+      <use href="#bladeHollow" fill="url(#hollowGrad)" />
+    </g>
+    <g transform="rotate(270 500 500)">
+      <use href="#lobeCastShadow" fill="url(#castShadowGrad)" />
+      <use href="#bladeHollow" fill="url(#hollowGrad)" />
+    </g>
+  </g>
+
+  <!-- PASS 3: 4 folded-over curved 2.5D front lobes + paper rim highlights -->
+  <g>
+    <g transform="rotate(0 500 500)">
+      <use href="#bladeLobe" fill="url(#lobeGrad0)" />
+      <use href="#bladeLobe" fill="url(#lobeSheenGrad)" />
+      <use href="#lobeRim" fill="none" stroke="#c6c8ff" stroke-opacity="0.66" stroke-width="2.4" stroke-linecap="round" />
+      <use href="#lobeInnerEdge" fill="none" stroke="#16127c" stroke-opacity="0.38" stroke-width="1.6" stroke-linecap="round" />
+    </g>
+    <g transform="rotate(90 500 500)">
+      <use href="#bladeLobe" fill="url(#lobeGrad1)" />
+      <use href="#bladeLobe" fill="url(#lobeSheenGrad)" opacity="0.6" />
+      <use href="#lobeRim" fill="none" stroke="#a7abfa" stroke-opacity="0.54" stroke-width="2.4" stroke-linecap="round" />
+      <use href="#lobeInnerEdge" fill="none" stroke="#16127c" stroke-opacity="0.4" stroke-width="1.6" stroke-linecap="round" />
+    </g>
+    <g transform="rotate(180 500 500)">
+      <use href="#bladeLobe" fill="url(#lobeGrad2)" />
+      <use href="#bladeLobe" fill="url(#lobeSheenGrad)" opacity="0.45" />
+      <use href="#lobeRim" fill="none" stroke="#999df5" stroke-opacity="0.5" stroke-width="2.4" stroke-linecap="round" />
+      <use href="#lobeInnerEdge" fill="none" stroke="#110e6a" stroke-opacity="0.42" stroke-width="1.6" stroke-linecap="round" />
+    </g>
+    <g transform="rotate(270 500 500)">
+      <use href="#bladeLobe" fill="url(#lobeGrad3)" />
+      <use href="#bladeLobe" fill="url(#lobeSheenGrad)" opacity="0.9" />
+      <use href="#lobeRim" fill="none" stroke="#c6c8ff" stroke-opacity="0.64" stroke-width="2.4" stroke-linecap="round" />
+      <use href="#lobeInnerEdge" fill="none" stroke="#16127c" stroke-opacity="0.38" stroke-width="1.6" stroke-linecap="round" />
+    </g>
+  </g>
+
+  <!-- PASS 4: Center convergence contact shadow + glossy 3D golden-yellow pin -->
+  <g>
+    <circle cx="504" cy="506" r="34" fill="url(#pinShadow)" />
+    <circle cx="500" cy="500" r="28" fill="url(#goldPinGrad)" />
+    <ellipse cx="489.5" cy="488.5" rx="6.8" ry="4.3" transform="rotate(-35 489.5 488.5)" fill="#fffbeb" opacity="0.88" />
+    <path d="M 521,506 A 22,22 0 0 1 505,521" fill="none" stroke="#9fa3d8" stroke-width="2" stroke-linecap="round" opacity="0.36" />
+  </g>
+</svg>
