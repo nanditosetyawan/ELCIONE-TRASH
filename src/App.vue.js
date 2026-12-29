@@ -14,6 +14,7 @@ import { bab4VideoList } from './videos/list';
 import { videoTitleLetters } from './videos/letters';
 import { memberTitleLetters, memberUnifiedThreadFullD, memberStreamFlowKeyframes, memberLeadGlyphs, memberLeadName, memberBranchGroups, memberDrawPathExtendedD, memberDrawOrigEndPct, memberDrawDiagEndPct, memberDrawLeftTopPct, memberDrawTrunkTopPct } from './member/data';
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin);
+ScrollTrigger.config({ ignoreMobileResize: true });
 // ============================================================================
 // SECTION: STATE REAKTIF NAVBAR ISLAND & PEMUTAR MUSIK
 // ============================================================================
@@ -624,15 +625,34 @@ onMounted(() => {
             return target.parentElement;
         return null;
     };
-    const lockMediaDragAttrs = (root) => {
-        if (root instanceof Element && root.matches('img, video, picture, canvas, svg')) {
-            if (root.getAttribute('draggable') !== 'true')
-                root.setAttribute('draggable', 'false');
-        }
-        root.querySelectorAll('img, video, picture, canvas, svg').forEach((node) => {
+    const MEDIA_NOINDEX_SELECTOR = 'img, video, picture, canvas, svg, .c-pigura-group, [data-media-guard]';
+    const applyMediaAttrs = (node) => {
+        if (node.matches('img, video, picture, canvas, svg')) {
             if (node.getAttribute('draggable') !== 'true')
                 node.setAttribute('draggable', 'false');
-        });
+        }
+        if (node.matches(MEDIA_NOINDEX_SELECTOR)) {
+            if (!node.hasAttribute('data-nosnippet'))
+                node.setAttribute('data-nosnippet', '');
+            if (!node.hasAttribute('data-media-noindex'))
+                node.setAttribute('data-media-noindex', 'true');
+        }
+        if (node.tagName === 'IMG' && !node.hasAttribute('referrerpolicy')) {
+            node.setAttribute('referrerpolicy', 'no-referrer');
+        }
+        if (node.tagName === 'VIDEO') {
+            if (!node.hasAttribute('controlslist'))
+                node.setAttribute('controlslist', 'nodownload noremoteplayback');
+            if (!node.hasAttribute('disablepictureinpicture'))
+                node.setAttribute('disablepictureinpicture', '');
+            if (!node.hasAttribute('disableremoteplayback'))
+                node.setAttribute('disableremoteplayback', '');
+        }
+    };
+    const lockMediaDragAttrs = (root) => {
+        if (root instanceof Element)
+            applyMediaAttrs(root);
+        root.querySelectorAll(MEDIA_NOINDEX_SELECTOR).forEach(applyMediaAttrs);
     };
     lockMediaDragAttrs(document.body);
     const mediaGuardObserver = new MutationObserver((mutations) => {
@@ -1077,11 +1097,21 @@ onMounted(() => {
                     p_ov = p;
                 }
             }
-            const measuredBridgeLen = sBridgeMaskPathEl?.getTotalLength() || 0;
-            const bridgeTotalLen = measuredBridgeLen > 1 ? measuredBridgeLen : 188.648 + p_ov * totalLen;
+            const measurePathLength = (el, fallback) => {
+                if (!el)
+                    return fallback;
+                try {
+                    const len = el.getTotalLength();
+                    return Number.isFinite(len) && len > 1 ? len : fallback;
+                }
+                catch {
+                    return fallback;
+                }
+            };
+            const bridgeTotalLen = measurePathLength(sBridgeMaskPathEl, 188.648 + p_ov * totalLen);
             const bridgeHeadP = Math.max(0, Math.min(1, (bridgeTotalLen - p_ov * totalLen) / bridgeTotalLen));
             const trailMaskEl = document.querySelector('#trailDashMask');
-            const trailMaskLen = storyTrailMaskEl ? storyTrailMaskEl.getTotalLength() : totalLen;
+            const trailMaskLen = measurePathLength(storyTrailMaskEl, totalLen);
             const pathRangeCache = new WeakMap();
             const setPathRange = (el, total, startP, endP) => {
                 if (!el || total <= 0)
@@ -1092,12 +1122,13 @@ onMounted(() => {
                 const segLen = Math.max(0, (clampedEnd - clampedStart) * total);
                 const gap = total + 20;
                 const segStr = segLen.toFixed(2);
-                const offStr = (-startLen).toFixed(2);
+                const offVal = segLen > 0 ? -startLen : -startLen + 0.001;
+                const offStr = offVal.toFixed(2);
                 const key = `${segStr}|${offStr}`;
                 if (pathRangeCache.get(el) === key)
                     return;
                 pathRangeCache.set(el, key);
-                el.style.strokeDasharray = `${segStr}px ${gap.toFixed(2)}px`;
+                el.style.strokeDasharray = `${segStr}px,${gap.toFixed(2)}px`;
                 el.style.strokeDashoffset = `${offStr}px`;
             };
             const visOpacityCache = new WeakMap();
@@ -1253,7 +1284,10 @@ onMounted(() => {
                 cachedWheelSize = 0.45 * cachedStageW;
                 cachedClipTopInStage = (cachedVh - cachedStageH) * 0.5;
             };
-            onLiveResizeSync = syncViewportLayout;
+            onLiveResizeSync = () => {
+                syncViewportLayout();
+                syncKincirPlayback();
+            };
             syncViewportLayout();
             ScrollTrigger.addEventListener('refreshInit', syncViewportLayout);
             removeRefreshInitListener = () => ScrollTrigger.removeEventListener('refreshInit', syncViewportLayout);
@@ -1872,6 +1906,30 @@ onMounted(() => {
                 scrub: true
             }
         });
+        // Transisi background mulus dari #bab5 / Our Member (#141414) ke #thankyou (#0b0a09, lebih gelap tapi bukan hitam pekat)
+        gsap.fromTo('body, #smooth-wrapper', { backgroundColor: '#141414' }, {
+            backgroundColor: '#0b0a09',
+            ease: 'none',
+            immediateRender: false,
+            scrollTrigger: {
+                trigger: '#thankyou',
+                start: 'top 95%',
+                end: 'bottom 100%',
+                scrub: true
+            }
+        });
+        // Transisi background lebih cepat & mulus dari #thankyou (#0b0a09) kembali ke warna Our Member (#141414) saat THANK YOU naik menuju footer ELCIONE (footer tetap terang tanpa transisi warna)
+        gsap.fromTo('body, #smooth-wrapper', { backgroundColor: '#0b0a09' }, {
+            backgroundColor: '#141414',
+            ease: 'none',
+            immediateRender: false,
+            scrollTrigger: {
+                trigger: '#thankyou',
+                start: 'bottom 98%',
+                end: 'bottom 68%',
+                scrub: true
+            }
+        });
         // ============================================================================
         // SECTION: ANIMASI BAB 4 (SEE VIDEO & 4 KARTU VIDEO STACKED CARDS)
         // ============================================================================
@@ -2094,6 +2152,95 @@ onMounted(() => {
                 MorphSVGPlugin.normalizeStrings(memberStreamFlowKeyframes[1], memberStreamFlowKeyframes[2], { shapeIndex: 0 })
             ];
             const leadGlyphPairs = memberLeadGlyphs.map((lg) => MorphSVGPlugin.normalizeStrings(lg.ribbonSliceD, lg.targetAbsD, {}));
+            // Kompilasi pasangan MorphSVG ternormalisasi menjadi interpolator deterministik agar #bab5UnifiedThread bebas glitch spike (0,0) saat scrub pelan maju/mundur
+            const compileMorphInterpolator = (pair) => {
+                const startStr = pair[0] || '';
+                const endStr = pair[1] || startStr;
+                const numRe = /-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi;
+                const sNums = [];
+                const eNums = [];
+                const parts = [];
+                let lastIdx = 0;
+                let m;
+                while ((m = numRe.exec(startStr)) !== null) {
+                    parts.push(startStr.slice(lastIdx, m.index));
+                    sNums.push(Number(m[0]));
+                    lastIdx = numRe.lastIndex;
+                }
+                parts.push(startStr.slice(lastIdx));
+                numRe.lastIndex = 0;
+                while ((m = numRe.exec(endStr)) !== null) {
+                    eNums.push(Number(m[0]));
+                }
+                if (!sNums.length || sNums.length !== eNums.length) {
+                    return (u) => (u >= 0.5 ? endStr : startStr);
+                }
+                const a = Float64Array.from(sNums);
+                const b = Float64Array.from(eNums);
+                const n = a.length;
+                return (u) => {
+                    if (u <= 0)
+                        return startStr;
+                    if (u >= 1)
+                        return endStr;
+                    let out = parts[0];
+                    for (let k = 0; k < n; k++) {
+                        out += (a[k] + (b[k] - a[k]) * u).toFixed(2) + parts[k + 1];
+                    }
+                    return out;
+                };
+            };
+            const compiledStreamSteps = streamStepPairs.map(compileMorphInterpolator);
+            const compiledFlowCenter = flowCenterPairs.map(compileMorphInterpolator);
+            const easeFlowCenter0 = gsap.parseEase('power1.inOut');
+            const easeFlowCenter1 = gsap.parseEase('power2.out');
+            const letterStep = 0.036;
+            const drainDur = 0.130;
+            const crackDur = 0.042;
+            const meltDur = 0.075;
+            const tJoin0 = 0.015 + drainDur + 0.012 + 0.022 + 0.048 + meltDur;
+            const tFlowCenter = 0.59;
+            const tMorphLead = 0.85;
+            let lastThreadShown = null;
+            let lastThreadD = '';
+            const syncBab5UnifiedThread = (t) => {
+                const shown = t >= tJoin0 && t < tMorphLead;
+                if (lastThreadShown !== shown) {
+                    lastThreadShown = shown;
+                    bab5UnifiedThreadEl.style.opacity = shown ? '1' : '0';
+                    bab5UnifiedThreadEl.style.visibility = shown ? 'visible' : 'hidden';
+                }
+                if (!shown)
+                    return;
+                let nextD = memberUnifiedThreadFullD;
+                if (reduceMemberMotion) {
+                    if (t < tFlowCenter) {
+                        const idx = Math.max(0, Math.min(memberTitleLetters.length - 1, Math.floor((t - tJoin0) / letterStep)));
+                        nextD = memberTitleLetters[idx].streamToHereD;
+                    }
+                    else {
+                        nextD = memberStreamFlowKeyframes[2];
+                    }
+                }
+                else if (t < tFlowCenter) {
+                    const rawIdx = Math.floor((t - tJoin0) / letterStep);
+                    const idx = Math.max(0, Math.min(compiledStreamSteps.length - 1, rawIdx));
+                    const u = Math.max(0, Math.min(1, (t - (tJoin0 + idx * letterStep)) / letterStep));
+                    nextD = compiledStreamSteps[idx](u);
+                }
+                else if (t < tFlowCenter + 0.14) {
+                    const u = easeFlowCenter0(Math.max(0, Math.min(1, (t - tFlowCenter) / 0.14)));
+                    nextD = compiledFlowCenter[0](u);
+                }
+                else {
+                    const u = easeFlowCenter1(Math.max(0, Math.min(1, (t - (tFlowCenter + 0.14)) / 0.12)));
+                    nextD = compiledFlowCenter[1](u);
+                }
+                if (nextD !== lastThreadD) {
+                    lastThreadD = nextD;
+                    bab5UnifiedThreadEl.setAttribute('d', nextD);
+                }
+            };
             gsap.set(bab5DrawPathEl, { drawSVG: '0% 0%', strokeWidth: 5, opacity: 1 });
             if (bab5MaskTopGapEl)
                 gsap.set(bab5MaskTopGapEl, { attr: { y: 233, height: 0 } });
@@ -2398,6 +2545,7 @@ onMounted(() => {
             };
             // Total pin 2.45x tinggi layar agar Zone A tetap ringan (~417px) dan tiap cluster di Zone B punya ~340px
             const bab5MainTl = gsap.timeline({
+                onUpdate: () => syncBab5UnifiedThread(bab5MainTl.time()),
                 scrollTrigger: {
                     trigger: bab5StageEl,
                     start: 'top top',
@@ -2406,6 +2554,7 @@ onMounted(() => {
                     pin: true,
                     anticipatePin: 1,
                     invalidateOnRefresh: true,
+                    onRefresh: () => syncBab5UnifiedThread(bab5MainTl.time()),
                     onUpdate: (self) => {
                         const p = self.progress;
                         const prevP = prevBab5Progress;
@@ -2508,10 +2657,6 @@ onMounted(() => {
                 const now = performance.now();
                 const dy = e.deltaY;
                 if (Math.abs(dy) >= 0.5) {
-                    const gap = now - lastWheelTs;
-                    lastWheelTs = now;
-                    const prevAbs = lastWheelAbsDelta;
-                    lastWheelAbsDelta = Math.abs(dy);
                     if (isMusicOpen.value || fullscreenVideoId.value !== null)
                         return;
                     if (e.target?.closest('.music-popover'))
@@ -2519,6 +2664,10 @@ onMounted(() => {
                     const st = bab5MainTl.scrollTrigger;
                     if (!st || !st.isActive)
                         return;
+                    const gap = now - lastWheelTs;
+                    lastWheelTs = now;
+                    const prevAbs = lastWheelAbsDelta;
+                    lastWheelAbsDelta = Math.abs(dy);
                     const p = st.progress;
                     if (p < ZONE_B_START || p > 0.995)
                         return;
@@ -2560,10 +2709,6 @@ onMounted(() => {
             hoverCleanups.push(() => window.removeEventListener('wheel', onBab5Wheel));
             // Jeda awal super singkat supaya huruf solid terlihat utuh lalu langsung merespons scroll
             bab5MainTl.to({}, { duration: 0.015 });
-            const letterStep = 0.036;
-            const drainDur = 0.130;
-            const crackDur = 0.042;
-            const meltDur = 0.095;
             memberTitleLetters.forEach((l, i) => {
                 const hollowEl = bab5HollowBaseEls[i];
                 const waterFillEl = bab5WaterFillEls[i];
@@ -2576,7 +2721,7 @@ onMounted(() => {
                 const tEmpty = tStart + drainDur;
                 const tCrackOut = tEmpty + 0.012;
                 const tCrackIn = tCrackOut + 0.022;
-                const tMelt = tCrackIn + 0.028;
+                const tMelt = tCrackIn + 0.048;
                 const tJoin = tMelt + meltDur;
                 const outDx = reduceMemberMotion ? 0 : -5.5;
                 const outDy = reduceMemberMotion ? 0 : 4.2;
@@ -2587,7 +2732,7 @@ onMounted(() => {
                 bab5MainTl
                     // Langkah 1: Munculkan outline di balik isian + surutkan isian padat seperti air miring bergelombang kiri atas -> kanan bawah
                     .fromTo(hollowEl, { opacity: 0 }, { opacity: 1, duration: 0.014, ease: 'none', immediateRender: false }, tStart)
-                    .fromTo(waterShapeEl, { attr: { d: l.waterStartD } }, { morphSVG: { shape: l.waterEndD, precompile: waterPairs[i] }, duration: drainDur, ease: 'none', immediateRender: false }, tStart)
+                    .to(waterShapeEl, { morphSVG: { shape: l.waterEndD, precompile: waterPairs[i] }, duration: drainDur, ease: 'none', immediateRender: false }, tStart)
                     .fromTo(waterFillEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, tEmpty)
                     // Langkah 2: Setelah isian habis (sisa outline bolong), tukar atomik ke sisi luar & sisi dalam terpisah lalu pecahkan bertahap
                     .fromTo(hollowEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, tCrackOut)
@@ -2595,42 +2740,20 @@ onMounted(() => {
                     .fromTo(innerEl, { opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, tCrackOut - 0.001)
                     .fromTo(outerEl, { x: 0, y: 0, rotation: 0 }, { x: outDx, y: outDy, rotation: outRot, duration: crackDur, ease: 'power2.out', immediateRender: false }, tCrackOut)
                     .fromTo(innerEl, { x: 0, y: 0, rotation: 0 }, { x: inDx, y: inDy, rotation: inRot, duration: crackDur, ease: 'power2.out', immediateRender: false }, tCrackIn)
-                    // Langkah 3: Kedua sisi langsung luntur miring ke kanan menyambung kurva mengalir huruf U R M ke bawah (tanpa garis lurus kaku)
-                    .fromTo(outerEl, { attr: { d: l.halfOuterD }, x: outDx, y: outDy, rotation: outRot }, { morphSVG: { shape: l.flowOuterD, precompile: outerPairs[i] }, x: 0, y: 0, rotation: 0, duration: meltDur, ease: 'power2.inOut', immediateRender: false }, tMelt)
-                    .fromTo(innerEl, { attr: { d: l.halfInnerD }, x: inDx, y: inDy, rotation: inRot }, { morphSVG: { shape: l.flowInnerD, precompile: innerPairs[i] }, x: 0, y: 0, rotation: 0, duration: meltDur, ease: 'power2.inOut', immediateRender: false }, tMelt);
-                // Sambungkan ke tali cairan #bab5UnifiedThread saat huruf i selesai luntur ke kurva,
-                // lalu langsung gelombangkan & geserkan ekor kiri [0..i] ke kanan sambil menunggu huruf berikutnya (tidak pernah diam kaku!)
-                if (i === 0) {
-                    bab5MainTl.fromTo(bab5UnifiedThreadEl, { attr: { d: l.streamToHereD }, opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, tJoin);
-                }
-                else {
-                    const prevMorphTarget = memberTitleLetters[i - 1].streamMorphNextD;
-                    bab5MainTl.fromTo(bab5UnifiedThreadEl, { attr: { d: prevMorphTarget } }, { attr: { d: l.streamToHereD }, duration: 0.001, immediateRender: false }, tJoin);
-                }
-                if (i < 8 && !reduceMemberMotion) {
-                    bab5MainTl.fromTo(bab5UnifiedThreadEl, { attr: { d: l.streamToHereD } }, {
-                        morphSVG: { shape: l.streamMorphNextD, precompile: streamStepPairs[i] },
-                        duration: letterStep - 0.002,
-                        ease: 'none',
-                        immediateRender: false
-                    }, tJoin + 0.001);
-                }
-                bab5MainTl
+                    // Langkah 3: Kedua sisi luntur mulus tepat menyambung ke #bab5UnifiedThread di tJoin (bebas diagonal berundak & bebas konflik attr.d)
+                    .fromTo(outerEl, { x: outDx, y: outDy, rotation: outRot }, { morphSVG: { shape: l.flowOuterD, precompile: outerPairs[i] }, x: 0, y: 0, rotation: 0, duration: meltDur, ease: 'power2.in', immediateRender: false }, tMelt)
+                    .fromTo(innerEl, { x: inDx, y: inDy, rotation: inRot }, { morphSVG: { shape: l.flowInnerD, precompile: innerPairs[i] }, x: 0, y: 0, rotation: 0, duration: meltDur, ease: 'power2.in', immediateRender: false }, tMelt)
                     .fromTo(outerEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, tJoin)
                     .fromTo(innerEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, tJoin);
             });
             // 3. Aliran luntur O..r langsung terus mengarah mulus ke tengah layar [524..996, y=385] lalu me-morph menjadi huruf LOREM IPSUM ke-1
             //    + garis hijau #drawPath bergerak cepat paralel sesuai lintasan menyilang -> loop kiri -> atas -> lurus tengah
-            const tFlowCenter = 0.59;
-            const tMorphLead = 0.85;
             bab5MainTl
                 .fromTo(bab5DrawPathEl, { drawSVG: `0% ${memberDrawOrigEndPct}%`, strokeWidth: 5 }, { drawSVG: `26% ${memberDrawDiagEndPct}%`, strokeWidth: 5, duration: 0.345, ease: 'sine.inOut', immediateRender: false }, 0.015)
                 .fromTo(bab5DrawPathEl, { drawSVG: `26% ${memberDrawDiagEndPct}%`, strokeWidth: 5 }, { drawSVG: `${memberDrawDiagEndPct}% ${memberDrawLeftTopPct}%`, strokeWidth: 2.8, duration: 0.36, ease: 'none', immediateRender: false }, 0.36)
                 .fromTo(bab5DrawPathEl, { drawSVG: `${memberDrawDiagEndPct}% ${memberDrawLeftTopPct}%`, strokeWidth: 2.8 }, { drawSVG: `${memberDrawTrunkTopPct}% 100%`, strokeWidth: 1.5, duration: 0.31, ease: 'power2.out', immediateRender: false }, 0.72);
             if (reduceMemberMotion) {
-                bab5MainTl
-                    .fromTo(bab5UnifiedThreadEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, tMorphLead)
-                    .fromTo(bab5LeadLoremGroupEl, { opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, tMorphLead);
+                bab5MainTl.fromTo(bab5LeadLoremGroupEl, { opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, tMorphLead);
                 bab5LoremGlyphEls.forEach((el, j) => {
                     const lg = memberLeadGlyphs[j];
                     if (lg)
@@ -2638,34 +2761,31 @@ onMounted(() => {
                 });
             }
             else {
-                bab5MainTl
-                    .fromTo(bab5UnifiedThreadEl, { attr: { d: memberStreamFlowKeyframes[0] } }, { morphSVG: { shape: memberStreamFlowKeyframes[1], precompile: flowCenterPairs[0] }, duration: 0.14, ease: 'power1.inOut', immediateRender: false }, tFlowCenter)
-                    .fromTo(bab5UnifiedThreadEl, { attr: { d: memberStreamFlowKeyframes[1] } }, { morphSVG: { shape: memberStreamFlowKeyframes[2], precompile: flowCenterPairs[1] }, duration: 0.12, ease: 'power2.out', immediateRender: false }, tFlowCenter + 0.14)
-                    // Tukar atomik pita pusat -> 22 segmen huruf LOREM IPSUM (tanpa fade dari transparan!)
-                    .fromTo(bab5UnifiedThreadEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, tMorphLead)
-                    .fromTo(bab5LeadLoremGroupEl, { opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, tMorphLead - 0.001);
+                // Tukar atomik pita pusat -> 22 segmen huruf LOREM IPSUM (pita pusat dikendalikan penuh oleh syncBab5UnifiedThread)
+                bab5MainTl.fromTo(bab5LeadLoremGroupEl, { opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, tMorphLead - 0.001);
                 bab5LoremGlyphEls.forEach((el, j) => {
                     const lg = memberLeadGlyphs[j];
                     if (!lg)
                         return;
                     const tL = tMorphLead + j * 0.003;
                     bab5MainTl
-                        .fromTo(el, { attr: { d: lg.ribbonSliceD }, fillOpacity: 0, strokeWidth: 1.8 }, { morphSVG: { shape: lg.targetAbsD, precompile: leadGlyphPairs[j] }, duration: 0.14, ease: 'power2.inOut', immediateRender: false }, tL)
+                        .fromTo(el, { fillOpacity: 0, strokeWidth: 1.8 }, { morphSVG: { shape: lg.targetAbsD, precompile: leadGlyphPairs[j] }, duration: 0.14, ease: 'power2.inOut', immediateRender: false }, tL)
                         .fromTo(el, { fillOpacity: 0, strokeWidth: 1.8 }, { fillOpacity: 0.74, strokeWidth: 0, duration: 0.10, ease: 'power1.out', immediateRender: false }, tL + 0.07);
                 });
             }
+            syncBab5UnifiedThread(0);
             // 4. Garis hijau sudah di tengah -> membuka celah & titik atas/bawah lebih awal agar tidak menabrak huruf LOREM IPSUM yang sedang me-morph
             const tMaskLead = 0.86;
-            // Parallax-out cepat untuk nama-nama & garis pemisah saat memasuki footer agar tidak tersisa di atas layar
-            const footerEl = document.querySelector('footer.end');
-            if (footerEl && !reduceMemberMotion) {
+            // Parallax-out cepat untuk nama-nama & garis pemisah saat memasuki #thankyou agar tidak tersisa di atas layar
+            const bab5NextEl = document.querySelector('#thankyou') ?? document.querySelector('footer.end');
+            if (bab5NextEl && !reduceMemberMotion) {
                 gsap.to(['#bab5 .bab5-names-stage', '#bab5 .bab5-line-svg'], {
                     y: () => -Math.round(0.48 * REF_STAGE_H * getUiScale()),
                     ease: 'none',
                     scrollTrigger: {
-                        trigger: footerEl,
+                        trigger: bab5NextEl,
                         start: 'top bottom',
-                        end: 'bottom bottom',
+                        end: 'top top',
                         scrub: true,
                         invalidateOnRefresh: true
                     }
@@ -2680,8 +2800,75 @@ onMounted(() => {
             // Ruang scroll akhir pin setelah t=1.07 hingga t=4.60 untuk bantalan Lead #1 + cluster 1 -> 2 -> 3
             bab5MainTl.to({}, { duration: 3.53 }, 1.07);
         }
+        // ============================================================================
+        // SECTION: ANIMASI HALAMAN THANK YOU (PENUTUP GELAP SEBELUM FOOTER)
+        // ============================================================================
+        const thankYouEl = document.querySelector('#thankyou');
+        const thankYouTitleEl = thankYouEl?.querySelector('.thankyou-title');
+        const thankYouExitEl = thankYouEl?.querySelector('.thankyou-exit');
+        if (thankYouEl && thankYouTitleEl) {
+            const reduceThankYouMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const tyFooterEl = document.querySelector('footer.end');
+            gsap.fromTo(thankYouTitleEl, {
+                opacity: reduceThankYouMotion ? 1 : 0,
+                y: () => (reduceThankYouMotion ? 0 : 28 * getUiScale()),
+                scale: reduceThankYouMotion ? 1 : 0.96
+            }, {
+                opacity: 1,
+                y: 0,
+                scale: 1,
+                ease: 'power2.out',
+                force3D: true,
+                scrollTrigger: {
+                    trigger: thankYouEl,
+                    start: 'top 95%',
+                    end: 'bottom 100%',
+                    scrub: true,
+                    invalidateOnRefresh: true
+                }
+            });
+            if (tyFooterEl && !reduceThankYouMotion) {
+                // Tambah ruang gelap ~1cm (+38u) di bawah THANK YOU sebelum footer naik, lalu paralaks footer naik lebih cepat 1cm (y: +38u -> 0) hingga mendarat pas di bawah layar tanpa celah
+                gsap.fromTo(tyFooterEl, { y: () => Math.round(38 * getUiScale()) }, {
+                    y: 0,
+                    ease: 'none',
+                    force3D: true,
+                    scrollTrigger: {
+                        trigger: thankYouEl,
+                        start: 'bottom 100%',
+                        end: () => 'bottom ' + Math.round(window.innerHeight - tyFooterEl.offsetHeight * 0.85) + 'px',
+                        scrub: true,
+                        invalidateOnRefresh: true
+                    }
+                });
+            }
+            if (thankYouExitEl && tyFooterEl && !reduceThankYouMotion) {
+                gsap.fromTo(thankYouExitEl, { y: 0, opacity: 1 }, {
+                    y: () => -Math.round(0.46 * REF_STAGE_H * getUiScale()),
+                    opacity: 0,
+                    ease: 'power1.in',
+                    force3D: true,
+                    immediateRender: false,
+                    scrollTrigger: {
+                        trigger: thankYouEl,
+                        start: 'bottom 98%',
+                        end: () => 'bottom ' + Math.round(window.innerHeight - tyFooterEl.offsetHeight * 0.92) + 'px',
+                        scrub: true,
+                        invalidateOnRefresh: true
+                    }
+                });
+            }
+        }
     });
+    let isUnmounted = false;
+    if (document.fonts?.ready) {
+        document.fonts.ready.then(() => {
+            if (!isUnmounted)
+                ScrollTrigger.refresh();
+        });
+    }
     hoverCleanups.push(() => {
+        isUnmounted = true;
         mediaGuardObserver.disconnect();
         document.removeEventListener('contextmenu', onGuardContextMenu, true);
         document.removeEventListener('dragstart', onGuardDragStart, true);
@@ -3959,6 +4146,11 @@ for (const [vid] of __VLS_getVForSourceType((__VLS_ctx.bab4Videos))) {
         loop: true,
         playsinline: true,
         preload: "metadata",
+        controlslist: "nodownload noremoteplayback",
+        disablepictureinpicture: true,
+        disableremoteplayback: true,
+        'data-nosnippet': true,
+        'data-media-noindex': "true",
         src: (vid.src),
     });
     __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElements.button)({
@@ -4316,6 +4508,20 @@ for (const [grp] of __VLS_getVForSourceType((__VLS_ctx.memberBranchGroups))) {
     });
     (grp.right[1]);
 }
+__VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElements.section)({
+    ...{ class: "thankyou" },
+    id: "thankyou",
+    'aria-label': "Thank You",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "thankyou-stage" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "thankyou-exit" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.h2, __VLS_intrinsicElements.h2)({
+    ...{ class: "thankyou-title" },
+});
 __VLS_asFunctionalElement(__VLS_intrinsicElements.footer, __VLS_intrinsicElements.footer)({
     ...{ class: "end" },
     'aria-label': "Footer ELCIONE",
@@ -4568,6 +4774,10 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElement
 /** @type {__VLS_StyleScopedClasses['member-name']} */ ;
 /** @type {__VLS_StyleScopedClasses['is-right']} */ ;
 /** @type {__VLS_StyleScopedClasses['is-row2']} */ ;
+/** @type {__VLS_StyleScopedClasses['thankyou']} */ ;
+/** @type {__VLS_StyleScopedClasses['thankyou-stage']} */ ;
+/** @type {__VLS_StyleScopedClasses['thankyou-exit']} */ ;
+/** @type {__VLS_StyleScopedClasses['thankyou-title']} */ ;
 /** @type {__VLS_StyleScopedClasses['end']} */ ;
 /** @type {__VLS_StyleScopedClasses['footer-inner']} */ ;
 /** @type {__VLS_StyleScopedClasses['footer-top']} */ ;

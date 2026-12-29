@@ -1,0 +1,35 @@
+# Halaman web utama diizinkan terindeks, seluruh foto & video diblokir dari indeks gambar/video dan akses crawler langsung
+User-agent: Googlebot-Image
+Disallow: /
+
+User-agent: Googlebot-Video
+Disallow: /
+
+User-agent: BingPreview
+Disallow: /
+
+User-agent: msnbot-media
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+User-agent: *
+Allow: /
+Disallow: /videos/
+Disallow: /photos/
+Disallow: /images/
+Disallow: /media/
+Disallow: /*.jpg$
+Disallow: /*.jpeg$
+Disallow: /*.png$
+Disallow: /*.webp$
+Disallow: /*.avif$
+Disallow: /*.gif$
+Disallow: /*.bmp$
+Disallow: /*.svg$
+Disallow: /*.mp4$
+Disallow: /*.webm$
+Disallow: /*.mov$
+Disallow: /*.m4v$
+Disallow: /*.ogv$
