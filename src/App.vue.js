@@ -1669,6 +1669,7 @@ onMounted(() => {
         const bab5HalfInnerEls = bab5El ? Array.from(bab5El.querySelectorAll('.bab5-half-inner')) : [];
         const bab5UnifiedThreadEl = document.querySelector('#bab5UnifiedThread');
         const bab5LeadLoremGroupEl = document.querySelector('#bab5LeadLoremGroup');
+        const bab5LeadCurtainRectEl = document.querySelector('#bab5LeadCurtainRect');
         const bab5LoremGlyphEls = bab5El ? Array.from(bab5El.querySelectorAll('.bab5-lorem-glyph')) : [];
         const bab5BranchSlots = bab5El ? Array.from(bab5El.querySelectorAll('.bab5-branch-slot')) : [];
         if (bab5El && bab5DrawPathEl) {
@@ -1744,9 +1745,11 @@ onMounted(() => {
                 gsap.set(bab5LeadLoremGroupEl, {
                     y: 0,
                     opacity: 0,
-                    filter: 'blur(0px)',
                     force3D: true
                 });
+            }
+            if (bab5LeadCurtainRectEl) {
+                gsap.set(bab5LeadCurtainRectEl, { attr: { x: 490, width: 540 } });
             }
             bab5LoremGlyphEls.forEach((el, j) => {
                 const lg = memberLeadGlyphs[j];
@@ -1754,11 +1757,16 @@ onMounted(() => {
                     gsap.set(el, { attr: { d: lg.ribbonSliceD }, fillOpacity: 0, strokeWidth: 1.8 });
             });
             bab5BranchSlots.forEach((slot) => {
-                gsap.set(slot, {
-                    y: () => (reduceMemberMotion ? 0 : 76 * getUiScale()),
-                    opacity: 0,
-                    filter: reduceMemberMotion ? 'blur(0px)' : 'blur(10px)',
-                    force3D: true
+                gsap.set(slot, { y: 0, opacity: 0, force3D: true });
+                slot.querySelectorAll('.member-name').forEach((node) => {
+                    const nameEl = node;
+                    const isLeft = nameEl.classList.contains('is-left');
+                    gsap.set(nameEl, {
+                        x: () => (reduceMemberMotion ? 0 : (isLeft ? 48 : -48) * getUiScale()),
+                        clipPath: reduceMemberMotion ? 'inset(0% 0% 0% 0%)' : isLeft ? 'inset(0% 0% 0% 100%)' : 'inset(0% 100% 0% 0%)',
+                        opacity: 0,
+                        force3D: true
+                    });
                 });
             });
             // 1a. Sebelum pin: garis hijau menggambar lengkungan awal 0% -> origEnd% tepat saat masuk layar
@@ -1919,15 +1927,48 @@ onMounted(() => {
                     .fromTo(bab5MaskBotGapEl, { attr: { y: 308, height: 0 } }, { attr: { y: 308, height: 9 }, duration: 0.20, ease: 'power2.out', immediateRender: false }, tMaskLead);
             }
             let cursor = 1.28;
+            // Helper transisi cabang dari sumbu hijau pusat (tanpa blur & tanpa tumpang tindih antar kelompok)
+            const animateBranchSlot = (slot, atTime, mode) => {
+                const names = Array.from(slot.querySelectorAll('.member-name'));
+                if (mode === 'enter') {
+                    bab5MainTl.fromTo(slot, { opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, atTime);
+                    names.forEach((nameEl) => {
+                        const isLeft = nameEl.classList.contains('is-left');
+                        const isRow2 = nameEl.classList.contains('is-row2');
+                        const startX = (isLeft ? 48 : -48) * getUiScale();
+                        const startClip = isLeft ? 'inset(0% 0% 0% 100%)' : 'inset(0% 100% 0% 0%)';
+                        const delay = reduceMemberMotion ? 0 : (isRow2 ? 0.045 : 0);
+                        if (reduceMemberMotion) {
+                            bab5MainTl.fromTo(nameEl, { opacity: 0 }, { opacity: 1, duration: 0.14, immediateRender: false }, atTime);
+                        }
+                        else {
+                            bab5MainTl.fromTo(nameEl, { x: startX, clipPath: startClip, opacity: 0.15 }, { x: 0, clipPath: 'inset(0% 0% 0% 0%)', opacity: 1, duration: 0.24, ease: 'power3.out', immediateRender: false }, atTime + delay);
+                        }
+                    });
+                }
+                else {
+                    names.forEach((nameEl) => {
+                        const isLeft = nameEl.classList.contains('is-left');
+                        const isRow2 = nameEl.classList.contains('is-row2');
+                        const endX = (isLeft ? 44 : -44) * getUiScale();
+                        const endClip = isLeft ? 'inset(0% 0% 0% 100%)' : 'inset(0% 100% 0% 0%)';
+                        const delay = reduceMemberMotion ? 0 : (isRow2 ? 0.025 : 0);
+                        if (reduceMemberMotion) {
+                            bab5MainTl.fromTo(nameEl, { opacity: 1 }, { opacity: 0, duration: 0.14, immediateRender: false }, atTime);
+                        }
+                        else {
+                            bab5MainTl.fromTo(nameEl, { x: 0, clipPath: 'inset(0% 0% 0% 0%)', opacity: 1 }, { x: endX, clipPath: endClip, opacity: 0, duration: 0.18, ease: 'power2.in', immediateRender: false }, atTime + delay);
+                        }
+                    });
+                    bab5MainTl.fromTo(slot, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, atTime + 0.21);
+                }
+            };
             if (bab5LeadLoremGroupEl && bab5BranchSlots.length > 0) {
-                bab5MainTl.fromTo(bab5LeadLoremGroupEl, { y: 0, opacity: 1, filter: 'blur(0px)' }, {
-                    y: () => (reduceMemberMotion ? 0 : -76 * getUiScale()),
-                    opacity: 0,
-                    filter: reduceMemberMotion ? 'blur(0px)' : 'blur(10px)',
-                    duration: 0.26,
-                    ease: 'power2.in',
-                    immediateRender: false
-                }, cursor);
+                // Lorem Ipsum #1 tersapu bersih menutup ke garis tengah hijau (0 blur, tanpa huruf saling bertumbuk)
+                if (bab5LeadCurtainRectEl && !reduceMemberMotion) {
+                    bab5MainTl.fromTo(bab5LeadCurtainRectEl, { attr: { x: 490, width: 540 } }, { attr: { x: 760, width: 0 }, duration: 0.18, ease: 'power2.in', immediateRender: false }, cursor);
+                }
+                bab5MainTl.fromTo(bab5LeadLoremGroupEl, { opacity: 1 }, { opacity: 0, duration: reduceMemberMotion ? 0.14 : 0.001, immediateRender: false }, reduceMemberMotion ? cursor : cursor + 0.18);
                 if (bab5MaskMidGapEl && bab5MaskTopGapEl && bab5MaskBotGapEl) {
                     bab5MainTl
                         .fromTo(bab5MaskTopGapEl, { attr: { y: 233, height: 9 } }, { attr: { y: 233, height: 0 }, duration: 0.16, ease: 'power2.inOut', immediateRender: false }, cursor + 0.04)
@@ -1935,45 +1976,15 @@ onMounted(() => {
                         .fromTo(bab5MaskMidGapEl, { attr: { y: 248, height: 54 } }, { attr: { y: 266, height: 18 }, duration: 0.18, ease: 'power2.inOut', immediateRender: false }, cursor + 0.04);
                 }
                 if (bab5BranchDotEl) {
-                    bab5MainTl.fromTo(bab5BranchDotEl, { attr: { r: 0 } }, { attr: { r: 3.2 }, duration: 0.16, ease: 'power2.out', immediateRender: false }, cursor + 0.08);
+                    bab5MainTl.fromTo(bab5BranchDotEl, { attr: { r: 0 } }, { attr: { r: 3.2 }, duration: 0.16, ease: 'power2.out', immediateRender: false }, cursor + 0.10);
                 }
-                bab5MainTl.fromTo(bab5BranchSlots[0], {
-                    y: () => (reduceMemberMotion ? 0 : 76 * getUiScale()),
-                    opacity: 0,
-                    filter: reduceMemberMotion ? 'blur(0px)' : 'blur(10px)'
-                }, {
-                    y: 0,
-                    opacity: 1,
-                    filter: 'blur(0px)',
-                    duration: 0.28,
-                    ease: 'power2.out',
-                    immediateRender: false
-                }, cursor + 0.08);
-                cursor += 0.08 + 0.28 + 0.22;
+                // Cabang 4-4 pertama mekar keluar dari sumbu hijau tepat setelah nama ke-1 bersih tertutup
+                animateBranchSlot(bab5BranchSlots[0], cursor + 0.20, 'enter');
+                cursor += 0.20 + 0.285 + 0.22;
                 for (let s = 1; s < bab5BranchSlots.length; s++) {
-                    const prevSlot = bab5BranchSlots[s - 1];
-                    const nextSlot = bab5BranchSlots[s];
-                    bab5MainTl.fromTo(prevSlot, { y: 0, opacity: 1, filter: 'blur(0px)' }, {
-                        y: () => (reduceMemberMotion ? 0 : -76 * getUiScale()),
-                        opacity: 0,
-                        filter: reduceMemberMotion ? 'blur(0px)' : 'blur(10px)',
-                        duration: 0.26,
-                        ease: 'power2.in',
-                        immediateRender: false
-                    }, cursor);
-                    bab5MainTl.fromTo(nextSlot, {
-                        y: () => (reduceMemberMotion ? 0 : 76 * getUiScale()),
-                        opacity: 0,
-                        filter: reduceMemberMotion ? 'blur(0px)' : 'blur(10px)'
-                    }, {
-                        y: 0,
-                        opacity: 1,
-                        filter: 'blur(0px)',
-                        duration: 0.28,
-                        ease: 'power2.out',
-                        immediateRender: false
-                    }, cursor + 0.08);
-                    cursor += 0.08 + 0.28 + 0.22;
+                    animateBranchSlot(bab5BranchSlots[s - 1], cursor, 'exit');
+                    animateBranchSlot(bab5BranchSlots[s], cursor + 0.22, 'enter');
+                    cursor += 0.22 + 0.285 + 0.22;
                 }
                 bab5MainTl.to({}, { duration: 0.18 }, cursor);
             }
@@ -3409,6 +3420,17 @@ for (const [ltr] of __VLS_getVForSourceType((__VLS_ctx.memberTitleLetters))) {
         d: (ltr.waterStartD),
     });
 }
+__VLS_asFunctionalElement(__VLS_intrinsicElements.clipPath, __VLS_intrinsicElements.clipPath)({
+    id: "bab5LeadCurtainClip",
+    clipPathUnits: "userSpaceOnUse",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.rect)({
+    id: "bab5LeadCurtainRect",
+    x: "490",
+    y: "340",
+    width: "540",
+    height: "90",
+});
 for (const [ltr] of __VLS_getVForSourceType((__VLS_ctx.memberTitleLetters))) {
     __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
         key: (ltr.id),
@@ -3464,6 +3486,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
     id: "bab5LeadLoremGroup",
+    'clip-path': "url(#bab5LeadCurtainClip)",
     opacity: "0",
 });
 for (const [lg] of __VLS_getVForSourceType((__VLS_ctx.memberLeadGlyphs))) {
