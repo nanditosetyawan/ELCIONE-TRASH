@@ -585,6 +585,55 @@ const cancelAutoClose = () => {
 }
 
 
+// Kontrol sakelar lampu tidur interaktif (tarik tali) + efek mati lampu & senter kursor di Cluster 7
+const isStoryLampOn = ref(false)
+let storyLampCordTl: gsap.core.Timeline | null = null
+let requestStoryBlackoutToggle: ((nextOn: boolean, clientX?: number, clientY?: number) => void) | null = null
+const pullStoryLamp = (event: MouseEvent) => {
+  const btn = event.currentTarget as HTMLElement | null
+  const cordGroup = btn?.querySelector('.story-lamp-cord-group') as SVGGElement | null
+  const shadeGroup = btn?.querySelector('.story-lamp-shade-group') as SVGGElement | null
+  const nextState = !isStoryLampOn.value
+  const cx = event.clientX
+  const cy = event.clientY
+  if (!cordGroup || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (requestStoryBlackoutToggle) {
+      requestStoryBlackoutToggle(nextState, cx, cy)
+    } else {
+      isStoryLampOn.value = nextState
+    }
+    return
+  }
+
+  storyLampCordTl?.kill()
+  gsap.set(cordGroup, { y: 0 })
+  if (shadeGroup) gsap.set(shadeGroup, { rotation: 0, transformOrigin: '90px 88px' })
+
+  const tl = gsap.timeline({
+    onComplete: () => {
+      if (storyLampCordTl === tl) storyLampCordTl = null
+    }
+  })
+  storyLampCordTl = tl
+
+  tl.to(cordGroup, { y: 17, duration: 0.11, ease: 'power2.in' }, 0)
+  if (shadeGroup) {
+    tl.to(shadeGroup, { rotation: 2.2, duration: 0.11, ease: 'power2.in' }, 0)
+  }
+  tl.call(() => {
+    if (requestStoryBlackoutToggle) {
+      requestStoryBlackoutToggle(nextState, cx, cy)
+    } else {
+      isStoryLampOn.value = nextState
+    }
+  }, undefined, 0.10)
+  tl.to(cordGroup, { y: 0, duration: 0.28, ease: 'back.out(2.2)' }, 0.11)
+  if (shadeGroup) {
+    tl.to(shadeGroup, { rotation: 0, duration: 0.30, ease: 'elastic.out(1, 0.55)' }, 0.11)
+  }
+}
+
+
 // Menutup pop-over musik otomatis setelah jeda 220ms saat kursor keluar
 const scheduleAutoClose = () => {
   cancelAutoClose()
@@ -605,7 +654,12 @@ const storyClusterList = storyClusters.map((c) => ({
   cy: c.cy,
   piguras: c.piguras.map((p) => buildPiguraData(p))
 }))
-const hoverCleanups: Array<() => void> = []
+const hoverCleanups: Array<() => void> = [
+  () => {
+    storyLampCordTl?.kill()
+    storyLampCordTl = null
+  }
+]
 
 
 // Tutup jendela musik dengan tombol Escape
@@ -1406,6 +1460,9 @@ if (storyTrackEl && storyPlaneEl) {
 
   const storiesStageEl = document.querySelector('.stories-stage') as HTMLElement | null;
   const storiesViewportEl = document.querySelector('.stories-viewport') as HTMLElement | null;
+  const storiesLampStageEl = document.querySelector('.stories-lamp-stage') as HTMLElement | null;
+  const storyBlackoutEl = document.querySelector('.stories-blackout') as HTMLElement | null;
+  const storyBlackoutBridgeEl = document.querySelector('.stories-blackout-bridge') as HTMLElement | null;
   const storiesDecorClipEl = document.querySelector('.stories-decor-clip') as HTMLElement | null;
   const svgEl = document.querySelector('.stories-svg') as SVGSVGElement | null;
   const storyDecorEl = document.querySelector('.stories-decor') as HTMLElement | null;
@@ -1414,6 +1471,9 @@ if (storyTrackEl && storyPlaneEl) {
   const storyKincirBlueWrapEl = document.querySelector('.stories-kincir-blue-wrap') as HTMLElement | null;
   const storyKincirBlueSpinEl = document.querySelector('.stories-kincir-blue-spin') as HTMLElement | null;
   const storyCaptionsEl = document.querySelector('.stories-captions') as HTMLElement | null;
+  const storyLampLayerEl = document.querySelector('.stories-lamp-layer') as HTMLElement | null;
+  const storyLampSlotEl = storyLampLayerEl?.querySelector('.story-lamp-slot') as HTMLElement | null;
+  const storyLampExitEl = storyLampLayerEl?.querySelector('.story-lamp-exit') as HTMLElement | null;
   const reduceStoryMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cachedVw = getViewportWidth();
   let cachedVh = window.innerHeight;
@@ -1430,6 +1490,7 @@ if (storyTrackEl && storyPlaneEl) {
     const isTall = cachedVh > REF_STAGE_H * uiScale + 4;
     storiesStageEl?.classList.toggle('is-tall-viewport', isTall);
     storiesViewportEl?.classList.toggle('is-tall-viewport', isTall);
+    storiesLampStageEl?.classList.toggle('is-tall-viewport', isTall);
     cachedStageW = storiesViewportEl?.clientWidth || REF_STAGE_W * uiScale;
     cachedStageH = storiesViewportEl?.clientHeight || REF_STAGE_H * uiScale;
     cachedDecorH = (cachedStageW * 3845) / 1200;
@@ -1482,12 +1543,179 @@ if (storyTrackEl && storyPlaneEl) {
     isStoriesPinned = pinned;
     storiesStageEl?.classList.toggle('is-pinned', pinned);
   };
+  let storiesPinSt: ScrollTrigger | null = null;
+  let storiesOuterSt: ScrollTrigger | null = null;
+
+  // Kontrol efek mati lampu mendadak, senter kursor halus, dan pengaman transisi jembatan fixed anti-garis-kotak saat scroll keluar Cluster 7
+  const lampSpot = { x: 0, y: 0 };
+  const rootStyleRef = document.documentElement.style;
+  const applyLampSpotVars = () => {
+    rootStyleRef.setProperty('--lamp-fx', `${Math.round(lampSpot.x)}px`);
+    rootStyleRef.setProperty('--lamp-fy', `${Math.round(lampSpot.y)}px`);
+  };
+  const spotQuickX = gsap.quickTo(lampSpot, 'x', {
+    duration: reduceStoryMotion ? 0.01 : 0.08,
+    ease: 'power2.out',
+    onUpdate: applyLampSpotVars
+  });
+  const spotQuickY = gsap.quickTo(lampSpot, 'y', {
+    duration: reduceStoryMotion ? 0.01 : 0.08,
+    ease: 'power2.out'
+  });
+  let isLampPointerAttached = false;
+  let blackoutTween: gsap.core.Tween | gsap.core.Timeline | null = null;
+  let blackoutBridgeTween: gsap.core.Tween | gsap.core.Timeline | null = null;
+  const onLampPointerMove = (e: PointerEvent) => {
+    if (!isStoryLampOn.value) return;
+    spotQuickX(e.clientX);
+    spotQuickY(e.clientY);
+  };
+  const attachLampPointer = () => {
+    if (isLampPointerAttached) return;
+    isLampPointerAttached = true;
+    window.addEventListener('pointermove', onLampPointerMove, { passive: true });
+  };
+  const detachLampPointer = () => {
+    if (!isLampPointerAttached) return;
+    isLampPointerAttached = false;
+    window.removeEventListener('pointermove', onLampPointerMove);
+  };
+  const snapLampSpotToInitial = (clientX?: number, clientY?: number) => {
+    let sx = clientX;
+    let sy = clientY;
+    if (!sx && !sy) {
+      const btnRect = storyLampSlotEl?.querySelector('.story-lamp-btn')?.getBoundingClientRect();
+      sx = btnRect ? btnRect.left + btnRect.width * 0.5 : window.innerWidth * 0.85;
+      sy = btnRect ? btnRect.top + btnRect.height * 0.45 : window.innerHeight * 0.72;
+    }
+    gsap.killTweensOf(lampSpot);
+    lampSpot.x = sx ?? window.innerWidth * 0.85;
+    lampSpot.y = sy ?? window.innerHeight * 0.72;
+    applyLampSpotVars();
+  };
+  const isLampAtSettledSpot = () => {
+    if (!storiesPinSt || c7Exited) return false;
+    const curY = storiesPinSt.scroll();
+    return curY >= storiesPinSt.end - Math.round(145 * getUiScale()) && curY <= storiesPinSt.end + 2;
+  };
+  const triggerOffSpotBlackoutFlash = () => {
+    isStoryLampOn.value = false;
+    detachLampPointer();
+    blackoutTween?.kill();
+    blackoutTween = null;
+    if (storyBlackoutEl) gsap.set(storyBlackoutEl, { opacity: 0, visibility: 'hidden' });
+    if (!storyBlackoutBridgeEl) return;
+
+    storyBlackoutBridgeEl.classList.add('is-flash');
+    gsap.set(storyBlackoutBridgeEl, { visibility: 'visible', opacity: 0 });
+    blackoutBridgeTween?.kill();
+    blackoutBridgeTween = gsap.timeline({
+      onComplete: () => {
+        storyBlackoutBridgeEl.classList.remove('is-flash');
+        gsap.set(storyBlackoutBridgeEl, { opacity: 0, visibility: 'hidden' });
+        blackoutBridgeTween = null;
+      }
+    })
+      // Kilatan cepat putih -> hitam penuh seluruh layar -> kembali terang dalam sekejap
+      .to(storyBlackoutBridgeEl, { opacity: 1, duration: reduceStoryMotion ? 0.025 : 0.016, ease: 'none' })
+      .to(storyBlackoutBridgeEl, { opacity: 1, duration: reduceStoryMotion ? 0.035 : 0.045, ease: 'none' })
+      .to(storyBlackoutBridgeEl, { opacity: 0, duration: reduceStoryMotion ? 0.09 : 0.15, ease: 'power2.out' });
+  };
+  const restoreBlackoutSmoothAcrossSections = () => {
+    if (!isStoryLampOn.value) return;
+    isStoryLampOn.value = false;
+    detachLampPointer();
+    blackoutTween?.kill();
+    blackoutTween = null;
+    if (storyBlackoutBridgeEl && storyBlackoutEl) {
+      storyBlackoutBridgeEl.classList.remove('is-flash');
+      gsap.set(storyBlackoutBridgeEl, { visibility: 'visible', opacity: 1 });
+      gsap.set(storyBlackoutEl, { opacity: 0, visibility: 'hidden' });
+      blackoutBridgeTween?.kill();
+      blackoutBridgeTween = gsap.to(storyBlackoutBridgeEl, {
+        opacity: 0,
+        duration: reduceStoryMotion ? 0.16 : 0.56,
+        ease: 'power2.out',
+        onComplete: () => {
+          gsap.set(storyBlackoutBridgeEl, { opacity: 0, visibility: 'hidden' });
+          blackoutBridgeTween = null;
+        }
+      });
+    } else if (storyBlackoutEl) {
+      gsap.to(storyBlackoutEl, {
+        opacity: 0,
+        duration: reduceStoryMotion ? 0.16 : 0.42,
+        ease: 'power2.out',
+        onComplete: () => { gsap.set(storyBlackoutEl, { visibility: 'hidden' }); }
+      });
+    }
+  };
+  const checkBlackoutScrollSafety = () => {
+    if (!isStoryLampOn.value) return;
+    if (!isLampAtSettledSpot()) {
+      restoreBlackoutSmoothAcrossSections();
+    }
+  };
+  requestStoryBlackoutToggle = (nextOn: boolean, clientX?: number, clientY?: number) => {
+    if (nextOn && !isLampAtSettledSpot()) {
+      triggerOffSpotBlackoutFlash();
+      return;
+    }
+    if (nextOn === isStoryLampOn.value) return;
+    blackoutTween?.kill();
+    blackoutTween = null;
+    if (nextOn) {
+      blackoutBridgeTween?.kill();
+      blackoutBridgeTween = null;
+      if (storyBlackoutBridgeEl) {
+        storyBlackoutBridgeEl.classList.remove('is-flash');
+        gsap.set(storyBlackoutBridgeEl, { opacity: 0, visibility: 'hidden' });
+      }
+      snapLampSpotToInitial(clientX, clientY);
+      isStoryLampOn.value = true;
+      attachLampPointer();
+      if (storyBlackoutEl) {
+        gsap.set(storyBlackoutEl, { visibility: 'visible', opacity: 0 });
+        // Jeda kilat mati-lampu mendadak (~85ms) agar langsung terasa seperti sakelar ruangan padam seketika
+        blackoutTween = gsap.timeline({
+          onComplete: () => { blackoutTween = null; }
+        })
+          .to(storyBlackoutEl, { opacity: 1, duration: reduceStoryMotion ? 0.05 : 0.032, ease: 'none' })
+          .to(storyBlackoutEl, { opacity: 0.82, duration: reduceStoryMotion ? 0.01 : 0.022, ease: 'none' })
+          .to(storyBlackoutEl, { opacity: 1, duration: reduceStoryMotion ? 0.01 : 0.034, ease: 'power1.out' });
+      }
+    } else {
+      isStoryLampOn.value = false;
+      detachLampPointer();
+      if (storyBlackoutEl) {
+        blackoutTween = gsap.to(storyBlackoutEl, {
+          opacity: 0,
+          duration: reduceStoryMotion ? 0.1 : 0.24,
+          ease: 'power2.out',
+          onComplete: () => {
+            gsap.set(storyBlackoutEl, { visibility: 'hidden' });
+            blackoutTween = null;
+          }
+        });
+      }
+    }
+  };
+  hoverCleanups.push(() => {
+    detachLampPointer();
+    blackoutTween?.kill();
+    blackoutTween = null;
+    blackoutBridgeTween?.kill();
+    blackoutBridgeTween = null;
+    requestStoryBlackoutToggle = null;
+    if (storyBlackoutEl) gsap.set(storyBlackoutEl, { opacity: 0, visibility: 'hidden' });
+    if (storyBlackoutBridgeEl) gsap.set(storyBlackoutBridgeEl, { opacity: 0, visibility: 'hidden' });
+  });
+
   const syncPinState = (self: ScrollTrigger) => {
     const curY = self.scroll();
     setStoriesPinned(self.end > self.start && curY >= self.start && curY <= self.end);
+    checkBlackoutScrollSafety();
   };
-  let storiesPinSt: ScrollTrigger | null = null;
-  let storiesOuterSt: ScrollTrigger | null = null;
   const kincirWheels: Array<{
     wrapEl: HTMLElement | null;
     tween: gsap.core.Tween | null;
@@ -1553,7 +1781,16 @@ if (storyTrackEl && storyPlaneEl) {
       if (exitEl) gsap.set(exitEl, { x: 0, y: 0, opacity: 1, force3D: true });
     });
   }
-  const stageLayers = [svgEl, storyDecorEl, storyCaptionsEl].filter((el): el is SVGSVGElement | HTMLElement => el !== null);
+  if (storyLampLayerEl) {
+    gsap.set(storyLampLayerEl, { y: 0, force3D: true });
+  }
+  if (storyLampSlotEl) {
+    gsap.set(storyLampSlotEl, { opacity: 0, y: reduceStoryMotion ? 0 : 12 * getUiScale(), force3D: true });
+  }
+  if (storyLampExitEl) {
+    gsap.set(storyLampExitEl, { x: 0, y: 0, opacity: 1, force3D: true });
+  }
+  const stageLayers = [svgEl, storyDecorEl, storyCaptionsEl, storyLampLayerEl].filter((el): el is SVGSVGElement | HTMLElement => el !== null);
   const getStageY = (svgY: number) => {
     if (!storiesViewportEl) return 0;
     const scale = storiesViewportEl.clientWidth / 1200;
@@ -1648,6 +1885,8 @@ if (storyTrackEl && storyPlaneEl) {
       anticipatePin: 1,
       invalidateOnRefresh: true,
       onUpdate: (self) => syncPinState(self),
+      onLeave: restoreBlackoutSmoothAcrossSections,
+      onLeaveBack: restoreBlackoutSmoothAcrossSections,
       onToggle: (self) => {
         syncPinState(self);
         syncStoryVisibility(storiesTl.time());
@@ -1666,11 +1905,20 @@ if (storyTrackEl && storyPlaneEl) {
     start: 'top bottom',
     end: 'bottom top',
     refreshPriority: -1,
-    onUpdate: syncKincirPlayback,
+    onUpdate: () => {
+      syncKincirPlayback();
+      checkBlackoutScrollSafety();
+    },
     onEnter: syncKincirPlayback,
-    onLeave: syncKincirPlayback,
+    onLeave: () => {
+      syncKincirPlayback();
+      restoreBlackoutSmoothAcrossSections();
+    },
     onEnterBack: syncKincirPlayback,
-    onLeaveBack: syncKincirPlayback,
+    onLeaveBack: () => {
+      syncKincirPlayback();
+      restoreBlackoutSmoothAcrossSections();
+    },
     onRefresh: syncKincirPlayback
   });
 
@@ -2042,6 +2290,26 @@ if (storyTrackEl && storyPlaneEl) {
       prevCaptionWin = null;
       storiesTl.to({}, { duration: 0.35 }, morphStartT + framesDoneOffset);
     }
+    if (isLastCluster && storyLampSlotEl) {
+      captionWindows.push({
+        el: storyLampSlotEl,
+        startT: morphStartT + framesDoneOffset - 0.05,
+        endT: Infinity,
+        isLast: true
+      });
+      storiesTl.fromTo(
+        storyLampSlotEl,
+        { opacity: 0, y: () => (reduceStoryMotion ? 0 : 12 * getUiScale()) },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.28,
+          ease: 'power2.out',
+          immediateRender: false
+        },
+        morphStartT + framesDoneOffset
+      );
+    }
 
     // 3. Scroll lanjut: pesawat muncul di jalur keluar kotak (mulai jejak baru dari outP)
     if (idx < checkpointProgress.length - 1) {
@@ -2148,6 +2416,26 @@ if (storyTrackEl && storyPlaneEl) {
       onUpdate: syncC7Exited,
       onRefresh: syncC7Exited
     });
+  }
+  if (storyLampExitEl) {
+    gsap.fromTo(
+      storyLampExitEl,
+      { x: 0, y: 0, opacity: 1 },
+      {
+        x: () => (reduceStoryMotion ? 0 : 240 * getUiScale()),
+        y: () => (reduceStoryMotion ? 0 : -440 * getUiScale()),
+        opacity: 0,
+        ease: 'power1.in',
+        immediateRender: false,
+        scrollTrigger: {
+          trigger: '#bab4',
+          start: 'top 98%',
+          end: 'top 44%',
+          scrub: true,
+          invalidateOnRefresh: true
+        }
+      }
+    );
   }
 }
 // Transisi background mulus dari #stories (cerah) ke #bab4 (gelap), identik seperti bab 2 -> bab 3
@@ -4220,6 +4508,167 @@ onUnmounted(() => {
       </li>
     </ol>
     </div>
+
+    <!-- Lapisan gelap mati lampu & cahaya senter kursor (di atas pigura & kincir, di bawah lampu bersinar) -->
+    <div class="stories-blackout" :class="{ 'is-active': isStoryLampOn }" aria-hidden="true"></div>
+
+    <!-- Panggung khusus lampu Cluster 7 di atas lapisan gelap agar lampu & gradasi cahayanya selalu bersinar -->
+    <div class="stories-lamp-stage">
+    <div class="stories-lamp-layer">
+      <div class="story-lamp-slot">
+        <div class="story-lamp-exit">
+          <button
+            type="button"
+            class="story-lamp-btn"
+            :class="{ 'is-on': isStoryLampOn }"
+            :aria-pressed="isStoryLampOn"
+            :aria-label="isStoryLampOn ? 'Matikan lampu tidur dan nyalakan ruangan' : 'Tarik tali untuk mati lampu dan menyalakan lampu tidur'"
+            @click="pullStoryLamp($event)"
+          >
+            <svg
+              class="story-lamp-svg"
+              viewBox="0 0 180 210"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+              draggable="false"
+              data-nosnippet
+              data-media-noindex="true"
+            >
+              <defs>
+                <!-- Gradasi sebaran cahaya ruang yang luas & meluruh mulus ke gelap tanpa tepi potongan -->
+                <radialGradient id="storyLampRoomSpillGrad" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="320">
+                  <stop offset="0%" stop-color="#ffe28a" stop-opacity="0.22" />
+                  <stop offset="14%" stop-color="#ffd05c" stop-opacity="0.155" />
+                  <stop offset="28%" stop-color="#f2af3d" stop-opacity="0.102" />
+                  <stop offset="42%" stop-color="#db8a25" stop-opacity="0.062" />
+                  <stop offset="56%" stop-color="#be6b19" stop-opacity="0.034" />
+                  <stop offset="70%" stop-color="#9e5113" stop-opacity="0.015" />
+                  <stop offset="82%" stop-color="#7d3d0e" stop-opacity="0.005" />
+                  <stop offset="92%" stop-color="#5e2d0a" stop-opacity="0.001" />
+                  <stop offset="98%" stop-color="#472107" stop-opacity="0" />
+                  <stop offset="100%" stop-color="#472107" stop-opacity="0" />
+                </radialGradient>
+                <radialGradient id="storyLampConeGrad" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="215">
+                  <stop offset="0%" stop-color="#ffe89e" stop-opacity="0.26" />
+                  <stop offset="22%" stop-color="#ffd15e" stop-opacity="0.165" />
+                  <stop offset="46%" stop-color="#e59628" stop-opacity="0.08" />
+                  <stop offset="68%" stop-color="#bd6b19" stop-opacity="0.028" />
+                  <stop offset="84%" stop-color="#8f4911" stop-opacity="0.006" />
+                  <stop offset="96%" stop-color="#69340d" stop-opacity="0" />
+                  <stop offset="100%" stop-color="#69340d" stop-opacity="0" />
+                </radialGradient>
+                <radialGradient id="storyLampHaloGrad" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="185">
+                  <stop offset="0%" stop-color="#fff3c4" stop-opacity="0.46" />
+                  <stop offset="20%" stop-color="#ffda73" stop-opacity="0.29" />
+                  <stop offset="42%" stop-color="#f2ae3b" stop-opacity="0.14" />
+                  <stop offset="64%" stop-color="#cf7e21" stop-opacity="0.05" />
+                  <stop offset="82%" stop-color="#9e5514" stop-opacity="0.012" />
+                  <stop offset="95%" stop-color="#733a0d" stop-opacity="0" />
+                  <stop offset="100%" stop-color="#733a0d" stop-opacity="0" />
+                </radialGradient>
+                <!-- Gradasi kain kap lampu trapesium bersinar dari bohlam tengah bawah -->
+                <radialGradient id="storyLampShadeLitGrad" cx="50%" cy="84%" r="74%">
+                  <stop offset="0%" stop-color="#fffbe6" stop-opacity="0.98" />
+                  <stop offset="32%" stop-color="#ffd86e" stop-opacity="0.95" />
+                  <stop offset="68%" stop-color="#e39129" stop-opacity="0.92" />
+                  <stop offset="100%" stop-color="#8a4a16" stop-opacity="0.94" />
+                </radialGradient>
+                <linearGradient id="storyLampShadeLitStroke" x1="90" y1="16" x2="90" y2="104" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#d98b2b" />
+                  <stop offset="58%" stop-color="#ffcf63" />
+                  <stop offset="100%" stop-color="#fff0b8" />
+                </linearGradient>
+                <!-- Gradasi badan lampu gemuk masuk ke bayangan hitam (chiaroscuro atas terang -> bawah gelap) -->
+                <linearGradient id="storyLampBodyLitFill" x1="90" y1="96" x2="90" y2="186" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#b5893e" stop-opacity="0.96" />
+                  <stop offset="26%" stop-color="#614b27" stop-opacity="0.97" />
+                  <stop offset="56%" stop-color="#251f17" stop-opacity="0.99" />
+                  <stop offset="82%" stop-color="#110f0d" stop-opacity="1" />
+                  <stop offset="100%" stop-color="#070606" stop-opacity="1" />
+                </linearGradient>
+                <linearGradient id="storyLampBodyLitStroke" x1="90" y1="96" x2="90" y2="188" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#f2cb6d" />
+                  <stop offset="36%" stop-color="#a87d35" />
+                  <stop offset="72%" stop-color="#453928" />
+                  <stop offset="100%" stop-color="#1c1814" />
+                </linearGradient>
+                <linearGradient id="storyLampCordLitStroke" x1="131" y1="95" x2="131" y2="165" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#fae08c" />
+                  <stop offset="55%" stop-color="#a67c35" />
+                  <stop offset="100%" stop-color="#473a25" />
+                </linearGradient>
+                <radialGradient id="storyLampFloorPoolGrad" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="110">
+                  <stop offset="0%" stop-color="#ffd873" stop-opacity="0.22" />
+                  <stop offset="35%" stop-color="#f0ac3c" stop-opacity="0.095" />
+                  <stop offset="68%" stop-color="#b86819" stop-opacity="0.024" />
+                  <stop offset="88%" stop-color="#874611" stop-opacity="0.004" />
+                  <stop offset="96%" stop-color="#69340d" stop-opacity="0" />
+                  <stop offset="100%" stop-color="#69340d" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+
+              <!-- Pendaran cahaya hangat hanya muncul saat lampu dinyalakan -->
+              <g class="story-lamp-glow">
+                <g transform="translate(90 96) scale(1.24 1.08)">
+                  <circle cx="0" cy="0" r="360" fill="url(#storyLampRoomSpillGrad)" />
+                </g>
+                <g transform="translate(90 126) scale(1.26 1.06)">
+                  <circle cx="0" cy="0" r="245" fill="url(#storyLampConeGrad)" />
+                </g>
+                <g transform="translate(90 74) scale(1.18 1)">
+                  <circle cx="0" cy="0" r="210" fill="url(#storyLampHaloGrad)" />
+                </g>
+                <g transform="translate(90 186) scale(1.62 0.28)">
+                  <circle cx="0" cy="0" r="126" fill="url(#storyLampFloorPoolGrad)" />
+                </g>
+              </g>
+
+              <!-- Badan lampu gemuk membulat (terang ke hitam saat menyala), leher gagang atas, & alas dudukan -->
+              <path
+                class="story-lamp-body-fill"
+                d="M 84 96 L 96 96 L 96 111 L 97 112 C 124 122 128 158 108 173 L 114 184 L 66 184 L 72 173 C 52 158 56 122 83 112 L 84 111 Z"
+              />
+              <g class="story-lamp-body-group">
+                <path d="M 84 96 L 84 111 M 96 96 L 96 111" />
+                <path d="M 79 111 Q 90 115 101 111" />
+                <path d="M 83 112 C 56 122 52 158 72 173 M 97 112 C 124 122 128 158 108 173" />
+                <path d="M 70 156 Q 90 162 110 156" stroke-width="1.4" opacity="0.48" />
+                <path d="M 65 184 C 66 175 76 173 90 173 C 104 173 114 175 115 184" />
+                <path d="M 59 185 Q 90 188 121 185" />
+              </g>
+
+              <!-- Kap lampu trapesium ember terbalik & detail atas/bohlam -->
+              <g class="story-lamp-shade-group">
+                <path class="story-lamp-shade-fill" d="M 66 26 Q 90 22 114 26 L 147 92 Q 90 101 33 92 Z" />
+                <path d="M 90 17 L 90 23" />
+                <circle cx="90" cy="15.5" r="2.2" />
+                <path d="M 66 26 Q 90 22 114 26 L 147 92 Q 90 101 33 92 Z" />
+                <path d="M 66 26 Q 90 30 114 26" stroke-width="1.5" opacity="0.72" />
+                <path class="story-lamp-bulb" d="M 82 97 C 82 104 98 104 98 97" />
+              </g>
+
+              <!-- Sinar cahaya tipis keluar dari tepi kap lampu saat menyala -->
+              <g class="story-lamp-rays">
+                <path d="M 48 104 L 41 113" />
+                <path d="M 132 104 L 139 113" />
+                <path d="M 27 83 L 18 87" />
+                <path d="M 153 83 L 162 87" />
+                <path d="M 90 113 L 90 123" stroke-width="1.6" opacity="0.72" />
+              </g>
+
+              <!-- Tali kabel tarik sakelar & bandul di kanan kap lampu -->
+              <g class="story-lamp-cord-group">
+                <circle cx="131" cy="95" r="1.8" stroke-width="1.5" />
+                <path d="M 131 97 L 131 146" />
+                <path d="M 131 146 C 135.5 152 135.5 160 131 164 C 126.5 160 126.5 152 131 146 Z" />
+              </g>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+    </div>
   </div>
 </section>
 
@@ -4548,6 +4997,9 @@ onUnmounted(() => {
 </footer>
 </div></div>
 
+<!-- Jembatan gelap fullscreen anti-garis-potong saat user scroll keluar dari mode lampu mati -->
+<div class="stories-blackout-bridge" aria-hidden="true"></div>
+
 </template>
 
 
@@ -4586,6 +5038,9 @@ onUnmounted(() => {
   --u:min(calc(var(--vw) / 1520), calc(var(--vh) / 731));
   --stage-w:calc(1520 * var(--u));
   --stage-h:calc(731 * var(--u));
+  --lamp-fx:85vw;
+  --lamp-fy:72vh;
+  --lamp-fr:max(220px,calc(295 * var(--u)));
 }
 
 *{margin:0;box-sizing:border-box}
@@ -5027,6 +5482,110 @@ section{position:relative;overflow:hidden}
 .story-caption-slot{position:absolute}
 .story-caption{margin:0;font-family:'Bagel Fat One';font-weight:400;font-size:calc(59.9 * var(--u));line-height:1.12;letter-spacing:.015em;color:#2b2620;transform:translateY(-50%)}
 .story-caption-line{display:block;white-space:nowrap}
+.stories-blackout,.stories-blackout-bridge{
+  inset:0;
+  pointer-events:none;
+  opacity:0;
+  visibility:hidden;
+  will-change:opacity;
+  background:radial-gradient(
+    circle var(--lamp-fr) at var(--lamp-fx) var(--lamp-fy),
+    rgba(6,6,6,0) 0%,
+    rgba(6,6,6,0.05) 12%,
+    rgba(6,6,6,0.18) 28%,
+    rgba(22,17,5,0.44) 47%,
+    rgba(25,19,5,0.74) 68%,
+    rgba(18,14,4,0.93) 86%,
+    #060606 100%
+  );
+}
+.stories-blackout{position:absolute;z-index:5}
+.stories-blackout-bridge{position:fixed;z-index:48}
+.stories-blackout-bridge.is-flash{background:#060606}
+.stories-blackout-bridge.is-flash::after{opacity:0}
+.stories-blackout::after,.stories-blackout-bridge::after{
+  content:'';
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:radial-gradient(
+    circle calc(var(--lamp-fr) * 1.42) at var(--lamp-fx) var(--lamp-fy),
+    rgba(255,232,166,0.065) 0%,
+    rgba(255,222,118,0.09) 28%,
+    rgba(255,208,78,0.145) 44%,
+    rgba(250,194,60,0.155) 58%,
+    rgba(224,166,44,0.095) 70%,
+    rgba(182,128,30,0.045) 80%,
+    rgba(134,90,20,0.015) 89%,
+    rgba(92,60,14,0) 96%,
+    rgba(92,60,14,0) 100%
+  );
+}
+.stories-lamp-stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:var(--stage-w);height:var(--stage-h);overflow:visible;pointer-events:none;z-index:6}
+.stories-lamp-stage.is-tall-viewport{-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 3%,#000 97%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0%,#000 3%,#000 97%,transparent 100%)}
+.stories-lamp-layer{position:absolute;top:0;left:0;width:100%;aspect-ratio:1200/3845;pointer-events:none;will-change:transform}
+.story-lamp-slot{position:absolute;left:84.8%;top:98.15%;width:10.8%;transform:translateY(-50%);pointer-events:none}
+.story-lamp-exit{width:100%;pointer-events:none}
+.story-lamp-btn{
+  position:relative;
+  display:block;
+  width:100%;
+  aspect-ratio:180/210;
+  padding:0;
+  border:none;
+  background:transparent;
+  cursor:pointer;
+  pointer-events:auto;
+  border-radius:calc(16 * var(--u));
+  transition:transform .28s cubic-bezier(.22,1,.36,1);
+}
+.story-lamp-btn:hover{transform:translateY(calc(-3 * var(--u)))}
+.story-lamp-btn:focus-visible{outline:2px solid #b56550;outline-offset:calc(4 * var(--u))}
+.story-lamp-btn.is-on:focus-visible{outline-color:#ffd86e}
+.story-lamp-svg{display:block;width:100%;height:100%;overflow:visible}
+.story-lamp-glow{opacity:0;pointer-events:none;transition:opacity .26s cubic-bezier(.16,1,.3,1)}
+.story-lamp-shade-fill{fill:url(#storyLampShadeLitGrad);opacity:0;transition:opacity .22s ease}
+.story-lamp-body-fill{fill:url(#storyLampBodyLitFill);opacity:0;transition:opacity .22s ease}
+.story-lamp-shade-group path,.story-lamp-shade-group circle{
+  stroke:#b56550;
+  stroke-width:2.2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  transition:stroke .22s ease;
+}
+.story-lamp-body-group path{
+  stroke:#4d7858;
+  stroke-width:2.2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  transition:stroke .22s ease;
+}
+.story-lamp-cord-group path,.story-lamp-cord-group circle{
+  stroke:#5b6e8c;
+  stroke-width:2.1;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  transition:stroke .22s ease;
+}
+.story-lamp-rays{
+  opacity:0;
+  transform:scale(.88);
+  transform-origin:90px 95px;
+  transition:opacity .26s ease,transform .32s cubic-bezier(.16,1,.3,1);
+}
+.story-lamp-rays path{
+  stroke:#ffd86b;
+  stroke-width:2;
+  stroke-linecap:round;
+}
+.story-lamp-btn.is-on .story-lamp-glow{opacity:1}
+.story-lamp-btn.is-on .story-lamp-shade-fill{opacity:1}
+.story-lamp-btn.is-on .story-lamp-body-fill{opacity:1}
+.story-lamp-btn.is-on .story-lamp-shade-group path,.story-lamp-btn.is-on .story-lamp-shade-group circle{stroke:url(#storyLampShadeLitStroke)}
+.story-lamp-btn.is-on .story-lamp-bulb{fill:rgba(255,248,216,.92);stroke:#fff7d6}
+.story-lamp-btn.is-on .story-lamp-body-group path{stroke:url(#storyLampBodyLitStroke)}
+.story-lamp-btn.is-on .story-lamp-cord-group path,.story-lamp-btn.is-on .story-lamp-cord-group circle{stroke:url(#storyLampCordLitStroke)}
+.story-lamp-btn.is-on .story-lamp-rays{opacity:1;transform:scale(1)}
 
 
 
