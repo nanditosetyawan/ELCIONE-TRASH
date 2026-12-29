@@ -811,15 +811,15 @@ introStackPhotos.forEach((p, idx) => {
 const introInTl = gsap.timeline({
   scrollTrigger: {
     trigger: '#intro',
-    start: 'top 86%',
-    end: 'top 14%',
+    start: 'top 52%',
+    end: 'top 2%',
     scrub: true,
     invalidateOnRefresh: true
   }
 });
 introInTl
-  .to('.intro-hi-ch', { opacity: 1, stagger: 0.038, duration: 0.04, ease: 'none' }, 0)
-  .to('.intro-desc-ch', { opacity: 1, stagger: 0.008, duration: 0.03, ease: 'none' }, 0.22);
+  .to('.intro-hi-ch', { opacity: 1, stagger: 0.036, duration: 0.04, ease: 'none' }, 0)
+  .to('.intro-desc-ch', { opacity: 1, stagger: 0.004, duration: 0.03, ease: 'none' }, 0.24);
 introStackPhotos.forEach((p, idx) => {
   introInTl.to(
     '#' + p.id,
@@ -830,10 +830,10 @@ introStackPhotos.forEach((p, idx) => {
       scale: 1,
       rotate: p.tilt,
       filter: 'blur(0px)',
-      duration: 0.48,
+      duration: 0.44,
       ease: 'power2.out'
     },
-    0.08 + idx * 0.11
+    0.16 + idx * 0.13
   );
 });
 const introExits: Array<{ sel: string; x: number; y: number; rot?: number; scale?: number }> = [
