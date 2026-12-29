@@ -88,11 +88,12 @@ const introDescWords = introDescText.split(' ').map((word, wi, arr) => ({
 
 
 // Empat foto bertumpuk di sisi kanan halaman intro
+const baseUrl = import.meta.env.BASE_URL
 const introStackPhotos = [
-  { id: 'ip1', src: '/photos/02-intro/intro-01.jpg', tilt: -3 },
-  { id: 'ip2', src: '/photos/02-intro/intro-02.jpg', tilt: 2.5 },
-  { id: 'ip3', src: '/photos/02-intro/intro-03.jpg', tilt: -1 },
-  { id: 'ip4', src: '/photos/02-intro/intro-04.jpg', tilt: 3.5 }
+  { id: 'ip1', src: `${import.meta.env.BASE_URL}photos/02-intro/intro-01.jpg`, tilt: -3 },
+  { id: 'ip2', src: `${import.meta.env.BASE_URL}photos/02-intro/intro-02.jpg`, tilt: 2.5 },
+  { id: 'ip3', src: `${import.meta.env.BASE_URL}photos/02-intro/intro-03.jpg`, tilt: -1 },
+  { id: 'ip4', src: `${import.meta.env.BASE_URL}photos/02-intro/intro-04.jpg`, tilt: 3.5 }
 ]
 
 
@@ -106,42 +107,42 @@ const bab3CardsData: Array<{ id: string; cls: string; src: string; ratio: string
   {
     id: 'c1',
     cls: 'c1',
-    src: '/photos/04-gallery-cards/card-01.jpg',
+    src: `${import.meta.env.BASE_URL}photos/04-gallery-cards/card-01.jpg`,
     ratio: '16 / 10',
     note: 'Lorong kelas jam istirahat, tawa yang selalu bikin lupa waktu.'
   },
   {
     id: 'c2',
     cls: 'c2',
-    src: '/photos/04-gallery-cards/card-02.jpg',
+    src: `${import.meta.env.BASE_URL}photos/04-gallery-cards/card-02.jpg`,
     ratio: '3 / 4',
     note: 'Gerbang sekolah sore itu, langkah pelan sebelum pulang sendiri.'
   },
   {
     id: 'c3',
     cls: 'c3',
-    src: '/photos/04-gallery-cards/card-03.jpg',
+    src: `${import.meta.env.BASE_URL}photos/04-gallery-cards/card-03.jpg`,
     ratio: '4 / 3',
     note: 'Meja kayu penuh coretan, tempat obrolan receh tak ada habisnya.'
   },
   {
     id: 'c4',
     cls: 'c4',
-    src: '/photos/04-gallery-cards/card-04.jpg',
+    src: `${import.meta.env.BASE_URL}photos/04-gallery-cards/card-04.jpg`,
     ratio: '16 / 9',
     note: 'Tangga belakang yang hangat, duduk lama sambil menunggu hujan.'
   },
   {
     id: 'c5',
     cls: 'c5',
-    src: '/photos/04-gallery-cards/card-05.jpg',
+    src: `${import.meta.env.BASE_URL}photos/04-gallery-cards/card-05.jpg`,
     ratio: '4 / 3',
     note: 'Tengah lapangan siang terik, tetap kumpul demi satu cerita lucu.'
   },
   {
     id: 'c6',
     cls: 'c6',
-    src: '/photos/04-gallery-cards/card-06.jpg',
+    src: `${import.meta.env.BASE_URL}photos/04-gallery-cards/card-06.jpg`,
     ratio: '16 / 10',
     note: 'Sore terakhir di halaman, semua masih tertawa seperti biasa.'
   }
@@ -4166,7 +4167,7 @@ onUnmounted(() => {
 
 <!-- SECTION 1: Hero ELCIONE & 4 Foto Grid Penuh Layar -->
 <section class="hero is-in-view" id="hero">
-<div class="grid"><img src="/photos/01-hero/hero-01.jpg" alt="" fetchpriority="high" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"><img src="/photos/01-hero/hero-02.jpg" alt="" fetchpriority="high" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"><img src="/photos/01-hero/hero-03.jpg" alt="" fetchpriority="high" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"><img src="/photos/01-hero/hero-04.jpg" alt="" fetchpriority="high" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div>
+<div class="grid"><img :src="`${baseUrl}photos/01-hero/hero-01.jpg`" alt="" fetchpriority="high" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"><img :src="`${baseUrl}photos/01-hero/hero-02.jpg`" alt="" fetchpriority="high" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"><img :src="`${baseUrl}photos/01-hero/hero-03.jpg`" alt="" fetchpriority="high" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"><img :src="`${baseUrl}photos/01-hero/hero-04.jpg`" alt="" fetchpriority="high" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div>
 <div class="shade"></div>
 <div class="mid"><div class="hero-copy"><h1>ELCIONE</h1><svg class="hero-wave" width="136" height="14" viewBox="0 0 136 14" fill="none" aria-hidden="true"><path d="M4,7 Q20,2.5 36,7 T68,7 T100,7 T132,7" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/></svg><div class="sub">OURS MEMORY</div></div></div>
 <div class="scroll"><span class="scroll-bob">Scroll<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11.293 17.707L7.293 13.707C6.902 13.317 6.902 12.683 7.293 12.293C7.683 11.902 8.317 11.902 8.707 12.293L11 14.586V7C11 6.448 11.448 6 12 6C12.552 6 13 6.448 13 7V14.586L15.293 12.293C15.683 11.902 16.317 11.902 16.707 12.293C17.098 12.683 17.098 13.317 16.707 13.707L12.707 17.707C12.317 18.098 11.683 18.098 11.293 17.707Z" fill="currentColor"/></svg></span></div>
@@ -4209,13 +4210,13 @@ onUnmounted(() => {
 <section class="bab2" id="bab2">
 <div class="bab2-viewport">
 <div class="bab2-inner">
-<div class="ph" id="p1"><div class="ph-roll"><img src="/photos/03-see-all/see-all-01.jpg" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
-<div class="ph" id="p2"><div class="ph-roll"><img src="/photos/03-see-all/see-all-02.jpg" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
-<div class="ph" id="p3"><div class="ph-roll"><img src="/photos/03-see-all/see-all-03.jpg" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
-<div class="ph" id="p4"><div class="ph-roll"><img src="/photos/03-see-all/see-all-04.jpg" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
-<div class="ph" id="p5"><div class="ph-roll"><img src="/photos/03-see-all/see-all-05.jpg" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
-<div class="ph" id="p6"><div class="ph-roll"><img src="/photos/03-see-all/see-all-06.jpg" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
-<div class="ph" id="p8"><div class="ph-roll"><img src="/photos/03-see-all/see-all-07.jpg" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
+<div class="ph" id="p1"><div class="ph-roll"><img :src="`${baseUrl}photos/03-see-all/see-all-01.jpg`" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
+<div class="ph" id="p2"><div class="ph-roll"><img :src="`${baseUrl}photos/03-see-all/see-all-02.jpg`" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
+<div class="ph" id="p3"><div class="ph-roll"><img :src="`${baseUrl}photos/03-see-all/see-all-03.jpg`" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
+<div class="ph" id="p4"><div class="ph-roll"><img :src="`${baseUrl}photos/03-see-all/see-all-04.jpg`" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
+<div class="ph" id="p5"><div class="ph-roll"><img :src="`${baseUrl}photos/03-see-all/see-all-05.jpg`" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
+<div class="ph" id="p6"><div class="ph-roll"><img :src="`${baseUrl}photos/03-see-all/see-all-06.jpg`" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
+<div class="ph" id="p8"><div class="ph-roll"><img :src="`${baseUrl}photos/03-see-all/see-all-07.jpg`" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" data-nosnippet data-media-noindex="true"></div></div>
 <div class="title2-wrap"><h2 id="title2">SEE ALL</h2></div>
 <button
   type="button"
