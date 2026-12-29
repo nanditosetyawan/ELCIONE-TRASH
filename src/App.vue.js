@@ -1682,6 +1682,7 @@ onMounted(() => {
             const waterPairs = memberTitleLetters.map((l) => MorphSVGPlugin.normalizeStrings(l.waterStartD, l.waterEndD, { shapeIndex: 0 }));
             const outerPairs = memberTitleLetters.map((l) => MorphSVGPlugin.normalizeStrings(l.halfOuterD, l.flowOuterD, {}));
             const innerPairs = memberTitleLetters.map((l) => MorphSVGPlugin.normalizeStrings(l.halfInnerD, l.flowInnerD, {}));
+            const streamStepPairs = memberTitleLetters.slice(0, 8).map((l) => MorphSVGPlugin.normalizeStrings(l.streamToHereD, l.streamMorphNextD, { shapeIndex: 0 }));
             const flowCenterPairs = [
                 MorphSVGPlugin.normalizeStrings(memberStreamFlowKeyframes[0], memberStreamFlowKeyframes[1], { shapeIndex: 0 }),
                 MorphSVGPlugin.normalizeStrings(memberStreamFlowKeyframes[1], memberStreamFlowKeyframes[2], { shapeIndex: 0 })
@@ -1853,21 +1854,30 @@ onMounted(() => {
                     // Langkah 3: Kedua sisi langsung luntur miring ke kanan menyambung kurva mengalir huruf U R M ke bawah (tanpa garis lurus kaku)
                     .fromTo(outerEl, { attr: { d: l.halfOuterD }, x: outDx, y: outDy, rotation: outRot }, { morphSVG: { shape: l.flowOuterD, precompile: outerPairs[i] }, x: 0, y: 0, rotation: 0, duration: meltDur, ease: 'power2.inOut', immediateRender: false }, tMelt)
                     .fromTo(innerEl, { attr: { d: l.halfInnerD }, x: inDx, y: inDy, rotation: inRot }, { morphSVG: { shape: l.flowInnerD, precompile: innerPairs[i] }, x: 0, y: 0, rotation: 0, duration: meltDur, ease: 'power2.inOut', immediateRender: false }, tMelt);
-                // Sambungkan ke tali cairan mengalir #bab5UnifiedThread saat huruf i selesai luntur ke kurva
+                // Sambungkan ke tali cairan #bab5UnifiedThread saat huruf i selesai luntur ke kurva,
+                // lalu langsung gelombangkan & geserkan ekor kiri [0..i] ke kanan sambil menunggu huruf berikutnya (tidak pernah diam kaku!)
                 if (i === 0) {
                     bab5MainTl.fromTo(bab5UnifiedThreadEl, { attr: { d: l.streamToHereD }, opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, tJoin);
                 }
                 else {
-                    const prevSpan = memberTitleLetters[i - 1].streamToHereD;
-                    bab5MainTl.fromTo(bab5UnifiedThreadEl, { attr: { d: prevSpan } }, { attr: { d: l.streamToHereD }, duration: 0.001, immediateRender: false }, tJoin);
+                    const prevMorphTarget = memberTitleLetters[i - 1].streamMorphNextD;
+                    bab5MainTl.fromTo(bab5UnifiedThreadEl, { attr: { d: prevMorphTarget } }, { attr: { d: l.streamToHereD }, duration: 0.001, immediateRender: false }, tJoin);
+                }
+                if (i < 8 && !reduceMemberMotion) {
+                    bab5MainTl.fromTo(bab5UnifiedThreadEl, { attr: { d: l.streamToHereD } }, {
+                        morphSVG: { shape: l.streamMorphNextD, precompile: streamStepPairs[i] },
+                        duration: letterStep - 0.002,
+                        ease: 'none',
+                        immediateRender: false
+                    }, tJoin + 0.001);
                 }
                 bab5MainTl
                     .fromTo(outerEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, tJoin)
                     .fromTo(innerEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, tJoin);
             });
-            // 3. Aliran luntur O..r mengarah mulus ke tengah layar [524..996, y=385] lalu me-morph langsung menjadi huruf LOREM IPSUM ke-1
+            // 3. Aliran luntur O..r langsung terus mengarah mulus ke tengah layar [524..996, y=385] lalu me-morph menjadi huruf LOREM IPSUM ke-1
             //    + garis hijau #drawPath bergerak cepat paralel sesuai lintasan menyilang -> loop kiri -> atas -> lurus tengah
-            const tFlowCenter = 0.61;
+            const tFlowCenter = 0.59;
             const tMorphLead = 0.85;
             bab5MainTl
                 .fromTo(bab5DrawPathEl, { drawSVG: `0% ${memberDrawOrigEndPct}%`, strokeWidth: 5 }, { drawSVG: `26% ${memberDrawDiagEndPct}%`, strokeWidth: 5, duration: 0.345, ease: 'sine.inOut', immediateRender: false }, 0.015)
@@ -1885,8 +1895,8 @@ onMounted(() => {
             }
             else {
                 bab5MainTl
-                    .fromTo(bab5UnifiedThreadEl, { attr: { d: memberStreamFlowKeyframes[0] } }, { morphSVG: { shape: memberStreamFlowKeyframes[1], precompile: flowCenterPairs[0] }, duration: 0.13, ease: 'power1.inOut', immediateRender: false }, tFlowCenter)
-                    .fromTo(bab5UnifiedThreadEl, { attr: { d: memberStreamFlowKeyframes[1] } }, { morphSVG: { shape: memberStreamFlowKeyframes[2], precompile: flowCenterPairs[1] }, duration: 0.11, ease: 'power2.out', immediateRender: false }, tFlowCenter + 0.13)
+                    .fromTo(bab5UnifiedThreadEl, { attr: { d: memberStreamFlowKeyframes[0] } }, { morphSVG: { shape: memberStreamFlowKeyframes[1], precompile: flowCenterPairs[0] }, duration: 0.14, ease: 'power1.inOut', immediateRender: false }, tFlowCenter)
+                    .fromTo(bab5UnifiedThreadEl, { attr: { d: memberStreamFlowKeyframes[1] } }, { morphSVG: { shape: memberStreamFlowKeyframes[2], precompile: flowCenterPairs[1] }, duration: 0.12, ease: 'power2.out', immediateRender: false }, tFlowCenter + 0.14)
                     // Tukar atomik pita pusat -> 22 segmen huruf LOREM IPSUM (tanpa fade dari transparan!)
                     .fromTo(bab5UnifiedThreadEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, tMorphLead)
                     .fromTo(bab5LeadLoremGroupEl, { opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, tMorphLead - 0.001);

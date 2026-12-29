@@ -1904,6 +1904,9 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
   const waterPairs = memberTitleLetters.map((l) => MorphSVGPlugin.normalizeStrings(l.waterStartD, l.waterEndD, { shapeIndex: 0 }));
   const outerPairs = memberTitleLetters.map((l) => MorphSVGPlugin.normalizeStrings(l.halfOuterD, l.flowOuterD, {}));
   const innerPairs = memberTitleLetters.map((l) => MorphSVGPlugin.normalizeStrings(l.halfInnerD, l.flowInnerD, {}));
+  const streamStepPairs = memberTitleLetters.slice(0, 8).map((l) =>
+    MorphSVGPlugin.normalizeStrings(l.streamToHereD, l.streamMorphNextD, { shapeIndex: 0 })
+  );
   const flowCenterPairs = [
     MorphSVGPlugin.normalizeStrings(memberStreamFlowKeyframes[0], memberStreamFlowKeyframes[1], { shapeIndex: 0 }),
     MorphSVGPlugin.normalizeStrings(memberStreamFlowKeyframes[1], memberStreamFlowKeyframes[2], { shapeIndex: 0 })
@@ -2109,7 +2112,8 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
         tMelt
       );
 
-    // Sambungkan ke tali cairan mengalir #bab5UnifiedThread saat huruf i selesai luntur ke kurva
+    // Sambungkan ke tali cairan #bab5UnifiedThread saat huruf i selesai luntur ke kurva,
+    // lalu langsung gelombangkan & geserkan ekor kiri [0..i] ke kanan sambil menunggu huruf berikutnya (tidak pernah diam kaku!)
     if (i === 0) {
       bab5MainTl.fromTo(
         bab5UnifiedThreadEl,
@@ -2118,12 +2122,26 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
         tJoin
       );
     } else {
-      const prevSpan = memberTitleLetters[i - 1].streamToHereD;
+      const prevMorphTarget = memberTitleLetters[i - 1].streamMorphNextD;
       bab5MainTl.fromTo(
         bab5UnifiedThreadEl,
-        { attr: { d: prevSpan } },
+        { attr: { d: prevMorphTarget } },
         { attr: { d: l.streamToHereD }, duration: 0.001, immediateRender: false },
         tJoin
+      );
+    }
+
+    if (i < 8 && !reduceMemberMotion) {
+      bab5MainTl.fromTo(
+        bab5UnifiedThreadEl,
+        { attr: { d: l.streamToHereD } },
+        {
+          morphSVG: { shape: l.streamMorphNextD, precompile: streamStepPairs[i] },
+          duration: letterStep - 0.002,
+          ease: 'none',
+          immediateRender: false
+        },
+        tJoin + 0.001
       );
     }
 
@@ -2132,9 +2150,9 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
       .fromTo(innerEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, tJoin);
   });
 
-  // 3. Aliran luntur O..r mengarah mulus ke tengah layar [524..996, y=385] lalu me-morph langsung menjadi huruf LOREM IPSUM ke-1
+  // 3. Aliran luntur O..r langsung terus mengarah mulus ke tengah layar [524..996, y=385] lalu me-morph menjadi huruf LOREM IPSUM ke-1
   //    + garis hijau #drawPath bergerak cepat paralel sesuai lintasan menyilang -> loop kiri -> atas -> lurus tengah
-  const tFlowCenter = 0.61;
+  const tFlowCenter = 0.59;
   const tMorphLead = 0.85;
 
   bab5MainTl
@@ -2170,14 +2188,14 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
       .fromTo(
         bab5UnifiedThreadEl,
         { attr: { d: memberStreamFlowKeyframes[0] } },
-        { morphSVG: { shape: memberStreamFlowKeyframes[1], precompile: flowCenterPairs[0] }, duration: 0.13, ease: 'power1.inOut', immediateRender: false },
+        { morphSVG: { shape: memberStreamFlowKeyframes[1], precompile: flowCenterPairs[0] }, duration: 0.14, ease: 'power1.inOut', immediateRender: false },
         tFlowCenter
       )
       .fromTo(
         bab5UnifiedThreadEl,
         { attr: { d: memberStreamFlowKeyframes[1] } },
-        { morphSVG: { shape: memberStreamFlowKeyframes[2], precompile: flowCenterPairs[1] }, duration: 0.11, ease: 'power2.out', immediateRender: false },
-        tFlowCenter + 0.13
+        { morphSVG: { shape: memberStreamFlowKeyframes[2], precompile: flowCenterPairs[1] }, duration: 0.12, ease: 'power2.out', immediateRender: false },
+        tFlowCenter + 0.14
       )
       // Tukar atomik pita pusat -> 22 segmen huruf LOREM IPSUM (tanpa fade dari transparan!)
       .fromTo(bab5UnifiedThreadEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, tMorphLead)
