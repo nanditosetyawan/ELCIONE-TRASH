@@ -3311,28 +3311,55 @@ if (thankYouEl && thankYouTitleEl) {
     return Math.max(0, Math.round(vh - deltaClear));
   };
 
-  gsap.fromTo(
-    thankYouTitleEl,
-    {
-      opacity: reduceThankYouMotion ? 1 : 0,
-      y: () => (reduceThankYouMotion ? 0 : 28 * getUiScale()),
-      scale: reduceThankYouMotion ? 1 : 0.96
-    },
-    {
-      opacity: 1,
-      y: 0,
-      scale: 1,
-      ease: 'power2.out',
-      force3D: true,
+  // Mulai memunculkan THANK YOU. secara halus begitu baris atas LOREM IPSUM mencapai tepi atas layar (tinggal sedikit lagi keluar)
+  const getBab5TitleRevealTopPx = () => {
+    const vh = window.innerHeight || REF_STAGE_H;
+    const u = getUiScale();
+    const stageH = REF_STAGE_H * u;
+    const exitRate = 1 + (0.48 * stageH) / Math.max(1, vh);
+    const yTrigger = Math.max(0, vh * 0.5 - 45 * u);
+    const deltaStart = yTrigger / exitRate;
+    return Math.min(
+      Math.round(vh * 0.88),
+      Math.max(getBab5ClearTopPx() + Math.round(90 * u), Math.round(vh - deltaStart))
+    );
+  };
+
+  if (reduceThankYouMotion) {
+    gsap.set(thankYouTitleEl, { opacity: 1, y: 0, scale: 1 });
+  } else {
+    const thankYouEnterTl = gsap.timeline({
       scrollTrigger: {
         trigger: thankYouEl,
-        start: () => 'top ' + getBab5ClearTopPx() + 'px',
+        start: () => 'top ' + getBab5TitleRevealTopPx() + 'px',
         end: 'bottom 100%',
         scrub: true,
         invalidateOnRefresh: true
       }
-    }
-  );
+    });
+    thankYouEnterTl
+      .fromTo(
+        thankYouTitleEl,
+        { opacity: 0 },
+        { opacity: 1, duration: 1, ease: 'sine.inOut' },
+        0
+      )
+      .fromTo(
+        thankYouTitleEl,
+        {
+          y: () => Math.round(96 * getUiScale()),
+          scale: 0.94
+        },
+        {
+          y: 0,
+          scale: 1,
+          duration: 1,
+          ease: 'power1.out',
+          force3D: true
+        },
+        0
+      );
+  }
   if (tyFooterEl && !reduceThankYouMotion) {
     // Tambah ruang gelap ~1cm (+38u) di bawah THANK YOU sebelum footer naik, lalu paralaks footer naik lebih cepat 1cm (y: +38u -> 0) hingga mendarat pas di bawah layar tanpa celah
     gsap.fromTo(
