@@ -1,14 +1,26 @@
+// ============================================================================
+// SECTION: IMPORT & DEFINISI TIPE LAGU MUSIK NAVBAR
+// ============================================================================
 import { reactive } from 'vue';
-// Taruh file .mp3 / .wav / .ogg / .m4a (beserta cover tertanam di tag ID3 APIC) di folder src/music/
+// ============================================================================
+// SECTION: AUTO-IMPORT FILE AUDIO LOKAL
+// ============================================================================
+// Mengambil seluruh file .mp3 / .wav / .ogg / .m4a dari folder src/music/
 const localAudioFiles = import.meta.glob('./*.{mp3,wav,ogg,m4a}', {
     eager: true,
     import: 'default'
 });
+// ============================================================================
+// SECTION: HELPER PARSER BINARY TAG ID3 (AMBIL COVER ALBUM)
+// ============================================================================
+// Membaca integer synchsafe 28-bit dari header tag ID3v2
 const readSynchsafe = (b, offset) => ((b[offset] & 0x7f) << 21) |
     ((b[offset + 1] & 0x7f) << 14) |
     ((b[offset + 2] & 0x7f) << 7) |
     (b[offset + 3] & 0x7f);
+// Membaca integer 32-bit big-endian standar dari byte array
 const readUint32BE = (b, offset) => ((b[offset] << 24) | (b[offset + 1] << 16) | (b[offset + 2] << 8) | b[offset + 3]) >>> 0;
+// Mengekstrak gambar cover album (frame APIC) dari buffer audio ID3v2.3/v2.4
 const parseId3Cover = (buf) => {
     const bytes = new Uint8Array(buf);
     if (bytes.length < 10 || bytes[0] !== 0x49 || bytes[1] !== 0x44 || bytes[2] !== 0x33)
@@ -64,6 +76,10 @@ const parseId3Cover = (buf) => {
     }
     return null;
 };
+// ============================================================================
+// SECTION: DAFTAR TRACK REAKTIF & EKSTRAKSI COVER OTOMATIS
+// ============================================================================
+// Membangun daftar lagu awal berdasarkan nama file (Artist - Judul)
 const initialTracks = Object.entries(localAudioFiles).map(([path, url], index) => {
     const raw = path.split('/').pop()?.replace(/\.[^/.]+$/, '') ?? `Track ${index + 1}`;
     const parts = raw.split(' - ');
@@ -77,7 +93,9 @@ const initialTracks = Object.entries(localAudioFiles).map(([path, url], index) =
         src: url
     };
 });
+// Store reaktif daftar musik yang dipakai navbar island
 export const tracks = reactive(initialTracks);
+// Mengambil potongan header awal file MP3 via Range request untuk mengekstrak cover ID3
 const fetchTrackCover = async (src) => {
     try {
         const res = await fetch(src, { headers: { Range: 'bytes=0-524287' } });
@@ -105,7 +123,7 @@ const fetchTrackCover = async (src) => {
         return null;
     }
 };
-// Ekstrak cover album tertanam langsung dari header awal file MP3 (Range request ringan)
+// Menjalankan ekstraksi cover untuk setiap track saat inisialisasi
 tracks.forEach((track) => {
     void fetchTrackCover(track.src).then((coverUrl) => {
         if (coverUrl)

@@ -1,4 +1,6 @@
+// Daftar 7 subjudul puitis yang tampil setelah pigura tiap cluster selesai terbentuk
 export const storyCaptions = [
+    // Cluster 1: Teks di sisi kanan
     {
         clusterId: 1,
         side: 'right',
@@ -8,6 +10,7 @@ export const storyCaptions = [
         widthPct: 36.0,
         align: 'left'
     },
+    // Cluster 2: Teks di sisi kiri
     {
         clusterId: 2,
         side: 'left',
@@ -17,6 +20,7 @@ export const storyCaptions = [
         widthPct: 36.0,
         align: 'right'
     },
+    // Cluster 3: Teks di sisi kanan
     {
         clusterId: 3,
         side: 'right',
@@ -26,6 +30,7 @@ export const storyCaptions = [
         widthPct: 36.0,
         align: 'left'
     },
+    // Cluster 4: Teks di sisi kiri
     {
         clusterId: 4,
         side: 'left',
@@ -35,6 +40,7 @@ export const storyCaptions = [
         widthPct: 36.0,
         align: 'right'
     },
+    // Cluster 5: Teks di sisi kanan
     {
         clusterId: 5,
         side: 'right',
@@ -44,6 +50,7 @@ export const storyCaptions = [
         widthPct: 36.0,
         align: 'left'
     },
+    // Cluster 6: Teks di sisi kiri
     {
         clusterId: 6,
         side: 'left',
@@ -53,6 +60,7 @@ export const storyCaptions = [
         widthPct: 36.0,
         align: 'right'
     },
+    // Cluster 7: Teks penutup di sisi kiri bawah
     {
         clusterId: 7,
         side: 'left',

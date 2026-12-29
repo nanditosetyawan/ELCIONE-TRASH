@@ -1,3 +1,6 @@
+// ============================================================================
+// SECTION: DAFTAR PIGURA CLUSTER 1 SAMPAI CLUSTER 7
+// ============================================================================
 // Cluster 1 (dipertahankan persis sesuai settingan akhir)
 export const cluster1Piguras = [
     // Paling belakang: Potret (Besi Matte)
@@ -7,33 +10,37 @@ export const cluster1Piguras = [
     // Paling depan: Kotak (Putih Galeri)
     { id: 'c1-front', photoSlot: 3, variant: 'putih', x: -175, y: 10, w: 200, h: 192 }
 ];
-// Cluster 2..7 masing-masing independen (ukuran, susunan warna belakang->tengah->depan, & slot foto terpisah 4..24)
+// Cluster 2: 3 pigura sisi kanan atas cerita
 export const cluster2Piguras = [
     { id: 'c2-back', photoSlot: 4, variant: 'besi', x: 45, y: -165, w: 185, h: 205 },
     { id: 'c2-mid', photoSlot: 5, variant: 'putih', x: -120, y: -115, w: 220, h: 162 },
     { id: 'c2-front', photoSlot: 6, variant: 'kayu', x: -15, y: 8, w: 196, h: 188 }
 ];
+// Cluster 3: 3 pigura sisi kiri jalur
 export const cluster3Piguras = [
     { id: 'c3-back', photoSlot: 7, variant: 'kayu', x: -215, y: -158, w: 188, h: 206 },
     { id: 'c3-mid', photoSlot: 8, variant: 'putih', x: -55, y: -112, w: 224, h: 164 },
     { id: 'c3-front', photoSlot: 9, variant: 'besi', x: -170, y: 12, w: 194, h: 190 }
 ];
+// Cluster 4: 3 pigura sisi kanan tengah
 export const cluster4Piguras = [
     { id: 'c4-back', photoSlot: 10, variant: 'kayu', x: 40, y: -162, w: 186, h: 204 },
     { id: 'c4-mid', photoSlot: 11, variant: 'besi', x: -118, y: -118, w: 226, h: 166 },
     { id: 'c4-front', photoSlot: 12, variant: 'putih', x: -10, y: 10, w: 198, h: 190 }
 ];
+// Cluster 5: 3 pigura sisi kiri bawah
 export const cluster5Piguras = [
     { id: 'c5-back', photoSlot: 13, variant: 'putih', x: -212, y: -160, w: 184, h: 202 },
     { id: 'c5-mid', photoSlot: 14, variant: 'besi', x: -52, y: -114, w: 222, h: 165 },
     { id: 'c5-front', photoSlot: 15, variant: 'kayu', x: -172, y: 14, w: 196, h: 188 }
 ];
+// Cluster 6: 3 pigura sisi kanan bawah
 export const cluster6Piguras = [
     { id: 'c6-back', photoSlot: 16, variant: 'putih', x: 42, y: -158, w: 188, h: 204 },
     { id: 'c6-mid', photoSlot: 17, variant: 'kayu', x: -115, y: -112, w: 220, h: 164 },
     { id: 'c6-front', photoSlot: 18, variant: 'besi', x: -12, y: 12, w: 195, h: 188 }
 ];
-// Cluster 7 (penutup): 5 pigura independen (belakang->depan, slot foto 19..23)
+// Cluster 7 (penutup): 5 pigura independen di tengah bawah (slot foto 19..23)
 export const cluster7Piguras = [
     { id: 'c7-left', photoSlot: 19, variant: 'putih', x: -452, y: -91, w: 279, h: 201 },
     { id: 'c7-top-left', photoSlot: 21, variant: 'besi', x: -200, y: -181, w: 348, h: 229 },
@@ -41,6 +48,7 @@ export const cluster7Piguras = [
     { id: 'c7-bottom-right', photoSlot: 23, variant: 'besi', x: 76, y: -15, w: 291, h: 239 },
     { id: 'c7-bottom-left', photoSlot: 22, variant: 'kayu', x: -213, y: 28, w: 315, h: 209 }
 ];
+// Gabungan seluruh koordinat 7 cluster di atas SVG Our Stories
 export const storyClusters = [
     { clusterId: 1, cx: 320, cy: 480, piguras: cluster1Piguras },
     { clusterId: 2, cx: 880, cy: 900, piguras: cluster2Piguras },
@@ -50,6 +58,7 @@ export const storyClusters = [
     { clusterId: 6, cx: 880, cy: 2910, piguras: cluster6Piguras },
     { clusterId: 7, cx: 600, cy: 3585, piguras: cluster7Piguras }
 ];
+// Palet warna 3 varian bingkai (besi matte, kayu hangat, putih galeri)
 const PALETTES = {
     besi: {
         bevel: ['#788290', '#616A76', '#1E2127', '#121418'],
@@ -85,8 +94,11 @@ const PALETTES = {
         miterOpacity: 0.35
     }
 };
+// Membulatkan angka path SVG hingga 2 desimal
 const f2 = (n) => Number(n.toFixed(2));
+// Mengubah 4 titik koordinat segiempat menjadi path SVG tertutup
 const quadToPath = (pts) => `M ${f2(pts[0][0])},${f2(pts[0][1])} L ${f2(pts[1][0])},${f2(pts[1][1])} L ${f2(pts[2][0])},${f2(pts[2][1])} L ${f2(pts[3][0])},${f2(pts[3][1])} Z`;
+// Mengubah lingkaran (matahari placeholder) menjadi path bezier SVG
 const circleToPath = (cx, cy, r) => {
     const k = 0.55228475 * r;
     return (`M ${f2(cx)},${f2(cy - r)} ` +
@@ -95,7 +107,9 @@ const circleToPath = (cx, cy, r) => {
         `C ${f2(cx - k)},${f2(cy + r)} ${f2(cx - r)},${f2(cy + k)} ${f2(cx - r)},${f2(cy)} ` +
         `C ${f2(cx - r)},${f2(cy - k)} ${f2(cx - k)},${f2(cy - r)} ${f2(cx)},${f2(cy - r)} Z`);
 };
+// Mengubah siluet bukit placeholder hijau tua menjadi kurva Bezier SVG
 const hillToPath = (left, right, baseY, peakY, iw) => `M ${f2(left)},${f2(baseY)} C ${f2(left + iw * 0.04)},${f2(peakY)} ${f2(right - iw * 0.04)},${f2(peakY)} ${f2(right)},${f2(baseY)} C ${f2(right)},${f2(baseY)} ${f2(left)},${f2(baseY)} ${f2(left)},${f2(baseY)} Z`;
+// Membangun data morph lengkap (latar hijau, matahari, bukit, bevel, miter) untuk 1 pigura
 export const buildPiguraData = (p) => {
     const { id, variant, x, y, w, h } = p;
     const pal = PALETTES[variant];

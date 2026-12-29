@@ -14,6 +14,9 @@ import { bab4VideoList } from './videos/list';
 import { videoTitleLetters } from './videos/letters';
 import { memberTitleLetters, memberUnifiedThreadFullD, memberStreamFlowKeyframes, memberLeadGlyphs, memberLeadName, memberBranchGroups, memberDrawPathExtendedD, memberDrawOrigEndPct, memberDrawDiagEndPct, memberDrawLeftTopPct, memberDrawTrunkTopPct } from './member/data';
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin);
+// ============================================================================
+// SECTION: STATE REAKTIF NAVBAR ISLAND & PEMUTAR MUSIK
+// ============================================================================
 const isIsland = ref(false);
 const isHidden = ref(false);
 const isMusicOpen = ref(false);
@@ -21,15 +24,22 @@ const searchQuery = ref('');
 const currentTrackId = ref(null);
 const isPlaying = ref(false);
 const isShuffle = ref(false);
+// Menyaring daftar lagu berdasarkan kata kunci pencarian
 const filteredTracks = computed(() => {
     const q = searchQuery.value.trim().toLowerCase();
     if (!q)
         return tracks;
     return tracks.filter((t) => t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q));
 });
+// Mengambil objek lagu yang sedang dipilih/diputar
 const currentTrack = computed(() => tracks.find((t) => t.id === currentTrackId.value) ?? null);
+// ============================================================================
+// SECTION: DATA TEKS & GALERI HALAMAN INTRO, PICTURES, & STAMP
+// ============================================================================
+// Teks halaman intro ("Hey everyone.") tepat sebelum SEE ALL
 const introHiText = 'Hey everyone.';
 const introDescText = 'A quiet archive of days we shared, small frames, familiar voices, and light worth keeping. Every ordinary afternoon lives on here, kept inside small prints and steady light.';
+// Memecah kalimat menjadi kata & karakter agar animasi ketik tidak memotong kata di tengah baris
 const introHiWords = introHiText.split(' ').map((word, wi, arr) => ({
     key: `hiw-${wi}`,
     chars: Array.from(word + (wi < arr.length - 1 ? '\u00A0' : ''))
@@ -38,14 +48,17 @@ const introDescWords = introDescText.split(' ').map((word, wi, arr) => ({
     key: `w-${wi}`,
     chars: Array.from(word + (wi < arr.length - 1 ? '\u00A0' : ''))
 }));
+// Empat foto bertumpuk di sisi kanan halaman intro
 const introStackPhotos = [
     { id: 'ip1', src: '/foto-1.jpg', tilt: -3 },
     { id: 'ip2', src: '/foto-3.jpg', tilt: 2.5 },
     { id: 'ip3', src: '/foto-4.jpg', tilt: -1 },
     { id: 'ip4', src: '/foto-5.jpg', tilt: 3.5 }
 ];
+// Stamp kalimat puitis di pojok kanan bawah Bab 2 & Bab 3
 const stampLines = ['ordinary days,', 'laughter we keep'];
 const bab3StampLines = ['into the dark,', 'still laughing'];
+// Daftar 6 kartu foto horizontal Bab 3 beserta catatan di sisi belakang (saat hover)
 const bab3CardsData = [
     {
         id: 'c1',
@@ -90,6 +103,9 @@ const bab3CardsData = [
         note: 'Sore terakhir di halaman, semua masih tertawa seperti biasa.'
     }
 ];
+// ============================================================================
+// SECTION: STATE & KONTROL PEMUTAR VIDEO STACKED CARDS (BAB 4)
+// ============================================================================
 const bab4Videos = bab4VideoList;
 const videoStates = reactive(Object.fromEntries(bab4Videos.map((v) => [
     v.id,
@@ -99,18 +115,21 @@ const fullscreenVideoId = ref(null);
 const videoElMap = new Map();
 const playerElMap = new Map();
 const videoIdleTimers = new Map();
+// Menyimpan referensi elemen DOM <video>
 const setVideoEl = (id, el) => {
     if (el instanceof HTMLVideoElement)
         videoElMap.set(id, el);
     else
         videoElMap.delete(id);
 };
+// Menyimpan referensi elemen wrapper .vcard-player (untuk fullscreen)
 const setPlayerEl = (id, el) => {
     if (el instanceof HTMLElement)
         playerElMap.set(id, el);
     else
         playerElMap.delete(id);
 };
+// Membatalkan timer auto-hide kontrol video
 const clearVideoIdleTimer = (id) => {
     const timer = videoIdleTimers.get(id);
     if (timer !== undefined) {
@@ -118,6 +137,7 @@ const clearVideoIdleTimer = (id) => {
         videoIdleTimers.delete(id);
     }
 };
+// Menyembunyikan kontrol video otomatis setelah kursor diam selama 4 detik
 const scheduleVideoIdleHide = (id) => {
     clearVideoIdleTimer(id);
     const st = videoStates[id];
@@ -131,6 +151,7 @@ const scheduleVideoIdleHide = (id) => {
     }, 4000);
     videoIdleTimers.set(id, timer);
 };
+// Memunculkan kontrol saat kursor bergerak/hover di video yang sedang play/fullscreen
 const revealVideoControls = (id) => {
     const st = videoStates[id];
     if (!st || (!st.isPlaying && fullscreenVideoId.value !== id))
@@ -138,6 +159,7 @@ const revealVideoControls = (id) => {
     st.controlsVisible = true;
     scheduleVideoIdleHide(id);
 };
+// Menyembunyikan kontrol segera saat kursor keluar dari frame video
 const hideVideoControlsOnLeave = (id) => {
     const st = videoStates[id];
     if (!st || st.isScrubbing || fullscreenVideoId.value === id)
@@ -145,6 +167,7 @@ const hideVideoControlsOnLeave = (id) => {
     clearVideoIdleTimer(id);
     st.controlsVisible = false;
 };
+// Play/pause video (sekaligus menjeda video lain agar hanya 1 video berbunyi)
 const toggleVideoPlay = (id) => {
     const vid = videoElMap.get(id);
     const st = videoStates[id];
@@ -168,6 +191,7 @@ const toggleVideoPlay = (id) => {
         scheduleVideoIdleHide(id);
     }
 };
+// Menyinkronkan status play/pause video dan meredupkan suara musik/ambience otomatis
 const onVideoPlayState = (id, playing) => {
     const st = videoStates[id];
     if (!st)
@@ -183,6 +207,7 @@ const onVideoPlayState = (id, playing) => {
     }
     syncNavbarMusicVolume();
 };
+// Mengisi total durasi video saat metadata selesai dimuat
 const onVideoLoadedMeta = (id, e) => {
     const vid = e.target;
     const st = videoStates[id];
@@ -190,6 +215,7 @@ const onVideoLoadedMeta = (id, e) => {
         st.duration = vid.duration;
     }
 };
+// Memperbarui posisi waktu berjalan pada slider scrub video
 const onVideoTimeUpdate = (id, e) => {
     const vid = e.target;
     const st = videoStates[id];
@@ -200,12 +226,14 @@ const onVideoTimeUpdate = (id, e) => {
         st.duration = vid.duration;
     }
 };
+// Menghitung persentase posisi slider durasi video (0-100%)
 const getVideoProgressPct = (id) => {
     const st = videoStates[id];
     if (!st || !st.duration)
         return 0;
     return Math.max(0, Math.min(100, (st.currentTime / st.duration) * 100));
 };
+// Mengubah posisi waktu video berdasarkan posisi klik/seret pointer pada slider
 const seekVideoFromPointer = (id, e) => {
     const track = e.currentTarget;
     const vid = videoElMap.get(id);
@@ -223,6 +251,7 @@ const seekVideoFromPointer = (id, e) => {
         st.currentTime = nextTime;
     }
 };
+// Memulai sesi geser durasi video (mengabaikan klik kanan mouse)
 const startVideoScrub = (id, e) => {
     if (e.pointerType === 'mouse' && e.button !== 0)
         return;
@@ -237,6 +266,7 @@ const startVideoScrub = (id, e) => {
     clearVideoIdleTimer(id);
     seekVideoFromPointer(id, e);
 };
+// Melanjutkan geser durasi selama pointer masih ditekan
 const moveVideoScrub = (id, e) => {
     const st = videoStates[id];
     if (!st || !st.isScrubbing)
@@ -244,6 +274,7 @@ const moveVideoScrub = (id, e) => {
     e.stopPropagation();
     seekVideoFromPointer(id, e);
 };
+// Mengakhiri sesi geser durasi video dan melepaskan pointer capture
 const endVideoScrub = (id, e) => {
     const track = e.currentTarget;
     const st = videoStates[id];
@@ -256,6 +287,7 @@ const endVideoScrub = (id, e) => {
     st.isScrubbing = false;
     scheduleVideoIdleHide(id);
 };
+// Masuk atau keluar dari mode layar penuh pemutar video
 const toggleVideoFullscreen = (id) => {
     const player = playerElMap.get(id);
     if (!player)
@@ -268,6 +300,7 @@ const toggleVideoFullscreen = (id) => {
     }
     revealVideoControls(id);
 };
+// Melacak perubahan fullscreen DOM supaya ikon & cursor sinkron
 const handleFullscreenChange = () => {
     const fsEl = document.fullscreenElement;
     let activeId = null;
@@ -282,6 +315,7 @@ const handleFullscreenChange = () => {
         revealVideoControls(activeId);
     }
 };
+// Mengubah detik angka menjadi format m:ss (contoh 1:05)
 const formatVideoTime = (sec) => {
     if (!Number.isFinite(sec) || sec <= 0)
         return '0:00';
@@ -290,10 +324,14 @@ const formatVideoTime = (sec) => {
     const s = total % 60;
     return `${m}:${s < 10 ? '0' : ''}${s}`;
 };
+// ============================================================================
+// SECTION: ENGINE AUDIO (AMBIENCE PICTURES & MUSIK NAVBAR)
+// ============================================================================
 const isAmbiencePlaying = ref(false);
 let ambienceEl = null;
 let audioEl = null;
 let closeDelayTimer = null;
+// Mengatur keseimbangan volume otomatis (video 100% -> musik/ambience 6%; ambience aktif -> musik 10%, ambience 100%)
 const syncNavbarMusicVolume = (immediate = false) => {
     const hasPlayingVideo = Object.values(videoStates).some((s) => s.isPlaying);
     const targetMusicVol = hasPlayingVideo ? 0.06 : isAmbiencePlaying.value ? 0.1 : 1;
@@ -327,6 +365,7 @@ const syncNavbarMusicVolume = (immediate = false) => {
         }
     }
 };
+// Putar atau jeda suara ambience di bagian Pictures
 const toggleAmbience = () => {
     isAmbiencePlaying.value = !isAmbiencePlaying.value;
     const src = ambienceSources[0];
@@ -350,12 +389,14 @@ const toggleAmbience = () => {
         syncNavbarMusicVolume();
     }
 };
+// Menghentikan audio musik navbar
 const stopAudioEngine = () => {
     if (audioEl) {
         audioEl.pause();
         audioEl.onended = null;
     }
 };
+// Memilih lagu berikutnya atau acak sesuai mode shuffle
 const pickNextTrack = (list, currentId, dir = 1) => {
     if (list.length === 0)
         return null;
@@ -369,6 +410,7 @@ const pickNextTrack = (list, currentId, dir = 1) => {
     const nextIdx = idx === -1 ? 0 : (idx + dir + list.length) % list.length;
     return list[nextIdx];
 };
+// Lanjut otomatis ke track berikutnya saat lagu berakhir
 const advanceNextTrack = (current) => {
     if (!isPlaying.value)
         return;
@@ -383,6 +425,7 @@ const advanceNextTrack = (current) => {
     currentTrackId.value = nextTrack.id;
     startTrackAudio(nextTrack);
 };
+// Memulai pemutaran audio musik dari track yang dipilih
 const startTrackAudio = (track) => {
     stopAudioEngine();
     if (!audioEl) {
@@ -399,6 +442,7 @@ const startTrackAudio = (track) => {
     syncNavbarMusicVolume(true);
     audioEl.play().catch(() => { });
 };
+// Tombol play/pause per baris track musik
 const toggleTrackPlay = (track) => {
     if (currentTrackId.value === track.id) {
         if (isPlaying.value) {
@@ -415,6 +459,7 @@ const toggleTrackPlay = (track) => {
     isPlaying.value = true;
     startTrackAudio(track);
 };
+// Lompat ke lagu sebelumnya/berikutnya
 const skipTrack = (dir) => {
     const list = filteredTracks.value.length > 0 ? filteredTracks.value : tracks;
     const next = pickNextTrack(list, currentTrackId.value, dir);
@@ -424,23 +469,30 @@ const skipTrack = (dir) => {
     isPlaying.value = true;
     startTrackAudio(next);
 };
+// Membuka/menutup jendela daftar musik dari island navbar
 const toggleMusicPopover = () => {
     if (!isIsland.value)
         return;
     isMusicOpen.value = !isMusicOpen.value;
 };
+// Membatalkan timer tutup otomatis pop-over musik saat kursor masuk kembali
 const cancelAutoClose = () => {
     if (closeDelayTimer !== null) {
         window.clearTimeout(closeDelayTimer);
         closeDelayTimer = null;
     }
 };
+// Menutup pop-over musik otomatis setelah jeda 220ms saat kursor keluar
 const scheduleAutoClose = () => {
     cancelAutoClose();
     closeDelayTimer = window.setTimeout(() => {
         isMusicOpen.value = false;
     }, 220);
 };
+// ============================================================================
+// SECTION: DATA STORY CLUSTER, NAVIGASI NAVBAR, & SKALA VIEWPORT AMAN
+// ============================================================================
+// Membangun seluruh data morph 3D pigura Our Stories
 const storyClusterList = storyClusters.map((c) => ({
     clusterId: c.clusterId,
     cx: c.cx,
@@ -448,6 +500,7 @@ const storyClusterList = storyClusters.map((c) => ({
     piguras: c.piguras.map((p) => buildPiguraData(p))
 }));
 const hoverCleanups = [];
+// Tutup jendela musik dengan tombol Escape
 const handleKeyDown = (e) => {
     if (e.key === 'Escape' && isMusicOpen.value) {
         isMusicOpen.value = false;
@@ -457,6 +510,7 @@ let smoother = null;
 let ctx;
 let lastScrollY = 0;
 let downStartTime = null;
+// Mengatur transformasi navbar full -> floating pill island & auto-hide saat scroll turun 5 detik
 const handleScroll = (currentY) => {
     const nextIsland = currentY > 30;
     if (!nextIsland && isMusicOpen.value) {
@@ -486,6 +540,7 @@ const handleScroll = (currentY) => {
     }
     lastScrollY = currentY;
 };
+// Scroll kembali ke paling atas (#hero)
 const scrollToTop = () => {
     if (smoother) {
         smoother.scrollTo(0, true);
@@ -494,6 +549,7 @@ const scrollToTop = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 };
+// Scroll langsung ke Pictures (#bab2), melewati #intro
 const scrollToPictures = () => {
     if (smoother) {
         smoother.scrollTo('#bab2', true, 'top top');
@@ -502,6 +558,7 @@ const scrollToPictures = () => {
         document.querySelector('#bab2')?.scrollIntoView({ behavior: 'smooth' });
     }
 };
+// Scroll menuju Our Stories (#stories)
 const scrollToStories = () => {
     if (smoother) {
         smoother.scrollTo('#stories', true, 'top top');
@@ -510,6 +567,7 @@ const scrollToStories = () => {
         document.querySelector('#stories')?.scrollIntoView({ behavior: 'smooth' });
     }
 };
+// Scroll menuju Our Member (#bab5)
 const scrollToMember = () => {
     if (smoother) {
         smoother.scrollTo('#bab5', true, 'top top');
@@ -523,6 +581,9 @@ const REF_STAGE_W = 1520;
 const REF_STAGE_H = 731;
 const getViewportWidth = () => document.documentElement.clientWidth || window.innerWidth;
 const getUiScale = () => Math.min(getViewportWidth() / REF_STAGE_W, window.innerHeight / REF_STAGE_H);
+// ============================================================================
+// SECTION: LIFECYCLE ONMOUNTED (PELINDUNG DOM, SCROLLSMOOTHER, & TIMELINE GSAP)
+// ============================================================================
 onMounted(() => {
     window.addEventListener('keydown', handleKeyDown);
     document.addEventListener('fullscreenchange', handleFullscreenChange);
@@ -605,8 +666,14 @@ onMounted(() => {
     document.addEventListener('contextmenu', onGuardContextMenu, true);
     document.addEventListener('dragstart', onGuardDragStart, true);
     document.addEventListener('selectstart', onGuardSelectStart, true);
+    // --------------------------------------------------------------------------
+    // GSAP CONTEXT: ANIMASI SCROLL & TIMELINE SEMUA SECTION
+    // --------------------------------------------------------------------------
     ctx = gsap.context(() => {
-        // ScrollSmoother: transisi main ke bab 2 mulus berlapis parallax
+        // ============================================================================
+        // SECTION: SCROLLSMOOTHER & ANIMASI HERO (ELCIONE UTAMA)
+        // ============================================================================
+        // Inisialisasi ScrollSmoother untuk scroll halus berlapis parallax
         smoother = ScrollSmoother.create({
             wrapper: '#smooth-wrapper',
             content: '#smooth-content',
@@ -614,14 +681,17 @@ onMounted(() => {
             effects: true,
             onUpdate: (self) => handleScroll(self.scrollTop())
         });
-        // transisi hero ke bab 2: hero diam ter-pin, teks memudar & mengecil ke atas tanpa bergeser naik ke atas
+        // Transisi hero: teks ELCIONE memudar & mengecil saat halaman intro naik menutupi hero
         gsap.set('#hero .hero-copy', { transformOrigin: '50% 0%', force3D: true });
         gsap.to('#hero .hero-copy', { opacity: 0, scale: .48, ease: 'none', force3D: true,
             scrollTrigger: { trigger: '#hero', start: 'top top', end: 'bottom top', scrub: true } });
         gsap.to('#hero .scroll', { opacity: 0, y: () => -60 * getUiScale(), ease: 'none',
             scrollTrigger: { trigger: '#hero', start: 'top top', end: 'bottom top', scrub: true, invalidateOnRefresh: true } });
         ScrollTrigger.create({ trigger: '#hero', start: 'top top', end: '+=100%', pin: true, pinSpacing: false });
-        // Halaman Intro ("Hey everyone.") tepat di atas SEE ALL (#bab2), scrub dua arah mulus (masuk & balik pergi saat scroll ke atas)
+        // ============================================================================
+        // SECTION: ANIMASI HALAMAN INTRO ("Hey everyone.") SEBELUM SEE ALL
+        // ============================================================================
+        // Scrub dua arah mulus: masuk dengan efek ketik & blur foto, serta mundur halus saat scroll ke atas
         const reduceIntroMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         gsap.set('.intro-hi-ch', { opacity: 0 });
         gsap.set('.intro-desc-ch', { opacity: 0 });
@@ -686,7 +756,10 @@ onMounted(() => {
             });
         });
         gsap.fromTo('#bab2', { yPercent: 0 }, { yPercent: 0, ease: 'none' });
-        // bab 2: judul "Pictures" muncul smooth di tengah saat halaman kosong, jeda dulu, lalu memudar & mengecil cepat di tempat sambil foto masuk 1 per 1
+        // ============================================================================
+        // SECTION: ANIMASI BAB 2 ("SEE ALL" & 7 FOTO BERANTAKAN + AMBIENCE)
+        // ============================================================================
+        // Judul SEE ALL muncul halus lalu meredup saat ke-7 foto masuk bergiliran ke layar
         gsap.set('.title2-wrap', { xPercent: -50, yPercent: -50 });
         gsap.fromTo('.title2-wrap', { opacity: 0, scale: .82, y: () => 40 * getUiScale(), filter: 'blur(10px)' }, { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)', ease: 'power2.out',
             scrollTrigger: { trigger: '#bab2', start: 'top 80%', end: 'top 10%', scrub: 1, invalidateOnRefresh: true } });
@@ -717,7 +790,7 @@ onMounted(() => {
             }
             tl2.to({}, { duration: .45 });
         });
-        // transisi bab 2 ke bab 3: parallax menggelinding ke kiri/kanan (atas lebih cepat dari bawah) & background selayar berubah mulus
+        // Transisi keluar Bab 2 menuju Bab 3: foto menggulung keluar parallax + perubahan background cerah -> gelap
         const exitRolls = [
             { sel: '#p1 .ph-roll', x: -160, y: -220, rot: -32 },
             { sel: '#p2 .ph-roll', x: -280, y: -200, rot: -45 },
@@ -743,7 +816,10 @@ onMounted(() => {
             scrollTrigger: { trigger: '#bab3', start: 'top 80%', end: 'top 20%', scrub: true } });
         gsap.to('body, #smooth-wrapper, #bab2', { backgroundColor: '#f7f2e9', ease: 'none', immediateRender: false,
             scrollTrigger: { trigger: '#stories', start: 'top 80%', end: 'top 20%', scrub: true } });
-        // bab 3 horizontal scrolling + animasi masuk vertikal + 3D perspektif + hover GSAP 3D flip + exit parallax ke OUR STORIES
+        // ============================================================================
+        // SECTION: ANIMASI BAB 3 (GALERI HORIZONTAL 3D + HOVER FLIP KERTAS FOTO)
+        // ============================================================================
+        // Scroll horizontal #track dengan perspektif 3D dan rotasi bolak-balik kartu kertas foto
         const track = document.querySelector('#track');
         if (track) {
             const getScrollDist = () => Math.max(0, track.scrollWidth - document.documentElement.clientWidth);
@@ -920,7 +996,10 @@ onMounted(() => {
             }
             updateCards3D();
         }
-        // bab OUR STORIES: DrawSVG tulisan tangan -> S morph jadi pesawat kertas -> MotionPath + DrawSVG track + MorphSVG 7 checkpoint
+        // ============================================================================
+        // SECTION: ANIMASI OUR STORIES (OUR STORIES MORPH -> PESAWAT -> 7 PIGURA 3D)
+        // ============================================================================
+        // Animasi DrawSVG judul, morph huruf S menjadi pesawat kertas, lintasan MotionPath, dan 23 frame pigura
         const storyTrackEl = document.querySelector('#storiesTrack');
         const storyTrackDashedEl = document.querySelector('#storiesTrackDashed');
         const storyTrailMaskEl = document.querySelector('#storiesTrailMaskPath');
@@ -1606,7 +1685,10 @@ onMounted(() => {
                 scrub: true
             }
         });
-        // bab 4 stacked cards: GSAP ScrollTrigger pin + scrub, kartu video landscape 16:9 naik bertumpuk berundak dengan efek recoil terdorong ke atas
+        // ============================================================================
+        // SECTION: ANIMASI BAB 4 (SEE VIDEO & 4 KARTU VIDEO STACKED CARDS)
+        // ============================================================================
+        // Pin kartu video landscape 16:9 naik bertumpuk dengan recoil dorong, auto-pause video tertimpa, & parallax keluar
         const bab4El = document.querySelector('#bab4');
         const vcards = Array.from(document.querySelectorAll('#bab4 .vcard'));
         if (bab4El && vcards.length > 1) {
@@ -1784,9 +1866,10 @@ onMounted(() => {
                 });
             }
         }
-        // bab 5 Our Member: garis hijau #drawPath tetap utuh tanpa di-morph/diubah ->
-        // Bab 5 — Garis hijau #drawPath versi awal (DrawSVG 0% -> 100%, scrub: 1) + Our Member air surut miring bergelombang kiri atas ke kanan bawah
-        // -> outline bolong pecah asimetris (sisi luar lalu sisi dalam) -> luntur ke kanan menyambung U R M ke bawah -> nama-nama member
+        // ============================================================================
+        // SECTION: ANIMASI BAB 5 (OUR MEMBER LIQUID DRAIN -> TALI -> 13 NAMA + BREATHING)
+        // ============================================================================
+        // DrawSVG garis hijau #drawPath, air surut diagonal huruf Our Member, tali bergelombang morph ke nama, & stepper touchpad anti-skip
         const bab5El = document.querySelector('#bab5');
         const bab5StageEl = bab5El?.querySelector('.bab5-stage');
         const bab5DrawPathEl = document.querySelector('#drawPath');
@@ -2424,6 +2507,9 @@ onMounted(() => {
         removeRefreshInitListener?.();
     });
 });
+// ============================================================================
+// SECTION: LIFECYCLE ONUNMOUNTED (PEMBERSIHAN EVENT, TIMER, & AUDIO)
+// ============================================================================
 onUnmounted(() => {
     window.removeEventListener('keydown', handleKeyDown);
     document.removeEventListener('fullscreenchange', handleFullscreenChange);

@@ -1,9 +1,16 @@
+// ============================================================================
+// SECTION: TIPE & DATA PATH HURUF "SEE VIDEO" (BAB 4)
+// ============================================================================
+// Struktur path SVG outline & pecahan tiap huruf judul bab 4
 export interface VideoLetterGlyph {
   ch: string
   fillD: string
   branches: string[]
 }
 
+
+
+// Daftar 8 glif huruf "SEE VIDEO" untuk animasi gambar garis & isi saat masuk bab 4
 export const videoTitleLetters: VideoLetterGlyph[] = [
   {
     "ch": "S",

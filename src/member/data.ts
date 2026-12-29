@@ -1,3 +1,7 @@
+// ============================================================================
+// SECTION: TIPE DATA ANIMASI HURUF & ANGGOTA OUR MEMBER (BAB 5)
+// ============================================================================
+// Data animasi tiap huruf "Our Member" (surut air -> retak -> benang menyambung)
 export interface MemberTitleLetter {
   id: string
   ch: string
@@ -18,6 +22,8 @@ export interface MemberTitleLetter {
   waterEndD: string
 }
 
+
+// Data morph dari potongan pita putih menjadi masing-masing huruf nama utama pertama
 export interface MemberLeadGlyph {
   id: string
   ch: string
@@ -27,12 +33,20 @@ export interface MemberLeadGlyph {
   targetAbsD: string
 }
 
+
+// Struktur kelompok nama cabang kiri-kanan (masing-masing 2 baris x 2 kolom)
 export interface MemberGroup {
   id: string
   left: readonly [string, string]
   right: readonly [string, string]
 }
 
+
+
+// ============================================================================
+// SECTION: DATA GEOMETRI JUDUL OUR MEMBER & KEYFRAME BENANG PUTIH
+// ============================================================================
+// Sembilan huruf judul "Our Member" untuk urutan surut air, retak, dan menyambung ke kanan
 export const memberTitleLetters: MemberTitleLetter[] = [
   {
     "id": "m-ltr-0",
@@ -207,14 +221,18 @@ export const memberTitleLetters: MemberTitleLetter[] = [
   }
 ]
 
+// Benang putih utuh setelah seluruh huruf "Our Member" menyatu
 export const memberUnifiedThreadFullD = 'M481.66 380.10C516.44 385.94 524.98 385.00 558.94 393.08C592.90 401.16 584.65 404.56 617.50 412.43C650.35 420.31 649.30 426.15 690.34 424.58C731.38 423.01 744.85 416.95 781.66 406.15C818.47 395.35 801.16 392.50 837.58 381.38C874.00 370.26 890.05 366.77 927.34 361.68C964.63 356.59 957.52 363.91 986.74 361.00C1015.96 358.09 1016.47 352.93 1044.22 350.04C1071.97 347.15 1073.66 349.70 1097.74 349.43'
 
+
+// Tiga keyframe aliran pita putih bergelombang dari posisi judul ke tengah layar [y=385]
 export const memberStreamFlowKeyframes: readonly [string, string, string] = [
   "M481.66 380.10C516.44 385.94 524.98 385.00 558.94 393.08C592.90 401.16 584.65 404.56 617.50 412.43C650.35 420.31 649.30 426.15 690.34 424.58C731.38 423.01 744.85 416.95 781.66 406.15C818.47 395.35 801.16 392.50 837.58 381.38C874.00 370.26 890.05 366.77 927.34 361.68C964.63 356.59 957.52 363.91 986.74 361.00C1015.96 358.09 1016.47 352.93 1044.22 350.04C1071.97 347.15 1073.66 349.70 1097.74 349.43",
   "M502.00 374.00C618.00 352.00 842.00 418.00 1022.00 372.00",
   "M524.00 385.00C642.00 392.00 878.00 378.00 996.00 385.00"
 ]
 
+// 22 potongan pita -> huruf monospace Consolas untuk nama tengah pertama
 export const memberLeadGlyphs: MemberLeadGlyph[] = [
   {
     "id": "m-lead-0",
@@ -394,9 +412,14 @@ export const memberLeadGlyphs: MemberLeadGlyph[] = [
   }
 ]
 
+// ============================================================================
+// SECTION: DAFTAR 13 ANGGOTA & LINTASAN GARIS HIJAU (#drawPath)
+// ============================================================================
 // 13 anggota (1 tengah + 3 kelompok cabang 4-4 = 13 total, fake Lorem Ipsum Dolor Sit Amet)
 export const memberLeadName = 'Lorem Ipsum Dolor Sit Amet'
 
+
+// Tiga cluster cabang kiri-kanan (masing-masing menampilkan 4 nama sejajar)
 export const memberBranchGroups: MemberGroup[] = [
   {
     id: 'g1',
@@ -415,10 +438,15 @@ export const memberBranchGroups: MemberGroup[] = [
   }
 ]
 
+// Lintasan garis hijau fase awal mengelilingi judul Our Member
 export const memberDrawPathOrigD = 'M120,60 C60,300 420,420 560,240 C680,90 420,60 520,300 C600,480 900,420 940,140'
 
+
+// Lintasan garis hijau panjang dari kurva Our Member memutar hingga sumbu vertikal tengah (500, 198..352)
 export const memberDrawPathExtendedD = 'M120.00 60.00C60.00 300.00 420.00 420.00 560.00 240.00C680.00 90.00 420.00 60.00 520.00 300.00C600.00 480.00 900.00 420.00 940.00 140.00C955.00 62.00 905.00 42.00 838.00 105.00C771.00 168.00 548.00 296.00 308.00 358.00C178.00 392.00 76.00 338.00 76.00 255.00C76.00 165.00 198.00 102.00 355.00 108.00C456.00 112.00 500.00 134.00 500.00 198.00C500.00 249.00 500.00 301.00 500.00 352.00'
 
+
+// Persentase panjang segmen DrawSVG untuk menyingkronkan gerak garis hijau dengan peleburan huruf
 export const memberDrawOrigEndPct = 47.764
 
 export const memberDrawDiagEndPct = 70.561

@@ -1,3 +1,4 @@
+// Daftar 8 glif huruf "SEE VIDEO" untuk animasi gambar garis & isi saat masuk bab 4
 export const videoTitleLetters = [
     {
         "ch": "S",
