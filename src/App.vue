@@ -1154,7 +1154,8 @@ const storyExitWrapEl = document.querySelector('#storiesTitleGroup .story-exit-w
 const storyIntroStrokeEls = Array.from(document.querySelectorAll('#storiesTitleGroup .story-intro-stroke')) as SVGGeometryElement[];
 const storyIntroFillEls = Array.from(document.querySelectorAll('#storiesTitleGroup .story-intro-fill')) as SVGGeometryElement[];
 const storyExitFillEls = Array.from(document.querySelectorAll('#storiesTitleGroup .story-exit-fill')) as SVGGeometryElement[];
-const storyExitLetterEls = Array.from(document.querySelectorAll('#storiesTitleGroup .story-exit-letter')).map(
+const storyExitLetterGroups = Array.from(document.querySelectorAll('#storiesTitleGroup .story-exit-letter')) as SVGGElement[];
+const storyExitLetterEls = storyExitLetterGroups.map(
   (g) => Array.from(g.querySelectorAll('.story-exit-branch')) as SVGPathElement[]
 );
 const sEraseTopEl = document.querySelector('#sEraseTop') as SVGPathElement | null;
@@ -1222,15 +1223,83 @@ if (storyTrackEl && storyPlaneEl) {
       p_ov = p;
     }
   }
-  const ovPctStr = `${(p_ov * 100).toFixed(2)}%`;
   const measuredBridgeLen = sBridgeMaskPathEl?.getTotalLength() || 0;
   const bridgeTotalLen = measuredBridgeLen > 1 ? measuredBridgeLen : 188.648 + p_ov * totalLen;
-  const bridgeHeadPct = Math.max(0, Math.min(100, ((bridgeTotalLen - p_ov * totalLen) / bridgeTotalLen) * 100));
+  const bridgeHeadP = Math.max(0, Math.min(1, (bridgeTotalLen - p_ov * totalLen) / bridgeTotalLen));
+  const trailMaskEl = document.querySelector('#trailDashMask') as SVGMaskElement | null;
+  const trailMaskLen = storyTrailMaskEl ? storyTrailMaskEl.getTotalLength() : totalLen;
+
+  const pathRangeCache = new WeakMap<Element, string>();
+  const setPathRange = (el: SVGGeometryElement | null, total: number, startP: number, endP: number) => {
+    if (!el || total <= 0) return;
+    const clampedStart = Math.max(0, Math.min(1, startP));
+    const clampedEnd = Math.max(clampedStart, Math.min(1, endP));
+    const startLen = clampedStart * total;
+    const segLen = Math.max(0, (clampedEnd - clampedStart) * total);
+    const gap = total + 20;
+    const segStr = segLen.toFixed(2);
+    const offStr = (-startLen).toFixed(2);
+    const key = `${segStr}|${offStr}`;
+    if (pathRangeCache.get(el) === key) return;
+    pathRangeCache.set(el, key);
+    el.style.strokeDasharray = `${segStr}px ${gap.toFixed(2)}px`;
+    el.style.strokeDashoffset = `${offStr}px`;
+  };
+
+  const visOpacityCache = new WeakMap<Element, boolean>();
+  const setElVisOpacity = (el: Element | null, shown: boolean) => {
+    if (!el || visOpacityCache.get(el) === shown) return;
+    visOpacityCache.set(el, shown);
+    const style = (el as HTMLElement | SVGElement).style;
+    style.opacity = shown ? '1' : '0';
+    style.visibility = shown ? 'visible' : 'hidden';
+  };
+
+  const visibilityCache = new WeakMap<Element, boolean>();
+  const setElVisibility = (el: Element | null, visible: boolean) => {
+    if (!el || visibilityCache.get(el) === visible) return;
+    visibilityCache.set(el, visible);
+    (el as HTMLElement | SVGElement).style.visibility = visible ? 'visible' : 'hidden';
+  };
+
+  let lastMaskBboxKey = '';
+  const updateTrailMaskBounds = (startP: number, endP: number) => {
+    if (!trailMaskEl) return;
+    const clampedStart = Math.max(0, Math.min(1, startP));
+    const clampedEnd = Math.max(clampedStart, Math.min(1, endP));
+    const i0 = Math.max(0, Math.floor(clampedStart * sampleCount) - 1);
+    const i1 = Math.min(sampleCount, Math.ceil(clampedEnd * sampleCount) + 1);
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (let i = i0; i <= i1; i++) {
+      const s = samples[i];
+      if (s.x < minX) minX = s.x;
+      if (s.y < minY) minY = s.y;
+      if (s.x > maxX) maxX = s.x;
+      if (s.y > maxY) maxY = s.y;
+    }
+    if (minX === Infinity) return;
+    const qx = Math.floor((minX - 40) / 64) * 64;
+    const qy = Math.floor((minY - 40) / 64) * 64;
+    const qx2 = Math.ceil((maxX + 40) / 64) * 64;
+    const qy2 = Math.ceil((maxY + 40) / 64) * 64;
+    const qw = Math.max(64, qx2 - qx);
+    const qh = Math.max(64, qy2 - qy);
+    const key = `${qx}|${qy}|${qw}|${qh}`;
+    if (key === lastMaskBboxKey) return;
+    lastMaskBboxKey = key;
+    trailMaskEl.setAttribute('x', String(qx));
+    trailMaskEl.setAttribute('y', String(qy));
+    trailMaskEl.setAttribute('width', String(qw));
+    trailMaskEl.setAttribute('height', String(qh));
+  };
 
   // Initial clean state (restored identically on scrub back to 0 without onLeaveBack snap)
   if (sMaskPreRectEl) gsap.set(sMaskPreRectEl, { opacity: 1 });
-  if (sBridgeMaskPathEl) gsap.set(sBridgeMaskPathEl, { drawSVG: '0% 100%' });
-  if (storiesSWrapEl) gsap.set(storiesSWrapEl, { opacity: 1 });
+  setPathRange(sBridgeMaskPathEl, bridgeTotalLen, 0, 1);
+  setElVisOpacity(storiesSWrapEl, true);
   if (storyIntroWrapEl) gsap.set(storyIntroWrapEl, { opacity: 1 });
   if (storyExitWrapEl) gsap.set(storyExitWrapEl, { opacity: 0 });
   gsap.set(storyIntroStrokeEls, { drawSVG: '0% 0%', opacity: 0 });
@@ -1243,12 +1312,14 @@ if (storyTrackEl && storyPlaneEl) {
   if (sEraseMidEl) gsap.set(sEraseMidEl, { drawSVG: '0% 100%', opacity: 1 });
   if (sEraseBotEl) gsap.set(sEraseBotEl, { drawSVG: '0% 100%', opacity: 1 });
   if (storyBridgeEl) gsap.set(storyBridgeEl, { attr: { d: storyFinalS.morphOpen }, strokeWidth: 3 });
-  gsap.set(storyTrackEl, { drawSVG: `${ovPctStr} ${ovPctStr}`, opacity: 0 });
-  if (storyTrackDashedEl) gsap.set(storyTrackDashedEl, { opacity: 0 });
-  if (storyTrailMaskEl) gsap.set(storyTrailMaskEl, { drawSVG: '0% 0%' });
+  setPathRange(storyTrackEl, totalLen, p_ov, p_ov);
+  setElVisOpacity(storyTrackEl, false);
+  setElVisOpacity(storyTrackDashedEl, false);
+  setPathRange(storyTrailMaskEl, trailMaskLen, 0, 0);
   const clusterBundles = storyClusterList.map((cl) => {
-    const exitGroup = document.querySelector(`#story-cluster-${cl.clusterId} .story-cluster-exit`) as SVGGElement | null;
-    const groups = Array.from(document.querySelectorAll(`#story-cluster-${cl.clusterId} .c-pigura-group`)) as SVGGElement[];
+    const wrapEl = document.querySelector(`#story-cluster-${cl.clusterId}`) as SVGGElement | null;
+    const exitGroup = wrapEl?.querySelector('.story-cluster-exit') as SVGGElement | null;
+    const groups = wrapEl ? (Array.from(wrapEl.querySelectorAll('.c-pigura-group')) as SVGGElement[]) : [];
     const items = cl.piguras.map((pig, pi) => {
       const group = groups[pi];
       const baseEl = group?.querySelector('.c-pigura-base') as SVGPathElement | null;
@@ -1265,7 +1336,7 @@ if (storyTrackEl && storyPlaneEl) {
       if (edgeEl) gsap.set(edgeEl, { opacity: 0 });
       detailEls.forEach((el, i) => gsap.set(el, { attr: { d: pig.items[i].seedD }, opacity: 0 }));
     });
-    return { exitGroup, groups, items };
+    return { wrapEl, exitGroup, groups, items };
   });
   gsap.set(storyPlaneEl, {
     attr: { d: centerSeedData },
@@ -1282,6 +1353,7 @@ if (storyTrackEl && storyPlaneEl) {
     }
   });
 
+  const storiesStageEl = document.querySelector('.stories-stage') as HTMLElement | null;
   const storiesViewportEl = document.querySelector('.stories-viewport') as HTMLElement | null;
   const storiesDecorClipEl = document.querySelector('.stories-decor-clip') as HTMLElement | null;
   const svgEl = document.querySelector('.stories-svg') as SVGSVGElement | null;
@@ -1292,17 +1364,34 @@ if (storyTrackEl && storyPlaneEl) {
   const storyKincirBlueSpinEl = document.querySelector('.stories-kincir-blue-spin') as HTMLElement | null;
   const storyCaptionsEl = document.querySelector('.stories-captions') as HTMLElement | null;
   const reduceStoryMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cachedVh = window.innerHeight;
+  let cachedStageW = 0;
+  let cachedStageH = 0;
+  let cachedDecorH = 0;
+  let cachedWheelSize = 0;
+  let cachedClipTopInStage = 0;
   const syncViewportLayout = () => {
     syncRootViewportVars();
-    const isTall = window.innerHeight > REF_STAGE_H * getUiScale() + 4;
+    cachedVh = window.innerHeight;
+    const uiScale = getUiScale();
+    const isTall = cachedVh > REF_STAGE_H * uiScale + 4;
+    storiesStageEl?.classList.toggle('is-tall-viewport', isTall);
     storiesViewportEl?.classList.toggle('is-tall-viewport', isTall);
     storiesDecorClipEl?.classList.toggle('is-tall-viewport', isTall);
+    cachedStageW = storiesViewportEl?.clientWidth || REF_STAGE_W * uiScale;
+    cachedStageH = storiesViewportEl?.clientHeight || REF_STAGE_H * uiScale;
+    cachedDecorH = (cachedStageW * 3845) / 1200;
+    cachedWheelSize = 0.45 * cachedStageW;
+    cachedClipTopInStage = (cachedVh - cachedStageH) * 0.5;
   };
   onLiveResizeSync = syncViewportLayout;
   syncViewportLayout();
   ScrollTrigger.addEventListener('refreshInit', syncViewportLayout);
   removeRefreshInitListener = () => ScrollTrigger.removeEventListener('refreshInit', syncViewportLayout);
 
+  if (svgEl) {
+    gsap.set(svgEl, { y: 0, force3D: true });
+  }
   if (storyDecorEl) {
     gsap.set(storyDecorEl, { y: 0, force3D: true });
   }
@@ -1332,38 +1421,66 @@ if (storyTrackEl && storyPlaneEl) {
         force3D: true
       })
     : null;
-  const isPinwheelVisible = (wrapEl: HTMLElement | null): boolean => {
-    if (!wrapEl || !storiesDecorClipEl) return false;
-    const clipRect = storiesDecorClipEl.getBoundingClientRect();
-    const visTop = Math.max(0, clipRect.top);
-    const visBottom = Math.min(window.innerHeight, clipRect.bottom);
-    const visLeft = Math.max(0, clipRect.left);
-    const visRight = Math.min(window.innerWidth, clipRect.right);
-    if (visBottom <= visTop || visRight <= visLeft) return false;
-    const rect = wrapEl.getBoundingClientRect();
-    const padY = rect.height * 0.03;
-    return (
-      rect.bottom - padY > visTop &&
-      rect.top + padY < visBottom &&
-      rect.right > visLeft &&
-      rect.left < visRight
-    );
+  let isStoriesPinned = false;
+  const setStoriesPinned = (pinned: boolean) => {
+    if (pinned === isStoriesPinned) return;
+    isStoriesPinned = pinned;
+    storiesStageEl?.classList.toggle('is-pinned', pinned);
   };
+  const syncPinState = (self: ScrollTrigger) => {
+    const curY = self.scroll();
+    setStoriesPinned(self.end > self.start && curY >= self.start && curY <= self.end);
+  };
+  let storiesPinSt: ScrollTrigger | null = null;
+  let storiesOuterSt: ScrollTrigger | null = null;
+  const kincirWheels: Array<{
+    wrapEl: HTMLElement | null;
+    tween: gsap.core.Tween | null;
+    topRatio: number;
+    domVisible: boolean | null;
+  }> = [
+    { wrapEl: storyKincirWrapEl, tween: redSpinTween, topRatio: 0.3407, domVisible: null },
+    { wrapEl: storyKincirBlueWrapEl, tween: blueSpinTween, topRatio: 0.7545, domVisible: null }
+  ];
   const syncKincirPlayback = () => {
-    if (reduceStoryMotion) {
-      if (redSpinTween && !redSpinTween.paused()) redSpinTween.pause();
-      if (blueSpinTween && !blueSpinTween.paused()) blueSpinTween.pause();
+    if (!storiesOuterSt || !storiesPinSt || !storiesDecorClipEl || cachedStageH <= 0) {
+      if (reduceStoryMotion) {
+        if (redSpinTween && !redSpinTween.paused()) redSpinTween.pause();
+        if (blueSpinTween && !blueSpinTween.paused()) blueSpinTween.pause();
+      }
       return;
     }
-    if (redSpinTween) {
-      const visible = isPinwheelVisible(storyKincirWrapEl);
-      if (visible && redSpinTween.paused()) redSpinTween.play();
-      else if (!visible && !redSpinTween.paused()) redSpinTween.pause();
-    }
-    if (blueSpinTween) {
-      const visible = isPinwheelVisible(storyKincirBlueWrapEl);
-      if (visible && blueSpinTween.paused()) blueSpinTween.play();
-      else if (!visible && !blueSpinTween.paused()) blueSpinTween.pause();
+    const scrollY = storiesOuterSt.scroll();
+    const pinStart = storiesPinSt.start;
+    const pinEnd = storiesPinSt.end;
+    const stageTop = scrollY < pinStart ? pinStart - scrollY : scrollY <= pinEnd ? 0 : pinEnd - scrollY;
+    const clipTop = stageTop + cachedClipTopInStage;
+    const clipBottom = clipTop + cachedStageH;
+    const visTop = Math.max(0, clipTop);
+    const visBottom = Math.min(cachedVh, clipBottom);
+    const clipVisible = visBottom > visTop;
+    const decorY = storyDecorEl ? Number(gsap.getProperty(storyDecorEl, 'y')) || 0 : 0;
+    const padY = cachedWheelSize * 0.03;
+    const domPad = cachedWheelSize * 0.12;
+
+    for (const wheel of kincirWheels) {
+      let spinVisible = false;
+      let domVisible = false;
+      if (clipVisible && wheel.wrapEl) {
+        const wheelTop = clipTop + decorY + wheel.topRatio * cachedDecorH;
+        const wheelBottom = wheelTop + cachedWheelSize;
+        spinVisible = wheelBottom - padY > visTop && wheelTop + padY < visBottom;
+        domVisible = wheelBottom + domPad > visTop && wheelTop - domPad < visBottom;
+      }
+      if (wheel.wrapEl && wheel.domVisible !== domVisible) {
+        wheel.domVisible = domVisible;
+        wheel.wrapEl.style.visibility = domVisible ? 'visible' : 'hidden';
+      }
+      if (wheel.tween) {
+        const shouldPlay = !reduceStoryMotion && spinVisible;
+        if (shouldPlay && wheel.tween.paused()) wheel.tween.play();
+        else if (!shouldPlay && !wheel.tween.paused()) wheel.tween.pause();
+      }
     }
   };
   const storyCaptionMap = new Map<number, { slot: HTMLElement; exitEl: HTMLElement | null; side: 'left' | 'right' }>();
@@ -1386,18 +1503,6 @@ if (storyTrackEl && storyPlaneEl) {
     const scale = storiesViewportEl.clientWidth / 1200;
     return Math.min(0, -(svgY * scale - storiesViewportEl.clientHeight * 0.48));
   };
-
-  ScrollTrigger.create({
-    trigger: '#stories',
-    start: 'top bottom',
-    end: 'bottom top',
-    onUpdate: syncKincirPlayback,
-    onEnter: syncKincirPlayback,
-    onLeave: syncKincirPlayback,
-    onEnterBack: syncKincirPlayback,
-    onLeaveBack: syncKincirPlayback,
-    onRefresh: syncKincirPlayback
-  });
 
   // Disjoint introTl: draws and fills all 10 letters OUR STORIES by the exact pin start (.stories-stage top top)
   const introTl = gsap.timeline({
@@ -1426,8 +1531,58 @@ if (storyTrackEl && storyPlaneEl) {
     }, '-=0.35')
     .to({}, { duration: 0.08 });
 
+  const clusterWindows: Array<{ el: SVGGElement | null; startT: number; endT: number; isLast: boolean }> = [];
+  const captionWindows: Array<{ el: HTMLElement; startT: number; endT: number; isLast: boolean }> = [];
+  const planeWindows: Array<{ startT: number; endT: number; isSeg0: boolean }> = [];
+  let seg0MorphStartT = Infinity;
+  let seg0PlaneShown = false;
+  let c7Exited = false;
+
+  const syncStoryVisibility = (t: number) => {
+    setElVisibility(storyIntroWrapEl, t < 0.06);
+
+    const showExitWrap = t >= 0.01 && t <= seg0MorphStartT;
+    setElVisibility(storyExitWrapEl, showExitWrap);
+
+    const showExitFills = t >= 0.01 && t <= 0.24;
+    for (let i = 0; i < storyExitFillEls.length; i++) {
+      setElVisibility(storyExitFillEls[i], showExitFills);
+    }
+
+    const showExitLetters = t >= 0.01 && t <= 0.68;
+    for (let i = 0; i < storyExitLetterGroups.length; i++) {
+      setElVisibility(storyExitLetterGroups[i], showExitLetters);
+    }
+    setElVisibility(sEraseTopEl, showExitLetters);
+    setElVisibility(sEraseMidEl, showExitLetters);
+    setElVisibility(sEraseBotEl, showExitLetters);
+
+    for (let i = 0; i < clusterWindows.length; i++) {
+      const w = clusterWindows[i];
+      const vis = w.isLast ? t >= w.startT && !c7Exited : t >= w.startT && t <= w.endT;
+      setElVisibility(w.el, vis);
+    }
+
+    for (let i = 0; i < captionWindows.length; i++) {
+      const w = captionWindows[i];
+      const vis = w.isLast ? t >= w.startT && !c7Exited : t >= w.startT && t <= w.endT;
+      setElVisibility(w.el, vis);
+    }
+
+    let showPlane = false;
+    for (let i = 0; i < planeWindows.length; i++) {
+      const w = planeWindows[i];
+      if (t >= w.startT && t <= w.endT && (!w.isSeg0 || t >= seg0MorphStartT || seg0PlaneShown)) {
+        showPlane = true;
+        break;
+      }
+    }
+    setElVisibility(storyPlaneEl, showPlane);
+  };
+
   // Pin .stories-stage di checkpoint: exit outline kiri->kanan 2 arah, S buka kiri & merentang, + overlap ke track 100% sinkron maju/mundur
   const storiesTl = gsap.timeline({
+    onUpdate: () => syncStoryVisibility(storiesTl.time()),
     scrollTrigger: {
       trigger: '.stories-stage',
       start: 'top top',
@@ -1436,13 +1591,31 @@ if (storyTrackEl && storyPlaneEl) {
       pin: true,
       anticipatePin: 1,
       invalidateOnRefresh: true,
-      onUpdate: syncKincirPlayback,
-      onEnter: syncKincirPlayback,
-      onLeave: syncKincirPlayback,
-      onEnterBack: syncKincirPlayback,
-      onLeaveBack: syncKincirPlayback,
-      onRefresh: syncKincirPlayback
+      onUpdate: (self) => syncPinState(self),
+      onToggle: (self) => {
+        syncPinState(self);
+        syncStoryVisibility(storiesTl.time());
+      },
+      onRefresh: (self) => {
+        storiesPinSt = self;
+        syncPinState(self);
+        syncStoryVisibility(storiesTl.time());
+      }
     }
+  });
+  storiesPinSt = storiesTl.scrollTrigger ?? null;
+
+  storiesOuterSt = ScrollTrigger.create({
+    trigger: '#stories',
+    start: 'top bottom',
+    end: 'bottom top',
+    refreshPriority: -1,
+    onUpdate: syncKincirPlayback,
+    onEnter: syncKincirPlayback,
+    onLeave: syncKincirPlayback,
+    onEnterBack: syncKincirPlayback,
+    onLeaveBack: syncKincirPlayback,
+    onRefresh: syncKincirPlayback
   });
 
   storiesTl.to({}, { duration: 0.04 });
@@ -1530,65 +1703,51 @@ if (storyTrackEl && storyPlaneEl) {
 
     if (isFirstSeg && head <= solidLen) {
       const w = Math.max(0, Math.min(1, (head - p_ov) / Math.max(0.0001, solidLen - p_ov)));
-      const bridgeStartPct = w * bridgeHeadPct;
-      const bridgeEndPct = 100 - w * (100 - bridgeHeadPct);
+      const bridgeStartP = w * bridgeHeadP;
+      const bridgeEndP = 1 - w * (1 - bridgeHeadP);
       const trackStartP = p_ov * (1 - w);
 
-      if (sBridgeMaskPathEl) {
-        gsap.set(sBridgeMaskPathEl, {
-          drawSVG: `${bridgeStartPct.toFixed(2)}% ${bridgeEndPct.toFixed(2)}%`
-        });
-      }
-      if (storiesSWrapEl) {
-        gsap.set(storiesSWrapEl, { opacity: w < 0.995 ? 1 : 0 });
-      }
-      gsap.set(storyTrackEl, {
-        opacity: head > trackStartP + 0.0005 ? 1 : 0,
-        drawSVG: `${(trackStartP * 100).toFixed(2)}% ${(head * 100).toFixed(2)}%`
-      });
-      if (storyTrackDashedEl) gsap.set(storyTrackDashedEl, { opacity: 0 });
-      if (storyTrailMaskEl) gsap.set(storyTrailMaskEl, { drawSVG: '0% 0%' });
+      setPathRange(sBridgeMaskPathEl, bridgeTotalLen, bridgeStartP, bridgeEndP);
+      setElVisOpacity(storiesSWrapEl, w < 0.995);
+      const hasFirstTrack = head - trackStartP > 0.0005;
+      setElVisOpacity(storyTrackEl, hasFirstTrack);
+      setPathRange(storyTrackEl, totalLen, hasFirstTrack ? trackStartP : 0, hasFirstTrack ? head : 0);
+      setElVisOpacity(storyTrackDashedEl, false);
+      setPathRange(storyTrailMaskEl, trailMaskLen, 0, 0);
       return;
     }
 
-    if (storiesSWrapEl) {
-      gsap.set(storiesSWrapEl, { opacity: 0 });
-    }
-    if (isFirstSeg && sBridgeMaskPathEl) {
-      gsap.set(sBridgeMaskPathEl, {
-        drawSVG: `${bridgeHeadPct.toFixed(2)}% ${bridgeHeadPct.toFixed(2)}%`
-      });
+    setElVisOpacity(storiesSWrapEl, false);
+    if (isFirstSeg) {
+      setPathRange(sBridgeMaskPathEl, bridgeTotalLen, bridgeHeadP, bridgeHeadP);
     }
 
     const traveled = Math.max(0, head - segStart);
     const solidStart = traveled <= solidLen ? segStart : head - solidLen;
+    const hasSolid = head - solidStart > 0.0005;
 
-    gsap.set(storyTrackEl, {
-      opacity: head > solidStart + 0.0005 ? 1 : 0,
-      drawSVG: `${(solidStart * 100).toFixed(2)}% ${(head * 100).toFixed(2)}%`
-    });
+    setElVisOpacity(storyTrackEl, hasSolid);
+    setPathRange(storyTrackEl, totalLen, hasSolid ? solidStart : 0, hasSolid ? head : 0);
 
     if (storyTrailMaskEl && storyTrackDashedEl) {
       if (traveled <= solidLen) {
-        gsap.set(storyTrackDashedEl, { opacity: 0 });
-        gsap.set(storyTrailMaskEl, {
-          drawSVG: `${(segStart * 100).toFixed(2)}% ${(segStart * 100).toFixed(2)}%`
-        });
+        setElVisOpacity(storyTrackDashedEl, false);
+        setPathRange(storyTrailMaskEl, trailMaskLen, segStart, segStart);
       } else {
         const minDashStart = Math.max(segStart, solidStart - dashSpan);
         const eased = Math.pow(Math.max(0, Math.min(1, progressInSeg)), powerExp);
         const dashStart = minDashStart + (solidStart - minDashStart) * eased * 0.45;
         const hasDash = solidStart - dashStart > 0.001;
-        gsap.set(storyTrackDashedEl, { opacity: hasDash ? 1 : 0 });
-        gsap.set(storyTrailMaskEl, {
-          drawSVG: `${(dashStart * 100).toFixed(2)}% ${(solidStart * 100).toFixed(2)}%`
-        });
+        setElVisOpacity(storyTrackDashedEl, hasDash);
+        setPathRange(storyTrailMaskEl, trailMaskLen, dashStart, solidStart);
+        if (hasDash) updateTrailMaskBounds(dashStart, solidStart);
       }
     }
   };
 
   // Terbang langsung mulai dari ujung extendedHeadCurve (618.0104, 423.723) sambil membuka sayap
   let prevP = p_ov;
+  let prevCaptionWin: { el: HTMLElement; startT: number; endT: number; isLast: boolean } | null = null;
   checkpointProgress.forEach((nextP, idx) => {
     const cp = checkpoints[idx];
     const clusterBundle = clusterBundles[idx];
@@ -1614,6 +1773,11 @@ if (storyTrackEl && storyPlaneEl) {
     }
 
     const segFlightStartT = idx === 0 ? 1.22 : storiesTl.duration();
+    if (idx >= 1) {
+      const prevExitDoneT = segFlightStartT + flightDur * 0.72 + 0.05;
+      clusterWindows[idx - 1].endT = prevExitDoneT;
+      if (prevCaptionWin) prevCaptionWin.endT = prevExitDoneT;
+    }
     storiesTl
       .to(flightProxy, {
         t: 1,
@@ -1623,7 +1787,9 @@ if (storyTrackEl && storyPlaneEl) {
           const curP = segOrigin + segLen * flightProxy.t;
           if (idx === 0) {
             const showPlane = flightProxy.t > 0.01 && curP >= p_ov + 0.0005;
+            seg0PlaneShown = showPlane;
             gsap.set(storyPlaneEl, { opacity: showPlane ? 1 : 0 });
+            setElVisibility(storyPlaneEl, showPlane);
           }
           syncTrailWindow(curP, segStart, flightProxy.t, powerExp, idx === 0);
         }
@@ -1695,13 +1861,17 @@ if (storyTrackEl && storyPlaneEl) {
     const arriveDashStart = Math.max(segStart, arriveSolidStart - 0.012);
     const arriveProxy = { p: 0 };
 
-    storiesTl.to(storyPlaneEl, {
-      rotation: 0,
-      duration: 0.15,
-      ease: 'power2.out'
-    });
+    storiesTl.to({}, { duration: 0.15 });
 
     const morphStartT = Math.max(0, storiesTl.duration() - 0.15);
+    const isLastCluster = idx === checkpointProgress.length - 1;
+    if (idx === 0) {
+      seg0MorphStartT = morphStartT;
+      planeWindows.push({ startT: 1.21, endT: morphStartT + 0.02, isSeg0: true });
+    } else {
+      planeWindows[planeWindows.length - 1].endT = morphStartT + 0.02;
+    }
+    clusterWindows.push({ el: clusterBundle.wrapEl, startT: morphStartT - 0.05, endT: Infinity, isLast: isLastCluster });
 
     storiesTl.to(arriveProxy, {
       p: 1,
@@ -1714,15 +1884,12 @@ if (storyTrackEl && storyPlaneEl) {
         const hasSolid = nextP - curSolidStart > 0.001;
         const hasDash = curSolidStart - curDashStart > 0.001;
 
-        gsap.set(storyTrackEl, {
-          opacity: hasSolid ? 1 : 0,
-          drawSVG: `${(curSolidStart * 100).toFixed(2)}% ${(nextP * 100).toFixed(2)}%`
-        });
+        setElVisOpacity(storyTrackEl, hasSolid);
+        setPathRange(storyTrackEl, totalLen, hasSolid ? curSolidStart : 0, hasSolid ? nextP : 0);
         if (storyTrailMaskEl && storyTrackDashedEl) {
-          gsap.set(storyTrackDashedEl, { opacity: hasDash ? 1 : 0 });
-          gsap.set(storyTrailMaskEl, {
-            drawSVG: `${(curDashStart * 100).toFixed(2)}% ${(curSolidStart * 100).toFixed(2)}%`
-          });
+          setElVisOpacity(storyTrackDashedEl, hasDash);
+          setPathRange(storyTrailMaskEl, trailMaskLen, curDashStart, curSolidStart);
+          if (hasDash) updateTrailMaskBounds(curDashStart, curSolidStart);
         }
       }
     }, morphStartT);
@@ -1794,6 +1961,14 @@ if (storyTrackEl && storyPlaneEl) {
     const framesDoneOffset = (Math.max(1, clusterBundle.items.length) - 1) * 0.025 + 0.71;
     const captionEntry = storyCaptionMap.get(storyClusterList[idx]?.clusterId ?? -1);
     if (captionEntry) {
+      const capWin = {
+        el: captionEntry.slot,
+        startT: morphStartT + framesDoneOffset - 0.05,
+        endT: Infinity,
+        isLast: isLastCluster
+      };
+      captionWindows.push(capWin);
+      prevCaptionWin = capWin;
       storiesTl.fromTo(
         captionEntry.slot,
         { opacity: 0, y: () => (reduceStoryMotion ? 0 : 12 * getUiScale()) },
@@ -1808,12 +1983,15 @@ if (storyTrackEl && storyPlaneEl) {
       );
       storiesTl.to({}, { duration: 0.52 }, morphStartT + framesDoneOffset);
     } else {
+      prevCaptionWin = null;
       storiesTl.to({}, { duration: 0.35 }, morphStartT + framesDoneOffset);
     }
 
     // 3. Scroll lanjut: pesawat muncul di jalur keluar kotak (mulai jejak baru dari outP)
     if (idx < checkpointProgress.length - 1) {
       const outP = Math.min(1, nextP + 0.018);
+      const departStartT = storiesTl.duration();
+      planeWindows.push({ startT: departStartT - 0.02, endT: Infinity, isSeg0: false });
       storiesTl.fromTo(
         storyPlaneEl,
         {
@@ -1844,6 +2022,7 @@ if (storyTrackEl && storyPlaneEl) {
   });
 
   syncKincirPlayback();
+  syncStoryVisibility(storiesTl.time());
 
   // Parallax exit cepat untuk Cluster 7 (#stories) saat masuk #bab4: font kiri-atas, tengah ke atas, kanan ke kanan-atas
   const c7ExitMap: Record<string, { x: number; y: number }> = {
@@ -1876,6 +2055,13 @@ if (storyTrackEl && storyPlaneEl) {
       }
     );
   });
+  const syncC7Exited = (self: ScrollTrigger) => {
+    const done = self.progress >= 0.999;
+    if (done !== c7Exited) {
+      c7Exited = done;
+      syncStoryVisibility(storiesTl.time());
+    }
+  };
   const c7CaptionExit = document.querySelector('.story-caption-slot[data-cluster="7"] .story-caption-exit') as HTMLElement | null;
   if (c7CaptionExit) {
     gsap.fromTo(
@@ -1892,10 +2078,20 @@ if (storyTrackEl && storyPlaneEl) {
           start: 'top 98%',
           end: 'top 32%',
           scrub: true,
-          invalidateOnRefresh: true
+          invalidateOnRefresh: true,
+          onUpdate: syncC7Exited,
+          onRefresh: syncC7Exited
         }
       }
     );
+  } else {
+    ScrollTrigger.create({
+      trigger: '#bab4',
+      start: 'top 98%',
+      end: 'top 32%',
+      onUpdate: syncC7Exited,
+      onRefresh: syncC7Exited
+    });
   }
 }
 // Transisi background mulus dari #stories (cerah) ke #bab4 (gelap), identik seperti bab 2 -> bab 3
@@ -3286,7 +3482,7 @@ onUnmounted(() => {
     <svg class="stories-svg" viewBox="0 0 1200 3845" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
       <defs>
         <!-- Mask DrawSVG untuk jejak putus-putus di belakang bagian solid pesawat (mulai tepat di ujung trackHeadCurve 759,372) -->
-        <mask id="trailDashMask">
+        <mask id="trailDashMask" maskUnits="userSpaceOnUse" x="240" y="340" width="700" height="3270" style="mask-type: alpha">
           <path
             id="storiesTrailMaskPath"
             d="M 759,372
@@ -3303,7 +3499,7 @@ onUnmounted(() => {
             stroke-linejoin="round"
           />
         </mask>
-        <mask id="sBridgeConsumeMask">
+        <mask id="sBridgeConsumeMask" maskUnits="userSpaceOnUse" x="570" y="170" width="420" height="290" style="mask-type: alpha">
           <rect id="sMaskPreRect" x="580" y="180" width="400" height="270" fill="#fff" />
           <path
             id="sBridgeMaskPath"
@@ -4257,6 +4453,10 @@ section{position:relative;overflow:hidden}
 .stories-viewport{position:relative;width:var(--stage-w);height:var(--stage-h);overflow-x:visible;overflow-y:clip;z-index:2}
 .stories-decor-clip{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);height:var(--stage-h);overflow:hidden;pointer-events:none;z-index:1}
 .stories-viewport.is-tall-viewport,.stories-decor-clip.is-tall-viewport{-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 3%,#000 97%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0%,#000 3%,#000 97%,transparent 100%)}
+.stories-stage.is-pinned .stories-viewport.is-tall-viewport,.stories-stage.is-pinned .stories-decor-clip.is-tall-viewport{-webkit-mask-image:none;mask-image:none}
+.stories-stage.is-tall-viewport.is-pinned::before,.stories-stage.is-tall-viewport.is-pinned::after{content:'';position:absolute;left:0;right:0;height:calc(0.03 * var(--stage-h) + 1px);pointer-events:none;z-index:3}
+.stories-stage.is-tall-viewport.is-pinned::before{top:calc(50% - var(--stage-h) / 2 - 1px);background:linear-gradient(to bottom,#f7f2e9 0%,transparent 100%)}
+.stories-stage.is-tall-viewport.is-pinned::after{bottom:calc(50% - var(--stage-h) / 2 - 1px);background:linear-gradient(to top,#f7f2e9 0%,transparent 100%)}
 .stories-svg{display:block;width:100%;height:auto;overflow:visible;will-change:transform}
 .stories-decor{position:relative;width:100%;height:calc(var(--stage-w) * 3845 / 1200);pointer-events:none;overflow:hidden;will-change:transform}
 .stories-kincir-wrap{position:absolute;right:calc(-0.175 * var(--stage-w));top:34.07%;width:calc(0.45 * var(--stage-w));aspect-ratio:1/1;transform-origin:50% 50%}
@@ -4266,8 +4466,7 @@ section{position:relative;overflow:hidden}
 .stories-kincir-blue-spin{width:100%;height:100%;transform-origin:50% 50%;will-change:transform}
 .stories-kincir-blue{display:block;width:100%;height:100%;object-fit:contain;transform-origin:50% 50%}
 .stories-captions{position:absolute;top:0;left:0;width:100%;aspect-ratio:1200/3845;list-style:none;padding:0;margin:0;pointer-events:none;will-change:transform;z-index:2}
-.story-caption-slot{position:absolute;will-change:opacity,transform}
-.story-caption-exit{will-change:opacity,transform}
+.story-caption-slot{position:absolute}
 .story-caption{margin:0;font-family:'Bagel Fat One';font-weight:400;font-size:calc(59.9 * var(--u));line-height:1.12;letter-spacing:.015em;color:#2b2620;transform:translateY(-50%)}
 .story-caption-line{display:block;white-space:nowrap}
 .story-frame{fill:#f7f2e9;stroke:#2b2620;stroke-width:3.5;stroke-linejoin:round}
