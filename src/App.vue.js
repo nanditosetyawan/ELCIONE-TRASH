@@ -1668,6 +1668,7 @@ onMounted(() => {
         const bab5HalfOuterEls = bab5El ? Array.from(bab5El.querySelectorAll('.bab5-half-outer')) : [];
         const bab5HalfInnerEls = bab5El ? Array.from(bab5El.querySelectorAll('.bab5-half-inner')) : [];
         const bab5UnifiedThreadEl = document.querySelector('#bab5UnifiedThread');
+        const bab5LeadCurtainWrapEl = document.querySelector('#bab5LeadCurtainWrap');
         const bab5LeadLoremGroupEl = document.querySelector('#bab5LeadLoremGroup');
         const bab5LeadCurtainRectEl = document.querySelector('#bab5LeadCurtainRect');
         const bab5LoremGlyphEls = bab5El ? Array.from(bab5El.querySelectorAll('.bab5-lorem-glyph')) : [];
@@ -1741,6 +1742,8 @@ onMounted(() => {
                 filter: 'blur(0px)',
                 force3D: true
             });
+            if (bab5LeadCurtainWrapEl)
+                gsap.set(bab5LeadCurtainWrapEl, { opacity: 1 });
             if (bab5LeadLoremGroupEl) {
                 gsap.set(bab5LeadLoremGroupEl, {
                     y: 0,
@@ -1811,15 +1814,151 @@ onMounted(() => {
             //    (a) Air isian solid huruf surut miring bergelombang kiri-atas -> kanan-bawah berurutan kiri -> kanan (sisa outline bolong)
             //    (b) Outline pecah asimetris (sisi luar patah dulu, lalu sisi dalam ikut patah)
             //    (c) Langsung luntur ke kanan menyambung huruf ke huruf (O -> u -> r -> M ...) dan terus ke bawah
+            // Transisi cluster nama (Lead #1 -> 4-4 g1/g2/g3) dipicu penuh saat melewati ambang scroll,
+            // sehingga scroll dikit pun tetap lanjut membuka teks utuh tanpa pernah berhenti terpotong di tengah.
+            const ZONE_B_START = 1.07 / 2.63; // ~0.407
+            let activeClusterIdx = 0;
+            let clusterAnimTl = null;
+            hoverCleanups.push(() => {
+                clusterAnimTl?.kill();
+                clusterAnimTl = null;
+            });
+            const hideBranchImmediate = (slot) => {
+                gsap.set(slot, { y: 0, opacity: 0 });
+                slot.querySelectorAll('.member-name').forEach((node) => {
+                    const el = node;
+                    const isLeft = el.classList.contains('is-left');
+                    gsap.set(el, {
+                        x: reduceMemberMotion ? 0 : (isLeft ? 48 : -48) * getUiScale(),
+                        clipPath: reduceMemberMotion ? 'inset(0% 0% 0% 0%)' : isLeft ? 'inset(0% 0% 0% 100%)' : 'inset(0% 100% 0% 0%)',
+                        opacity: 0
+                    });
+                });
+            };
+            const resetToLeadForTitleZone = () => {
+                clusterAnimTl?.kill();
+                clusterAnimTl = null;
+                activeClusterIdx = 0;
+                bab5BranchSlots.forEach(hideBranchImmediate);
+                if (bab5BranchDotEl)
+                    gsap.set(bab5BranchDotEl, { attr: { r: 0 } });
+                if (bab5LeadCurtainWrapEl)
+                    gsap.set(bab5LeadCurtainWrapEl, { opacity: 1 });
+                if (bab5LeadCurtainRectEl)
+                    gsap.set(bab5LeadCurtainRectEl, { attr: { x: 490, width: 540 } });
+            };
+            const animateBranchSlotDiscrete = (tl, slot, atTime, mode) => {
+                const names = Array.from(slot.querySelectorAll('.member-name'));
+                if (mode === 'enter') {
+                    tl.set(slot, { opacity: 1 }, atTime);
+                    names.forEach((nameEl) => {
+                        const isLeft = nameEl.classList.contains('is-left');
+                        const isRow2 = nameEl.classList.contains('is-row2');
+                        const startX = (isLeft ? 48 : -48) * getUiScale();
+                        const startClip = isLeft ? 'inset(0% 0% 0% 100%)' : 'inset(0% 100% 0% 0%)';
+                        if (reduceMemberMotion) {
+                            tl.fromTo(nameEl, { x: 0, clipPath: 'inset(0% 0% 0% 0%)', opacity: 0 }, { opacity: 1, duration: 0.14 }, atTime);
+                        }
+                        else {
+                            tl.fromTo(nameEl, { x: startX, clipPath: startClip, opacity: 0.2 }, { x: 0, clipPath: 'inset(0% 0% 0% 0%)', opacity: 1, duration: 0.28, ease: 'power3.out' }, atTime + (isRow2 ? 0.055 : 0));
+                        }
+                    });
+                }
+                else {
+                    names.forEach((nameEl) => {
+                        const isLeft = nameEl.classList.contains('is-left');
+                        const isRow2 = nameEl.classList.contains('is-row2');
+                        const endX = (isLeft ? 44 : -44) * getUiScale();
+                        const endClip = isLeft ? 'inset(0% 0% 0% 100%)' : 'inset(0% 100% 0% 0%)';
+                        if (reduceMemberMotion) {
+                            tl.to(nameEl, { opacity: 0, duration: 0.12 }, atTime);
+                        }
+                        else {
+                            tl.to(nameEl, { x: endX, clipPath: endClip, opacity: 0, duration: 0.18, ease: 'power2.in' }, atTime + (isRow2 ? 0.025 : 0));
+                        }
+                    });
+                    tl.set(slot, { opacity: 0 }, atTime + (reduceMemberMotion ? 0.13 : 0.21));
+                }
+            };
+            const transitionToCluster = (nextIdx) => {
+                if (nextIdx === activeClusterIdx)
+                    return;
+                const prevIdx = activeClusterIdx;
+                activeClusterIdx = nextIdx;
+                clusterAnimTl?.kill();
+                // Amankan slot lain yang tidak terlibat agar langsung bersih bila user drag cepat melewati >1 cluster
+                bab5BranchSlots.forEach((slot, k) => {
+                    if (k + 1 !== prevIdx && k + 1 !== nextIdx)
+                        hideBranchImmediate(slot);
+                });
+                if (prevIdx !== 0 && nextIdx !== 0 && bab5LeadCurtainWrapEl) {
+                    gsap.set(bab5LeadCurtainWrapEl, { opacity: 0 });
+                }
+                const tl = gsap.timeline({
+                    onComplete: () => {
+                        if (clusterAnimTl === tl)
+                            clusterAnimTl = null;
+                    }
+                });
+                clusterAnimTl = tl;
+                // 1. Tutup cluster sebelumnya ke sumbu pusat
+                if (prevIdx === 0) {
+                    if (bab5LeadCurtainRectEl && !reduceMemberMotion) {
+                        tl.to(bab5LeadCurtainRectEl, { attr: { x: 760, width: 0 }, duration: 0.17, ease: 'power2.in' }, 0);
+                    }
+                    if (bab5LeadCurtainWrapEl) {
+                        tl.set(bab5LeadCurtainWrapEl, { opacity: 0 }, reduceMemberMotion ? 0.12 : 0.17);
+                    }
+                }
+                else if (bab5BranchSlots[prevIdx - 1]) {
+                    animateBranchSlotDiscrete(tl, bab5BranchSlots[prevIdx - 1], 0, 'exit');
+                }
+                // 2. Sesuaikan garis hijau + titik tengah sesuai target (Lead 1 nama vs Cabang 4-4)
+                const isLeadTarget = nextIdx === 0;
+                if (bab5MaskTopGapEl && bab5MaskMidGapEl && bab5MaskBotGapEl) {
+                    tl.to(bab5MaskTopGapEl, { attr: { y: 233, height: isLeadTarget ? 9 : 0 }, duration: 0.16, ease: 'power2.inOut' }, 0.04)
+                        .to(bab5MaskBotGapEl, { attr: { y: 308, height: isLeadTarget ? 9 : 0 }, duration: 0.16, ease: 'power2.inOut' }, 0.04)
+                        .to(bab5MaskMidGapEl, { attr: { y: isLeadTarget ? 248 : 266, height: isLeadTarget ? 54 : 18 }, duration: 0.18, ease: 'power2.inOut' }, 0.04);
+                }
+                if (bab5BranchDotEl) {
+                    tl.to(bab5BranchDotEl, { attr: { r: isLeadTarget ? 0 : 3.2 }, duration: 0.16, ease: 'power2.out' }, 0.08);
+                }
+                // 3. Buka tuntas 100% cluster baru setelah cluster lama bersih menutup (0 overlap)
+                const tOpen = reduceMemberMotion ? 0.13 : 0.21;
+                if (nextIdx === 0) {
+                    if (bab5LeadCurtainWrapEl)
+                        tl.set(bab5LeadCurtainWrapEl, { opacity: 1 }, tOpen);
+                    if (bab5LeadCurtainRectEl && !reduceMemberMotion) {
+                        tl.fromTo(bab5LeadCurtainRectEl, { attr: { x: 760, width: 0 } }, { attr: { x: 490, width: 540 }, duration: 0.24, ease: 'power3.out' }, tOpen);
+                    }
+                }
+                else if (bab5BranchSlots[nextIdx - 1]) {
+                    animateBranchSlotDiscrete(tl, bab5BranchSlots[nextIdx - 1], tOpen, 'enter');
+                }
+            };
+            // Spacer timeline sesudah t = 1.07 agar durasi pin mantap & pemicu diskrit bekerja di onUpdate
             const bab5MainTl = gsap.timeline({
                 scrollTrigger: {
                     trigger: bab5StageEl,
                     start: 'top top',
-                    end: () => '+=' + Math.round(3.1 * REF_STAGE_H * getUiScale()),
+                    end: () => '+=' + Math.round(2.85 * REF_STAGE_H * getUiScale()),
                     scrub: true,
                     pin: true,
                     anticipatePin: 1,
-                    invalidateOnRefresh: true
+                    invalidateOnRefresh: true,
+                    onUpdate: (self) => {
+                        const p = self.progress;
+                        if (p < ZONE_B_START) {
+                            if (clusterAnimTl || activeClusterIdx !== 0)
+                                resetToLeadForTitleZone();
+                            return;
+                        }
+                        if (!bab5BranchSlots.length)
+                            return;
+                        const want = p < 0.45 ? 0 : p < 0.62 ? 1 : p < 0.79 ? 2 : 3;
+                        if (want !== activeClusterIdx)
+                            transitionToCluster(want);
+                    }
                 }
             });
             // Jeda awal super singkat supaya huruf solid terlihat utuh lalu langsung merespons scroll
@@ -1926,68 +2065,8 @@ onMounted(() => {
                     .fromTo(bab5MaskTopGapEl, { attr: { y: 233, height: 0 } }, { attr: { y: 233, height: 9 }, duration: 0.20, ease: 'power2.out', immediateRender: false }, tMaskLead)
                     .fromTo(bab5MaskBotGapEl, { attr: { y: 308, height: 0 } }, { attr: { y: 308, height: 9 }, duration: 0.20, ease: 'power2.out', immediateRender: false }, tMaskLead);
             }
-            let cursor = 1.28;
-            // Helper transisi cabang dari sumbu hijau pusat (tanpa blur & tanpa tumpang tindih antar kelompok)
-            const animateBranchSlot = (slot, atTime, mode) => {
-                const names = Array.from(slot.querySelectorAll('.member-name'));
-                if (mode === 'enter') {
-                    bab5MainTl.fromTo(slot, { opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, atTime);
-                    names.forEach((nameEl) => {
-                        const isLeft = nameEl.classList.contains('is-left');
-                        const isRow2 = nameEl.classList.contains('is-row2');
-                        const startX = (isLeft ? 48 : -48) * getUiScale();
-                        const startClip = isLeft ? 'inset(0% 0% 0% 100%)' : 'inset(0% 100% 0% 0%)';
-                        const delay = reduceMemberMotion ? 0 : (isRow2 ? 0.045 : 0);
-                        if (reduceMemberMotion) {
-                            bab5MainTl.fromTo(nameEl, { opacity: 0 }, { opacity: 1, duration: 0.14, immediateRender: false }, atTime);
-                        }
-                        else {
-                            bab5MainTl.fromTo(nameEl, { x: startX, clipPath: startClip, opacity: 0.15 }, { x: 0, clipPath: 'inset(0% 0% 0% 0%)', opacity: 1, duration: 0.24, ease: 'power3.out', immediateRender: false }, atTime + delay);
-                        }
-                    });
-                }
-                else {
-                    names.forEach((nameEl) => {
-                        const isLeft = nameEl.classList.contains('is-left');
-                        const isRow2 = nameEl.classList.contains('is-row2');
-                        const endX = (isLeft ? 44 : -44) * getUiScale();
-                        const endClip = isLeft ? 'inset(0% 0% 0% 100%)' : 'inset(0% 100% 0% 0%)';
-                        const delay = reduceMemberMotion ? 0 : (isRow2 ? 0.025 : 0);
-                        if (reduceMemberMotion) {
-                            bab5MainTl.fromTo(nameEl, { opacity: 1 }, { opacity: 0, duration: 0.14, immediateRender: false }, atTime);
-                        }
-                        else {
-                            bab5MainTl.fromTo(nameEl, { x: 0, clipPath: 'inset(0% 0% 0% 0%)', opacity: 1 }, { x: endX, clipPath: endClip, opacity: 0, duration: 0.18, ease: 'power2.in', immediateRender: false }, atTime + delay);
-                        }
-                    });
-                    bab5MainTl.fromTo(slot, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, atTime + 0.21);
-                }
-            };
-            if (bab5LeadLoremGroupEl && bab5BranchSlots.length > 0) {
-                // Lorem Ipsum #1 tersapu bersih menutup ke garis tengah hijau (0 blur, tanpa huruf saling bertumbuk)
-                if (bab5LeadCurtainRectEl && !reduceMemberMotion) {
-                    bab5MainTl.fromTo(bab5LeadCurtainRectEl, { attr: { x: 490, width: 540 } }, { attr: { x: 760, width: 0 }, duration: 0.18, ease: 'power2.in', immediateRender: false }, cursor);
-                }
-                bab5MainTl.fromTo(bab5LeadLoremGroupEl, { opacity: 1 }, { opacity: 0, duration: reduceMemberMotion ? 0.14 : 0.001, immediateRender: false }, reduceMemberMotion ? cursor : cursor + 0.18);
-                if (bab5MaskMidGapEl && bab5MaskTopGapEl && bab5MaskBotGapEl) {
-                    bab5MainTl
-                        .fromTo(bab5MaskTopGapEl, { attr: { y: 233, height: 9 } }, { attr: { y: 233, height: 0 }, duration: 0.16, ease: 'power2.inOut', immediateRender: false }, cursor + 0.04)
-                        .fromTo(bab5MaskBotGapEl, { attr: { y: 308, height: 9 } }, { attr: { y: 308, height: 0 }, duration: 0.16, ease: 'power2.inOut', immediateRender: false }, cursor + 0.04)
-                        .fromTo(bab5MaskMidGapEl, { attr: { y: 248, height: 54 } }, { attr: { y: 266, height: 18 }, duration: 0.18, ease: 'power2.inOut', immediateRender: false }, cursor + 0.04);
-                }
-                if (bab5BranchDotEl) {
-                    bab5MainTl.fromTo(bab5BranchDotEl, { attr: { r: 0 } }, { attr: { r: 3.2 }, duration: 0.16, ease: 'power2.out', immediateRender: false }, cursor + 0.10);
-                }
-                // Cabang 4-4 pertama mekar keluar dari sumbu hijau tepat setelah nama ke-1 bersih tertutup
-                animateBranchSlot(bab5BranchSlots[0], cursor + 0.20, 'enter');
-                cursor += 0.20 + 0.285 + 0.22;
-                for (let s = 1; s < bab5BranchSlots.length; s++) {
-                    animateBranchSlot(bab5BranchSlots[s - 1], cursor, 'exit');
-                    animateBranchSlot(bab5BranchSlots[s], cursor + 0.22, 'enter');
-                    cursor += 0.22 + 0.285 + 0.22;
-                }
-                bab5MainTl.to({}, { duration: 0.18 }, cursor);
-            }
+            // Ruang scroll akhir pin setelah t=1.07 untuk pemicu diskrit cluster 0 -> 1 -> 2 -> 3 di onUpdate
+            bab5MainTl.to({}, { duration: 1.56 }, 1.07);
         }
     });
     hoverCleanups.push(() => {
@@ -3485,8 +3564,12 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     opacity: "0",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
-    id: "bab5LeadLoremGroup",
+    id: "bab5LeadCurtainWrap",
     'clip-path': "url(#bab5LeadCurtainClip)",
+    opacity: "1",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+    id: "bab5LeadLoremGroup",
     opacity: "0",
 });
 for (const [lg] of __VLS_getVForSourceType((__VLS_ctx.memberLeadGlyphs))) {
