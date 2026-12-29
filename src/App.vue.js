@@ -12,6 +12,7 @@ import { storyClusters, buildPiguraData } from './stories/pigura';
 import { storyCaptions } from './stories/captions';
 import { bab4VideoList } from './videos/list';
 import { videoTitleLetters } from './videos/letters';
+import { memberTitleGlyphs, memberLeadName, memberBranchGroups, memberDrawPathOrigD, memberDrawPathVerticalD } from './member/data';
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin);
 const isIsland = ref(false);
 const isHidden = ref(false);
@@ -1649,9 +1650,234 @@ onMounted(() => {
                 });
             }
         }
-        // bab 5 DrawSVG garis menggambar menuju Our Member
-        gsap.fromTo('#drawPath', { drawSVG: '0%' }, { drawSVG: '100%', ease: 'none',
-            scrollTrigger: { trigger: '#bab5', start: 'top 80%', end: 'bottom 60%', scrub: 1 } });
+        // bab 5 Our Member: DrawSVG garis hijau -> isi judul kosong (sisa outline) -> outline morph ke kanan lalu turun membentuk nama, garis hijau morph menjadi pembatas vertikal + titik -> 13 nama bergantian scrub
+        const bab5El = document.querySelector('#bab5');
+        const bab5StageEl = bab5El?.querySelector('.bab5-stage');
+        const bab5DrawPathEl = document.querySelector('#drawPath');
+        const bab5DrawMorphEl = document.querySelector('#drawPathMorph');
+        const bab5MaskTopEl = document.querySelector('#bab5MaskTopGap');
+        const bab5MaskMidEl = document.querySelector('#bab5MaskMidGap');
+        const bab5MaskBotEl = document.querySelector('#bab5MaskBotGap');
+        const bab5BranchDotEl = document.querySelector('#bab5BranchDot');
+        const bab5TitleSvgEl = document.querySelector('.bab5-title-svg');
+        const bab5WrapEls = bab5El ? Array.from(bab5El.querySelectorAll('.bab5-letter-wrap')) : [];
+        const bab5LetterEls = bab5El ? Array.from(bab5El.querySelectorAll('.bab5-title-letter')) : [];
+        const bab5BranchSlots = bab5El ? Array.from(bab5El.querySelectorAll('.bab5-branch-slot')) : [];
+        if (bab5El && bab5DrawPathEl) {
+            const bab5Style = window.getComputedStyle(bab5El);
+            const drawPathStyle = window.getComputedStyle(bab5DrawPathEl);
+            bab5El.style.setProperty('--member-cream', bab5Style.color);
+            bab5El.style.setProperty('--member-green', drawPathStyle.stroke);
+        }
+        if (bab5El && bab5StageEl && bab5DrawPathEl && bab5DrawMorphEl) {
+            const reduceMemberMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const drawMorphPair = MorphSVGPlugin.normalizeStrings(memberDrawPathOrigD, memberDrawPathVerticalD, { shapeIndex: 0 });
+            const letterPairs = memberTitleGlyphs.map((g) => MorphSVGPlugin.normalizeStrings(g.localD, g.targetLocalD, {}));
+            gsap.set(bab5DrawPathEl, { drawSVG: '0%', opacity: 1 });
+            gsap.set(bab5DrawMorphEl, { attr: { d: memberDrawPathOrigD }, opacity: 0, strokeWidth: 5 });
+            if (bab5MaskTopEl)
+                gsap.set(bab5MaskTopEl, { attr: { y: 230, height: 0 } });
+            if (bab5MaskMidEl)
+                gsap.set(bab5MaskMidEl, { attr: { y: 275, height: 0 } });
+            if (bab5MaskBotEl)
+                gsap.set(bab5MaskBotEl, { attr: { y: 318, height: 0 } });
+            if (bab5BranchDotEl)
+                gsap.set(bab5BranchDotEl, { attr: { r: 0 }, opacity: 0 });
+            if (bab5TitleSvgEl)
+                gsap.set(bab5TitleSvgEl, { y: 0, opacity: 1, filter: 'blur(0px)', force3D: true });
+            bab5WrapEls.forEach((wrap, i) => {
+                const g = memberTitleGlyphs[i];
+                if (g)
+                    gsap.set(wrap, { x: g.srcCx, y: g.srcCy });
+            });
+            bab5LetterEls.forEach((el, i) => {
+                const g = memberTitleGlyphs[i];
+                if (g) {
+                    gsap.set(el, {
+                        attr: { d: g.localD },
+                        fillOpacity: g.isPrimary ? 1 : 0,
+                        strokeWidth: g.isPrimary ? 0 : 2.1,
+                        opacity: g.isPrimary ? 1 : 0
+                    });
+                }
+            });
+            bab5BranchSlots.forEach((slot) => {
+                gsap.set(slot, {
+                    y: () => (reduceMemberMotion ? 0 : 88 * getUiScale()),
+                    opacity: 0,
+                    filter: reduceMemberMotion ? 'blur(0px)' : 'blur(12px)',
+                    force3D: true
+                });
+            });
+            // 1. Sebelum pin: garis hijau menggambar di belakang judul Our Member pakai DrawSVG
+            gsap.fromTo(bab5DrawPathEl, { drawSVG: '0%' }, {
+                drawSVG: '100%',
+                ease: 'none',
+                scrollTrigger: {
+                    trigger: bab5El,
+                    start: 'top 80%',
+                    end: 'top top',
+                    scrub: true
+                }
+            });
+            // 2. Ter-pin di background hitam: kosongkan isi -> outline ke kanan lalu turun membentuk font Consolas LOREM IPSUM DOLOR SIT AMET -> garis hijau morph jadi garis vertikal + titik -> 13 nama bergantian scrub
+            const bab5MainTl = gsap.timeline({
+                scrollTrigger: {
+                    trigger: bab5StageEl,
+                    start: 'top top',
+                    end: () => '+=' + Math.round(4.6 * REF_STAGE_H * getUiScale()),
+                    scrub: true,
+                    pin: true,
+                    anticipatePin: 1,
+                    invalidateOnRefresh: true
+                }
+            });
+            // Jeda singkat agar judul Our Member + garis hijau utuh terbaca di awal pin
+            bab5MainTl.to({}, { duration: 0.04 });
+            // Fase A (0.04 -> 0.18): isi huruf kosong perlahan meninggalkan outline krem bersih
+            bab5LetterEls.forEach((el, i) => {
+                const g = memberTitleGlyphs[i];
+                if (!g || !g.isPrimary)
+                    return;
+                bab5MainTl.fromTo(el, { fillOpacity: 1, strokeWidth: 0 }, {
+                    fillOpacity: 0,
+                    strokeWidth: 2.1,
+                    duration: 0.12,
+                    ease: 'power1.inOut',
+                    immediateRender: false
+                }, 0.04 + i * 0.001);
+            });
+            // Tukar atomik garis hijau ke path morph agar DrawSVG & MorphSVG bersih 100% maju/mundur
+            bab5MainTl
+                .fromTo(bab5DrawMorphEl, { opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, 0.12)
+                .fromTo(bab5DrawPathEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, 0.121);
+            // Garis hijau mengecil & morph langsung menjadi garis vertikal tipis tepat di pusat layar (x=500, y=198..352)
+            bab5MainTl.fromTo(bab5DrawMorphEl, { attr: { d: memberDrawPathOrigD }, strokeWidth: 5 }, {
+                morphSVG: { shape: memberDrawPathVerticalD, precompile: drawMorphPair },
+                strokeWidth: 1.5,
+                duration: 0.56,
+                ease: 'power2.inOut',
+                immediateRender: false
+            }, 0.13);
+            // Fase B & C (0.19 -> 0.74): outline Our Member mengalir ke kanan lalu turun membentuk outline nyata Consolas LOREM IPSUM DOLOR SIT AMET
+            bab5LetterEls.forEach((el, i) => {
+                const g = memberTitleGlyphs[i];
+                const wrap = bab5WrapEls[i];
+                if (!g || !wrap)
+                    return;
+                const tMove = 0.19 + i * 0.005;
+                if (!g.isPrimary) {
+                    bab5MainTl.fromTo(el, { opacity: 0 }, {
+                        opacity: 1,
+                        duration: 0.03,
+                        ease: 'none',
+                        immediateRender: false
+                    }, tMove - 0.005);
+                }
+                bab5MainTl
+                    .fromTo(wrap, { x: g.srcCx, y: g.srcCy }, {
+                    motionPath: {
+                        path: reduceMemberMotion
+                            ? [
+                                { x: g.srcCx, y: g.srcCy },
+                                { x: g.tgtCx, y: g.tgtCy }
+                            ]
+                            : [
+                                { x: g.srcCx, y: g.srcCy },
+                                { x: g.midX, y: g.midY },
+                                { x: g.dropX, y: g.dropY },
+                                { x: g.tgtCx, y: g.tgtCy }
+                            ],
+                        fromCurrent: false,
+                        curviness: 1.35
+                    },
+                    duration: 0.44,
+                    ease: 'power2.inOut',
+                    immediateRender: false
+                }, tMove)
+                    .fromTo(el, { attr: { d: g.localD }, strokeWidth: 2.1 }, {
+                    morphSVG: { shape: g.targetLocalD, precompile: letterPairs[i] },
+                    strokeWidth: 1.15,
+                    duration: 0.44,
+                    ease: 'power2.inOut',
+                    immediateRender: false
+                }, tMove)
+                    .fromTo(el, { fillOpacity: 0, strokeWidth: 1.15 }, {
+                    fillOpacity: 0.74,
+                    strokeWidth: 0,
+                    duration: 0.14,
+                    ease: 'power1.out',
+                    immediateRender: false
+                }, 0.75 + i * 0.004);
+            });
+            // Garis vertikal hijau membuka ruang di tengah + celah titik hijau atas & bawah serempak saat nama pertama terbentuk
+            if (bab5MaskTopEl && bab5MaskMidEl && bab5MaskBotEl) {
+                bab5MainTl
+                    .fromTo(bab5MaskMidEl, { attr: { y: 275, height: 0 } }, { attr: { y: 238, height: 74 }, duration: 0.24, ease: 'power2.out', immediateRender: false }, 0.58)
+                    .fromTo(bab5MaskTopEl, { attr: { y: 230, height: 0 } }, { attr: { y: 226, height: 7 }, duration: 0.22, ease: 'power2.out', immediateRender: false }, 0.60)
+                    .fromTo(bab5MaskBotEl, { attr: { y: 318, height: 0 } }, { attr: { y: 317, height: 7 }, duration: 0.22, ease: 'power2.out', immediateRender: false }, 0.60);
+            }
+            // Tahan fokus pada 1 nama tengah (Consolas morphed) + dekor garis vertikal & titik hijau atas-bawah
+            let cursor = 1.24;
+            // Transisi ke 3 kelompok cabang (4-4: 2 kiri rata kanan, 2 kanan rata kiri + garis vertikal & titik hijau di tengah)
+            if (bab5TitleSvgEl && bab5BranchSlots.length > 0) {
+                bab5MainTl.fromTo(bab5TitleSvgEl, { y: 0, opacity: 1, filter: 'blur(0px)' }, {
+                    y: () => (reduceMemberMotion ? 0 : -88 * getUiScale()),
+                    opacity: 0,
+                    filter: reduceMemberMotion ? 'blur(0px)' : 'blur(12px)',
+                    duration: 0.44,
+                    ease: 'power2.in',
+                    immediateRender: false
+                }, cursor);
+                // Mask garis hijau bertransisi halus dari mode 1-nama (2 titik atas/bawah) ke mode bercabang (titik hijau di tengah garis vertikal)
+                if (bab5MaskTopEl && bab5MaskMidEl && bab5MaskBotEl && bab5BranchDotEl) {
+                    bab5MainTl
+                        .fromTo(bab5MaskTopEl, { attr: { y: 226, height: 7 } }, { attr: { y: 230, height: 0 }, duration: 0.24, ease: 'power2.inOut', immediateRender: false }, cursor + 0.04)
+                        .fromTo(bab5MaskBotEl, { attr: { y: 317, height: 7 } }, { attr: { y: 318, height: 0 }, duration: 0.24, ease: 'power2.inOut', immediateRender: false }, cursor + 0.04)
+                        .fromTo(bab5MaskMidEl, { attr: { y: 238, height: 74 } }, { attr: { y: 267, height: 16 }, duration: 0.34, ease: 'power2.inOut', immediateRender: false }, cursor + 0.04)
+                        .fromTo(bab5BranchDotEl, { attr: { r: 0 }, opacity: 0 }, { attr: { r: 2.6 }, opacity: 1, duration: 0.24, ease: 'power2.out', immediateRender: false }, cursor + 0.18);
+                }
+                bab5MainTl.fromTo(bab5BranchSlots[0], {
+                    y: () => (reduceMemberMotion ? 0 : 88 * getUiScale()),
+                    opacity: 0,
+                    filter: reduceMemberMotion ? 'blur(0px)' : 'blur(12px)'
+                }, {
+                    y: 0,
+                    opacity: 1,
+                    filter: 'blur(0px)',
+                    duration: 0.48,
+                    ease: 'power2.out',
+                    immediateRender: false
+                }, cursor + 0.14);
+                cursor += 0.14 + 0.48 + 0.36;
+                for (let s = 1; s < bab5BranchSlots.length; s++) {
+                    const prevSlot = bab5BranchSlots[s - 1];
+                    const nextSlot = bab5BranchSlots[s];
+                    bab5MainTl.fromTo(prevSlot, { y: 0, opacity: 1, filter: 'blur(0px)' }, {
+                        y: () => (reduceMemberMotion ? 0 : -88 * getUiScale()),
+                        opacity: 0,
+                        filter: reduceMemberMotion ? 'blur(0px)' : 'blur(12px)',
+                        duration: 0.44,
+                        ease: 'power2.in',
+                        immediateRender: false
+                    }, cursor);
+                    bab5MainTl.fromTo(nextSlot, {
+                        y: () => (reduceMemberMotion ? 0 : 88 * getUiScale()),
+                        opacity: 0,
+                        filter: reduceMemberMotion ? 'blur(0px)' : 'blur(12px)'
+                    }, {
+                        y: 0,
+                        opacity: 1,
+                        filter: 'blur(0px)',
+                        duration: 0.48,
+                        ease: 'power2.out',
+                        immediateRender: false
+                    }, cursor + 0.14);
+                    cursor += 0.14 + 0.48 + 0.36;
+                }
+                bab5MainTl.to({}, { duration: 0.24 }, cursor);
+            }
+        }
     });
     hoverCleanups.push(() => {
         window.removeEventListener('resize', handleWindowResize);
@@ -2995,18 +3221,140 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.section, __VLS_intrinsicElemen
     ...{ class: "bab5" },
     id: "bab5",
 });
+__VLS_asFunctionalElement(__VLS_intrinsicElements.h2, __VLS_intrinsicElements.h2)({
+    ...{ class: "sr-only" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "bab5-stage" },
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "bab5-viewport" },
+});
 __VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+    ...{ class: "bab5-line-svg" },
     viewBox: "0 0 1000 520",
+    'aria-hidden': "true",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.defs, __VLS_intrinsicElements.defs)({});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.mask, __VLS_intrinsicElements.mask)({
+    id: "bab5GreenMask",
+    maskUnits: "userSpaceOnUse",
+    maskContentUnits: "userSpaceOnUse",
+    x: "0",
+    y: "0",
+    width: "1000",
+    height: "520",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.rect)({
+    x: "0",
+    y: "0",
+    width: "1000",
+    height: "520",
+    fill: "white",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.rect)({
+    id: "bab5MaskTopGap",
+    x: "488",
+    y: "230",
+    width: "24",
+    height: "0",
+    fill: "black",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.rect)({
+    id: "bab5MaskMidGap",
+    x: "488",
+    y: "275",
+    width: "24",
+    height: "0",
+    fill: "black",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.rect)({
+    id: "bab5MaskBotGap",
+    x: "488",
+    y: "318",
+    width: "24",
+    height: "0",
+    fill: "black",
 });
 __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
     id: "drawPath",
-    d: "M120,60 C60,300 420,420 560,240 C680,90 420,60 520,300 C600,480 900,420 940,140",
+    d: (__VLS_ctx.memberDrawPathOrigD),
     fill: "none",
     stroke: "#35d461",
     'stroke-width': "5",
     'stroke-linecap': "round",
 });
-__VLS_asFunctionalElement(__VLS_intrinsicElements.h2, __VLS_intrinsicElements.h2)({});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+    id: "drawPathMorph",
+    d: (__VLS_ctx.memberDrawPathOrigD),
+    fill: "none",
+    stroke: "#35d461",
+    'stroke-width': "5",
+    'stroke-linecap': "round",
+    mask: "url(#bab5GreenMask)",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.circle)({
+    id: "bab5BranchDot",
+    ...{ class: "bab5-branch-center-dot" },
+    cx: "500",
+    cy: "275",
+    r: "0",
+    fill: "currentColor",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.svg, __VLS_intrinsicElements.svg)({
+    ...{ class: "bab5-title-svg" },
+    viewBox: "0 0 1520 731",
+    'aria-hidden': "true",
+});
+for (const [glyph] of __VLS_getVForSourceType((__VLS_ctx.memberTitleGlyphs))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.g, __VLS_intrinsicElements.g)({
+        key: (glyph.id),
+        ...{ class: "bab5-letter-wrap" },
+        transform: (`translate(${glyph.srcCx}, ${glyph.srcCy})`),
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.path)({
+        ...{ class: "bab5-title-letter" },
+        d: (glyph.localD),
+        fill: "currentColor",
+        stroke: "currentColor",
+        'stroke-width': (glyph.isPrimary ? 0 : 2.1),
+        'fill-opacity': (glyph.isPrimary ? 1 : 0),
+        opacity: (glyph.isPrimary ? 1 : 0),
+        'stroke-linecap': "round",
+        'stroke-linejoin': "round",
+        'fill-rule': "evenodd",
+    });
+}
+__VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+    ...{ class: "bab5-names-stage" },
+    'aria-label': "Daftar anggota ELCIONE",
+});
+__VLS_asFunctionalElement(__VLS_intrinsicElements.p, __VLS_intrinsicElements.p)({
+    ...{ class: "sr-only" },
+});
+(__VLS_ctx.memberLeadName);
+for (const [grp] of __VLS_getVForSourceType((__VLS_ctx.memberBranchGroups))) {
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
+        key: (grp.id),
+        ...{ class: "bab5-name-slot bab5-branch-slot" },
+    });
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.p, __VLS_intrinsicElements.p)({
+        ...{ class: "member-name is-left is-row1" },
+    });
+    (grp.left[0]);
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.p, __VLS_intrinsicElements.p)({
+        ...{ class: "member-name is-left is-row2" },
+    });
+    (grp.left[1]);
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.p, __VLS_intrinsicElements.p)({
+        ...{ class: "member-name is-right is-row1" },
+    });
+    (grp.right[0]);
+    __VLS_asFunctionalElement(__VLS_intrinsicElements.p, __VLS_intrinsicElements.p)({
+        ...{ class: "member-name is-right is-row2" },
+    });
+    (grp.right[1]);
+}
 __VLS_asFunctionalElement(__VLS_intrinsicElements.footer, __VLS_intrinsicElements.footer)({
     ...{ class: "end" },
     'aria-label': "Footer ELCIONE",
@@ -3218,6 +3566,30 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElement
 /** @type {__VLS_StyleScopedClasses['vcard-fs-btn']} */ ;
 /** @type {__VLS_StyleScopedClasses['vcard-dim']} */ ;
 /** @type {__VLS_StyleScopedClasses['bab5']} */ ;
+/** @type {__VLS_StyleScopedClasses['sr-only']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab5-stage']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab5-viewport']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab5-line-svg']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab5-branch-center-dot']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab5-title-svg']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab5-letter-wrap']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab5-title-letter']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab5-names-stage']} */ ;
+/** @type {__VLS_StyleScopedClasses['sr-only']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab5-name-slot']} */ ;
+/** @type {__VLS_StyleScopedClasses['bab5-branch-slot']} */ ;
+/** @type {__VLS_StyleScopedClasses['member-name']} */ ;
+/** @type {__VLS_StyleScopedClasses['is-left']} */ ;
+/** @type {__VLS_StyleScopedClasses['is-row1']} */ ;
+/** @type {__VLS_StyleScopedClasses['member-name']} */ ;
+/** @type {__VLS_StyleScopedClasses['is-left']} */ ;
+/** @type {__VLS_StyleScopedClasses['is-row2']} */ ;
+/** @type {__VLS_StyleScopedClasses['member-name']} */ ;
+/** @type {__VLS_StyleScopedClasses['is-right']} */ ;
+/** @type {__VLS_StyleScopedClasses['is-row1']} */ ;
+/** @type {__VLS_StyleScopedClasses['member-name']} */ ;
+/** @type {__VLS_StyleScopedClasses['is-right']} */ ;
+/** @type {__VLS_StyleScopedClasses['is-row2']} */ ;
 /** @type {__VLS_StyleScopedClasses['end']} */ ;
 /** @type {__VLS_StyleScopedClasses['footer-inner']} */ ;
 /** @type {__VLS_StyleScopedClasses['footer-top']} */ ;
@@ -3243,6 +3615,10 @@ const __VLS_self = (await import('vue')).defineComponent({
             storyFinalS: storyFinalS,
             storyCaptions: storyCaptions,
             videoTitleLetters: videoTitleLetters,
+            memberTitleGlyphs: memberTitleGlyphs,
+            memberLeadName: memberLeadName,
+            memberBranchGroups: memberBranchGroups,
+            memberDrawPathOrigD: memberDrawPathOrigD,
             isIsland: isIsland,
             isHidden: isHidden,
             isMusicOpen: isMusicOpen,

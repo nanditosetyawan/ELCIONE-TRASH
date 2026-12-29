@@ -13,6 +13,13 @@ import { storyClusters, buildPiguraData } from './stories/pigura'
 import { storyCaptions } from './stories/captions'
 import { bab4VideoList } from './videos/list'
 import { videoTitleLetters } from './videos/letters'
+import {
+  memberTitleGlyphs,
+  memberLeadName,
+  memberBranchGroups,
+  memberDrawPathOrigD,
+  memberDrawPathVerticalD
+} from './member/data'
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin)
 
 const isIsland = ref(false)
@@ -1857,9 +1864,303 @@ if (bab4El && vcards.length > 1) {
     );
   }
 }
-// bab 5 DrawSVG garis menggambar menuju Our Member
-gsap.fromTo('#drawPath',{drawSVG:'0%'},{drawSVG:'100%',ease:'none',
-  scrollTrigger:{trigger:'#bab5',start:'top 80%',end:'bottom 60%',scrub:1}});
+// bab 5 Our Member: DrawSVG garis hijau -> isi judul kosong (sisa outline) -> outline morph ke kanan lalu turun membentuk nama, garis hijau morph menjadi pembatas vertikal + titik -> 13 nama bergantian scrub
+const bab5El = document.querySelector('#bab5') as HTMLElement | null;
+const bab5StageEl = bab5El?.querySelector('.bab5-stage') as HTMLElement | null;
+const bab5DrawPathEl = document.querySelector('#drawPath') as SVGPathElement | null;
+const bab5DrawMorphEl = document.querySelector('#drawPathMorph') as SVGPathElement | null;
+const bab5MaskTopEl = document.querySelector('#bab5MaskTopGap') as SVGRectElement | null;
+const bab5MaskMidEl = document.querySelector('#bab5MaskMidGap') as SVGRectElement | null;
+const bab5MaskBotEl = document.querySelector('#bab5MaskBotGap') as SVGRectElement | null;
+const bab5BranchDotEl = document.querySelector('#bab5BranchDot') as SVGCircleElement | null;
+const bab5TitleSvgEl = document.querySelector('.bab5-title-svg') as SVGSVGElement | null;
+const bab5WrapEls = bab5El ? (Array.from(bab5El.querySelectorAll('.bab5-letter-wrap')) as SVGGElement[]) : [];
+const bab5LetterEls = bab5El ? (Array.from(bab5El.querySelectorAll('.bab5-title-letter')) as SVGPathElement[]) : [];
+const bab5BranchSlots = bab5El ? (Array.from(bab5El.querySelectorAll('.bab5-branch-slot')) as HTMLElement[]) : [];
+
+if (bab5El && bab5DrawPathEl) {
+  const bab5Style = window.getComputedStyle(bab5El);
+  const drawPathStyle = window.getComputedStyle(bab5DrawPathEl);
+  bab5El.style.setProperty('--member-cream', bab5Style.color);
+  bab5El.style.setProperty('--member-green', drawPathStyle.stroke);
+}
+
+if (bab5El && bab5StageEl && bab5DrawPathEl && bab5DrawMorphEl) {
+  const reduceMemberMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const drawMorphPair = MorphSVGPlugin.normalizeStrings(memberDrawPathOrigD, memberDrawPathVerticalD, { shapeIndex: 0 });
+  const letterPairs = memberTitleGlyphs.map((g) => MorphSVGPlugin.normalizeStrings(g.localD, g.targetLocalD, {}));
+
+  gsap.set(bab5DrawPathEl, { drawSVG: '0%', opacity: 1 });
+  gsap.set(bab5DrawMorphEl, { attr: { d: memberDrawPathOrigD }, opacity: 0, strokeWidth: 5 });
+  if (bab5MaskTopEl) gsap.set(bab5MaskTopEl, { attr: { y: 230, height: 0 } });
+  if (bab5MaskMidEl) gsap.set(bab5MaskMidEl, { attr: { y: 275, height: 0 } });
+  if (bab5MaskBotEl) gsap.set(bab5MaskBotEl, { attr: { y: 318, height: 0 } });
+  if (bab5BranchDotEl) gsap.set(bab5BranchDotEl, { attr: { r: 0 }, opacity: 0 });
+  if (bab5TitleSvgEl) gsap.set(bab5TitleSvgEl, { y: 0, opacity: 1, filter: 'blur(0px)', force3D: true });
+  bab5WrapEls.forEach((wrap, i) => {
+    const g = memberTitleGlyphs[i];
+    if (g) gsap.set(wrap, { x: g.srcCx, y: g.srcCy });
+  });
+  bab5LetterEls.forEach((el, i) => {
+    const g = memberTitleGlyphs[i];
+    if (g) {
+      gsap.set(el, {
+        attr: { d: g.localD },
+        fillOpacity: g.isPrimary ? 1 : 0,
+        strokeWidth: g.isPrimary ? 0 : 2.1,
+        opacity: g.isPrimary ? 1 : 0
+      });
+    }
+  });
+  bab5BranchSlots.forEach((slot) => {
+    gsap.set(slot, {
+      y: () => (reduceMemberMotion ? 0 : 88 * getUiScale()),
+      opacity: 0,
+      filter: reduceMemberMotion ? 'blur(0px)' : 'blur(12px)',
+      force3D: true
+    });
+  });
+
+  // 1. Sebelum pin: garis hijau menggambar di belakang judul Our Member pakai DrawSVG
+  gsap.fromTo(
+    bab5DrawPathEl,
+    { drawSVG: '0%' },
+    {
+      drawSVG: '100%',
+      ease: 'none',
+      scrollTrigger: {
+        trigger: bab5El,
+        start: 'top 80%',
+        end: 'top top',
+        scrub: true
+      }
+    }
+  );
+
+  // 2. Ter-pin di background hitam: kosongkan isi -> outline ke kanan lalu turun membentuk font Consolas LOREM IPSUM DOLOR SIT AMET -> garis hijau morph jadi garis vertikal + titik -> 13 nama bergantian scrub
+  const bab5MainTl = gsap.timeline({
+    scrollTrigger: {
+      trigger: bab5StageEl,
+      start: 'top top',
+      end: () => '+=' + Math.round(4.6 * REF_STAGE_H * getUiScale()),
+      scrub: true,
+      pin: true,
+      anticipatePin: 1,
+      invalidateOnRefresh: true
+    }
+  });
+
+  // Jeda singkat agar judul Our Member + garis hijau utuh terbaca di awal pin
+  bab5MainTl.to({}, { duration: 0.04 });
+
+  // Fase A (0.04 -> 0.18): isi huruf kosong perlahan meninggalkan outline krem bersih
+  bab5LetterEls.forEach((el, i) => {
+    const g = memberTitleGlyphs[i];
+    if (!g || !g.isPrimary) return;
+    bab5MainTl.fromTo(
+      el,
+      { fillOpacity: 1, strokeWidth: 0 },
+      {
+        fillOpacity: 0,
+        strokeWidth: 2.1,
+        duration: 0.12,
+        ease: 'power1.inOut',
+        immediateRender: false
+      },
+      0.04 + i * 0.001
+    );
+  });
+
+  // Tukar atomik garis hijau ke path morph agar DrawSVG & MorphSVG bersih 100% maju/mundur
+  bab5MainTl
+    .fromTo(bab5DrawMorphEl, { opacity: 0 }, { opacity: 1, duration: 0.001, immediateRender: false }, 0.12)
+    .fromTo(bab5DrawPathEl, { opacity: 1 }, { opacity: 0, duration: 0.001, immediateRender: false }, 0.121);
+
+  // Garis hijau mengecil & morph langsung menjadi garis vertikal tipis tepat di pusat layar (x=500, y=198..352)
+  bab5MainTl.fromTo(
+    bab5DrawMorphEl,
+    { attr: { d: memberDrawPathOrigD }, strokeWidth: 5 },
+    {
+      morphSVG: { shape: memberDrawPathVerticalD, precompile: drawMorphPair },
+      strokeWidth: 1.5,
+      duration: 0.56,
+      ease: 'power2.inOut',
+      immediateRender: false
+    },
+    0.13
+  );
+
+  // Fase B & C (0.19 -> 0.74): outline Our Member mengalir ke kanan lalu turun membentuk outline nyata Consolas LOREM IPSUM DOLOR SIT AMET
+  bab5LetterEls.forEach((el, i) => {
+    const g = memberTitleGlyphs[i];
+    const wrap = bab5WrapEls[i];
+    if (!g || !wrap) return;
+    const tMove = 0.19 + i * 0.005;
+
+    if (!g.isPrimary) {
+      bab5MainTl.fromTo(
+        el,
+        { opacity: 0 },
+        {
+          opacity: 1,
+          duration: 0.03,
+          ease: 'none',
+          immediateRender: false
+        },
+        tMove - 0.005
+      );
+    }
+
+    bab5MainTl
+      .fromTo(
+        wrap,
+        { x: g.srcCx, y: g.srcCy },
+        {
+          motionPath: {
+            path: reduceMemberMotion
+              ? [
+                  { x: g.srcCx, y: g.srcCy },
+                  { x: g.tgtCx, y: g.tgtCy }
+                ]
+              : [
+                  { x: g.srcCx, y: g.srcCy },
+                  { x: g.midX, y: g.midY },
+                  { x: g.dropX, y: g.dropY },
+                  { x: g.tgtCx, y: g.tgtCy }
+                ],
+            fromCurrent: false,
+            curviness: 1.35
+          },
+          duration: 0.44,
+          ease: 'power2.inOut',
+          immediateRender: false
+        },
+        tMove
+      )
+      .fromTo(
+        el,
+        { attr: { d: g.localD }, strokeWidth: 2.1 },
+        {
+          morphSVG: { shape: g.targetLocalD, precompile: letterPairs[i] },
+          strokeWidth: 1.15,
+          duration: 0.44,
+          ease: 'power2.inOut',
+          immediateRender: false
+        },
+        tMove
+      )
+      .fromTo(
+        el,
+        { fillOpacity: 0, strokeWidth: 1.15 },
+        {
+          fillOpacity: 0.74,
+          strokeWidth: 0,
+          duration: 0.14,
+          ease: 'power1.out',
+          immediateRender: false
+        },
+        0.75 + i * 0.004
+      );
+  });
+
+  // Garis vertikal hijau membuka ruang di tengah + celah titik hijau atas & bawah serempak saat nama pertama terbentuk
+  if (bab5MaskTopEl && bab5MaskMidEl && bab5MaskBotEl) {
+    bab5MainTl
+      .fromTo(bab5MaskMidEl, { attr: { y: 275, height: 0 } }, { attr: { y: 238, height: 74 }, duration: 0.24, ease: 'power2.out', immediateRender: false }, 0.58)
+      .fromTo(bab5MaskTopEl, { attr: { y: 230, height: 0 } }, { attr: { y: 226, height: 7 }, duration: 0.22, ease: 'power2.out', immediateRender: false }, 0.60)
+      .fromTo(bab5MaskBotEl, { attr: { y: 318, height: 0 } }, { attr: { y: 317, height: 7 }, duration: 0.22, ease: 'power2.out', immediateRender: false }, 0.60);
+  }
+
+  // Tahan fokus pada 1 nama tengah (Consolas morphed) + dekor garis vertikal & titik hijau atas-bawah
+  let cursor = 1.24;
+
+  // Transisi ke 3 kelompok cabang (4-4: 2 kiri rata kanan, 2 kanan rata kiri + garis vertikal & titik hijau di tengah)
+  if (bab5TitleSvgEl && bab5BranchSlots.length > 0) {
+    bab5MainTl.fromTo(
+      bab5TitleSvgEl,
+      { y: 0, opacity: 1, filter: 'blur(0px)' },
+      {
+        y: () => (reduceMemberMotion ? 0 : -88 * getUiScale()),
+        opacity: 0,
+        filter: reduceMemberMotion ? 'blur(0px)' : 'blur(12px)',
+        duration: 0.44,
+        ease: 'power2.in',
+        immediateRender: false
+      },
+      cursor
+    );
+
+    // Mask garis hijau bertransisi halus dari mode 1-nama (2 titik atas/bawah) ke mode bercabang (titik hijau di tengah garis vertikal)
+    if (bab5MaskTopEl && bab5MaskMidEl && bab5MaskBotEl && bab5BranchDotEl) {
+      bab5MainTl
+        .fromTo(bab5MaskTopEl, { attr: { y: 226, height: 7 } }, { attr: { y: 230, height: 0 }, duration: 0.24, ease: 'power2.inOut', immediateRender: false }, cursor + 0.04)
+        .fromTo(bab5MaskBotEl, { attr: { y: 317, height: 7 } }, { attr: { y: 318, height: 0 }, duration: 0.24, ease: 'power2.inOut', immediateRender: false }, cursor + 0.04)
+        .fromTo(bab5MaskMidEl, { attr: { y: 238, height: 74 } }, { attr: { y: 267, height: 16 }, duration: 0.34, ease: 'power2.inOut', immediateRender: false }, cursor + 0.04)
+        .fromTo(bab5BranchDotEl, { attr: { r: 0 }, opacity: 0 }, { attr: { r: 2.6 }, opacity: 1, duration: 0.24, ease: 'power2.out', immediateRender: false }, cursor + 0.18);
+    }
+
+    bab5MainTl.fromTo(
+      bab5BranchSlots[0],
+      {
+        y: () => (reduceMemberMotion ? 0 : 88 * getUiScale()),
+        opacity: 0,
+        filter: reduceMemberMotion ? 'blur(0px)' : 'blur(12px)'
+      },
+      {
+        y: 0,
+        opacity: 1,
+        filter: 'blur(0px)',
+        duration: 0.48,
+        ease: 'power2.out',
+        immediateRender: false
+      },
+      cursor + 0.14
+    );
+
+    cursor += 0.14 + 0.48 + 0.36;
+
+    for (let s = 1; s < bab5BranchSlots.length; s++) {
+      const prevSlot = bab5BranchSlots[s - 1];
+      const nextSlot = bab5BranchSlots[s];
+
+      bab5MainTl.fromTo(
+        prevSlot,
+        { y: 0, opacity: 1, filter: 'blur(0px)' },
+        {
+          y: () => (reduceMemberMotion ? 0 : -88 * getUiScale()),
+          opacity: 0,
+          filter: reduceMemberMotion ? 'blur(0px)' : 'blur(12px)',
+          duration: 0.44,
+          ease: 'power2.in',
+          immediateRender: false
+        },
+        cursor
+      );
+
+      bab5MainTl.fromTo(
+        nextSlot,
+        {
+          y: () => (reduceMemberMotion ? 0 : 88 * getUiScale()),
+          opacity: 0,
+          filter: reduceMemberMotion ? 'blur(0px)' : 'blur(12px)'
+        },
+        {
+          y: 0,
+          opacity: 1,
+          filter: 'blur(0px)',
+          duration: 0.48,
+          ease: 'power2.out',
+          immediateRender: false
+        },
+        cursor + 0.14
+      );
+
+      cursor += 0.14 + 0.48 + 0.36;
+    }
+
+    bab5MainTl.to({}, { duration: 0.24 }, cursor);
+  }
+}
 
 })
   hoverCleanups.push(() => {
@@ -2501,8 +2802,61 @@ onUnmounted(() => {
   </div>
 </section>
 <section class="bab5" id="bab5">
-<svg viewBox="0 0 1000 520"><path id="drawPath" d="M120,60 C60,300 420,420 560,240 C680,90 420,60 520,300 C600,480 900,420 940,140" fill="none" stroke="#35d461" stroke-width="5" stroke-linecap="round"/></svg>
-<h2>Our Member</h2>
+  <h2 class="sr-only">Our Member</h2>
+  <div class="bab5-stage">
+    <div class="bab5-viewport">
+      <svg class="bab5-line-svg" viewBox="0 0 1000 520" aria-hidden="true">
+        <defs>
+          <mask id="bab5GreenMask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="1000" height="520">
+            <rect x="0" y="0" width="1000" height="520" fill="white"/>
+            <rect id="bab5MaskTopGap" x="488" y="230" width="24" height="0" fill="black"/>
+            <rect id="bab5MaskMidGap" x="488" y="275" width="24" height="0" fill="black"/>
+            <rect id="bab5MaskBotGap" x="488" y="318" width="24" height="0" fill="black"/>
+          </mask>
+        </defs>
+        <path id="drawPath" :d="memberDrawPathOrigD" fill="none" stroke="#35d461" stroke-width="5" stroke-linecap="round"/>
+        <path id="drawPathMorph" :d="memberDrawPathOrigD" fill="none" stroke="#35d461" stroke-width="5" stroke-linecap="round" mask="url(#bab5GreenMask)"/>
+        <circle id="bab5BranchDot" class="bab5-branch-center-dot" cx="500" cy="275" r="0" fill="currentColor"/>
+      </svg>
+
+      <svg class="bab5-title-svg" viewBox="0 0 1520 731" aria-hidden="true">
+        <g
+          v-for="glyph in memberTitleGlyphs"
+          :key="glyph.id"
+          class="bab5-letter-wrap"
+          :transform="`translate(${glyph.srcCx}, ${glyph.srcCy})`"
+        >
+          <path
+            class="bab5-title-letter"
+            :d="glyph.localD"
+            fill="currentColor"
+            stroke="currentColor"
+            :stroke-width="glyph.isPrimary ? 0 : 2.1"
+            :fill-opacity="glyph.isPrimary ? 1 : 0"
+            :opacity="glyph.isPrimary ? 1 : 0"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill-rule="evenodd"
+          />
+        </g>
+      </svg>
+
+      <div class="bab5-names-stage" aria-label="Daftar anggota ELCIONE">
+        <p class="sr-only">{{ memberLeadName }}</p>
+
+        <div
+          v-for="grp in memberBranchGroups"
+          :key="grp.id"
+          class="bab5-name-slot bab5-branch-slot"
+        >
+          <p class="member-name is-left is-row1">{{ grp.left[0] }}</p>
+          <p class="member-name is-left is-row2">{{ grp.left[1] }}</p>
+          <p class="member-name is-right is-row1">{{ grp.right[0] }}</p>
+          <p class="member-name is-right is-row2">{{ grp.right[1] }}</p>
+        </div>
+      </div>
+    </div>
+  </div>
 </section>
 <footer class="end" aria-label="Footer ELCIONE">
   <div class="footer-inner">
@@ -2936,10 +3290,100 @@ section{position:relative;overflow:hidden}
 .story-caption{margin:0;font-family:'Bagel Fat One';font-weight:400;font-size:calc(59.9 * var(--u));line-height:1.12;letter-spacing:.015em;color:#2b2620;transform:translateY(-50%)}
 .story-caption-line{display:block;white-space:nowrap}
 .story-frame{fill:#f7f2e9;stroke:#2b2620;stroke-width:3.5;stroke-linejoin:round}
-/* bab DrawSVG */
-.bab5{height:100vh;background:transparent;color:#f5f0e6;display:flex;align-items:center;justify-content:center}
-.bab5 svg{width:calc(0.86 * var(--stage-w));height:auto}
-.bab5 h2{position:absolute;font-family:'Bagel Fat One';font-size:calc(120 * var(--u))}
+/* bab DrawSVG & Our Member */
+.bab5{
+  position:relative;
+  width:100%;
+  min-height:calc(100vh + 160 * var(--u));
+  padding-bottom:calc(160 * var(--u));
+  background:transparent;
+  color:#f5f0e6;
+}
+.bab5-stage{
+  position:relative;
+  width:100%;
+  height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+}
+.bab5-viewport{
+  position:relative;
+  width:var(--stage-w);
+  height:var(--stage-h);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.bab5-line-svg{
+  position:relative;
+  width:calc(0.86 * var(--stage-w));
+  height:auto;
+  color:var(--member-green);
+  overflow:visible;
+  z-index:1;
+}
+.bab5-title-svg{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  color:inherit;
+  overflow:visible;
+  pointer-events:none;
+  will-change:transform,opacity,filter;
+  z-index:2;
+}
+.bab5-names-stage{
+  position:absolute;
+  left:0;
+  right:0;
+  top:calc(385 * var(--u));
+  transform:translateY(-50%);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  pointer-events:none;
+  z-index:3;
+}
+.bab5-name-slot{
+  position:absolute;
+  will-change:transform,opacity,filter;
+}
+.bab5-branch-slot{
+  width:var(--stage-w);
+  padding:0 calc(56 * var(--u));
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  grid-template-rows:auto auto;
+  column-gap:calc(108 * var(--u));
+  row-gap:calc(54 * var(--u));
+  align-items:center;
+}
+.member-name{
+  margin:0;
+  font-family:'Space Mono',monospace;
+  font-weight:400;
+  font-size:max(13px,calc(26 * var(--u)));
+  line-height:1.25;
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:color-mix(in srgb,var(--member-cream) 74%,transparent);
+  white-space:nowrap;
+}
+.member-name.is-left{
+  grid-column:1;
+  justify-self:end;
+  text-align:right;
+}
+.member-name.is-right{
+  grid-column:2;
+  justify-self:start;
+  text-align:left;
+}
+.member-name.is-row1{grid-row:1}
+.member-name.is-row2{grid-row:2}
 /* Footer ELCIONE */
 .end{
   background:var(--surface-light);
