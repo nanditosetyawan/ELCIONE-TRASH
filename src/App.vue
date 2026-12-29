@@ -2040,10 +2040,11 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
   //    (a) Air isian solid huruf surut miring bergelombang kiri-atas -> kanan-bawah berurutan kiri -> kanan (sisa outline bolong)
   //    (b) Outline pecah asimetris (sisi luar patah dulu, lalu sisi dalam ikut patah)
   //    (c) Langsung luntur ke kanan menyambung huruf ke huruf (O -> u -> r -> M ...) dan terus ke bawah
-  // Transisi cluster nama (Lead #1 -> 4-4 g1/g2/g3) dipicu penuh saat melewati ambang scroll,
-  // sehingga scroll dikit pun tetap lanjut membuka teks utuh tanpa pernah berhenti terpotong di tengah.
-  const ZONE_B_START = 1.07 / 3.05; // ~0.351 -> ~400px scroll agar Our Member -> Lorem Ipsum #1 tuntas 1x swipe mousepad
+  // Ruang scroll Zone A (Our Member -> Lead #1) tetap ringan (~417px), sementara Zone B (Lead #1 -> 4-4 g1/g2/g3)
+  // diberi bantalan ~340px per tahap + anti-skip sekuensial agar scroll kuat tidak melompati cluster.
+  const ZONE_B_START = 1.07 / 4.60; // ~0.2326 -> ~417px scroll untuk Our Member -> Lorem Ipsum #1
   let activeClusterIdx = 0;
+  let desiredClusterIdx = 0;
   let clusterAnimTl: gsap.core.Timeline | null = null;
   hoverCleanups.push(() => {
     clusterAnimTl?.kill();
@@ -2067,6 +2068,7 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
     clusterAnimTl?.kill();
     clusterAnimTl = null;
     activeClusterIdx = 0;
+    desiredClusterIdx = 0;
     bab5BranchSlots.forEach(hideBranchImmediate);
     if (bab5BranchDotEl) gsap.set(bab5BranchDotEl, { attr: { r: 0 } });
     if (bab5LeadCurtainWrapEl) gsap.set(bab5LeadCurtainWrapEl, { opacity: 1 });
@@ -2113,13 +2115,19 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
     }
   };
 
+  const stepClusterQueue = () => {
+    if (clusterAnimTl || activeClusterIdx === desiredClusterIdx) return;
+    const step = desiredClusterIdx > activeClusterIdx ? 1 : -1;
+    transitionToCluster(activeClusterIdx + step);
+  };
+
   const transitionToCluster = (nextIdx: number) => {
     if (nextIdx === activeClusterIdx) return;
     const prevIdx = activeClusterIdx;
     activeClusterIdx = nextIdx;
     clusterAnimTl?.kill();
 
-    // Amankan slot lain yang tidak terlibat agar langsung bersih bila user drag cepat melewati >1 cluster
+    // Amankan slot lain yang tidak terlibat agar langsung bersih
     bab5BranchSlots.forEach((slot, k) => {
       if (k + 1 !== prevIdx && k + 1 !== nextIdx) hideBranchImmediate(slot);
     });
@@ -2129,7 +2137,10 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
 
     const tl = gsap.timeline({
       onComplete: () => {
-        if (clusterAnimTl === tl) clusterAnimTl = null;
+        if (clusterAnimTl === tl) {
+          clusterAnimTl = null;
+          stepClusterQueue();
+        }
       }
     });
     clusterAnimTl = tl;
@@ -2174,12 +2185,12 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
     }
   };
 
-  // Spacer timeline sesudah t = 1.07 dipanjangkan ke 3.05 dan total jarak pin diperingan ke 1.58x tinggi layar
+  // Total pin 2.45x tinggi layar agar Zone A tetap ringan (~417px) dan tiap cluster di Zone B punya ~340px (anti-loncat saat scroll kuat)
   const bab5MainTl = gsap.timeline({
     scrollTrigger: {
       trigger: bab5StageEl,
       start: 'top top',
-      end: () => '+=' + Math.round(1.58 * REF_STAGE_H * getUiScale()),
+      end: () => '+=' + Math.round(2.45 * REF_STAGE_H * getUiScale()),
       scrub: true,
       pin: true,
       anticipatePin: 1,
@@ -2187,12 +2198,15 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
       onUpdate: (self) => {
         const p = self.progress;
         if (p < ZONE_B_START) {
-          if (clusterAnimTl || activeClusterIdx !== 0) resetToLeadForTitleZone();
+          if (clusterAnimTl || activeClusterIdx !== 0 || desiredClusterIdx !== 0) resetToLeadForTitleZone();
           return;
         }
         if (!bab5BranchSlots.length) return;
-        const want = p < 0.42 ? 0 : p < 0.60 ? 1 : p < 0.78 ? 2 : 3;
-        if (want !== activeClusterIdx) transitionToCluster(want);
+        const t1 = desiredClusterIdx >= 1 ? 0.405 : 0.425;
+        const t2 = desiredClusterIdx >= 2 ? 0.595 : 0.615;
+        const t3 = desiredClusterIdx >= 3 ? 0.785 : 0.805;
+        desiredClusterIdx = p < t1 ? 0 : p < t2 ? 1 : p < t3 ? 2 : 3;
+        stepClusterQueue();
       }
     }
   });
@@ -2379,6 +2393,22 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
   // 4. Garis hijau sudah di tengah -> membuka celah & titik atas/bawah lebih awal agar tidak menabrak huruf LOREM IPSUM yang sedang me-morph
   const tMaskLead = 0.86;
 
+  // Parallax-out cepat untuk nama-nama & garis pemisah saat memasuki footer agar tidak tersisa di atas layar
+  const footerEl = document.querySelector('footer.end');
+  if (footerEl && !reduceMemberMotion) {
+    gsap.to(['#bab5 .bab5-names-stage', '#bab5 .bab5-line-svg'], {
+      y: () => -Math.round(0.48 * REF_STAGE_H * getUiScale()),
+      ease: 'none',
+      scrollTrigger: {
+        trigger: footerEl,
+        start: 'top bottom',
+        end: 'bottom bottom',
+        scrub: true,
+        invalidateOnRefresh: true
+      }
+    });
+  }
+
   if (bab5MaskMidGapEl && bab5MaskTopGapEl && bab5MaskBotGapEl) {
     bab5MainTl
       .fromTo(
@@ -2401,8 +2431,8 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
       );
   }
 
-  // Ruang scroll akhir pin setelah t=1.07 hingga t=3.05 untuk pemicu diskrit cluster 0 -> 1 -> 2 -> 3 di onUpdate
-  bab5MainTl.to({}, { duration: 1.98 }, 1.07);
+  // Ruang scroll akhir pin setelah t=1.07 hingga t=4.60 untuk bantalan Lead #1 + cluster 1 -> 2 -> 3
+  bab5MainTl.to({}, { duration: 3.53 }, 1.07);
 }
 
 })
