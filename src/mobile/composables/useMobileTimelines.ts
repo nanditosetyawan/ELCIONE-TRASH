@@ -330,7 +330,7 @@ export function useMobileTimelines(
           bab4RunwayEl.style.height = `calc(${Math.round(Math.max(3.6, bab4VideoList.length * 1.0) * svh)}px + var(--mob-lvh, 100lvh))`
         }
         if (bab5RunwayEl) {
-          bab5RunwayEl.style.height = `calc(${Math.round(4.4 * svh)}px + var(--mob-lvh, 100lvh))`
+          bab5RunwayEl.style.height = `calc(${Math.round(2.65 * svh)}px + var(--mob-lvh, 100lvh))`
         }
       }
       syncRunwayHeights()
@@ -2869,21 +2869,20 @@ export function useMobileTimelines(
             scrollTrigger: {
               trigger: bab5El,
               start: 'top 80%',
-              end: 'top 2%',
+              end: 'top 12%',
               scrub: true,
               invalidateOnRefresh: true
             }
           }
         )
 
-        // 1b. Sebelum sticky: huruf Our Member muncul lembut tanpa blur
+        // 1b. Sebelum sticky: huruf Our Member terpicu utuh sekali masuk tanpa menggantung setengah transisi
         if (bab5LetterGroups.length) {
           const bab5IntroTl = gsap.timeline({
             scrollTrigger: {
               trigger: bab5El,
-              start: 'top 60%',
-              end: 'top 2%',
-              scrub: true
+              start: 'top 72%',
+              toggleActions: 'play none none reverse'
             }
           })
           bab5LetterGroups.forEach((grp, i) => {
@@ -2898,31 +2897,276 @@ export function useMobileTimelines(
                 y: 0,
                 scale: 1,
                 opacity: 1,
-                duration: 0.56,
+                duration: reduceMotion ? 0.01 : 0.36,
                 ease: 'power2.out'
               },
-              i * 0.048
+              reduceMotion ? 0 : i * 0.028
             )
           })
         }
 
-        // 2. Sticky timeline deterministik penuh (total durasi 2.50 -> t=1.10/1.55/2.00/2.45 = p 0.44/0.62/0.80/0.98)
+        // 2. Zone A scrubbed (Our Member -> thread -> Lead #1), Zone B triggered per threshold (0 overlap, anti-nanggung)
+        const ZONE_B_START = 1.08 / 3.2
+        let activeClusterIdx = 0
+        let desiredClusterIdx = 0
+        let clusterAnimTl: gsap.core.Timeline | null = null
+        cleanups.push(() => {
+          clusterAnimTl?.kill()
+          clusterAnimTl = null
+        })
+
+        const hideBranchSlotImmediate = (slot: HTMLElement) => {
+          setSlotVisible(slot, false)
+          gsap.set(slot, { y: 0, opacity: 0 })
+          slot.querySelectorAll('.member-name').forEach((node) => {
+            const el = node as HTMLElement
+            const isLeft = el.classList.contains('is-left')
+            gsap.set(el, {
+              x: reduceMotion ? 0 : (isLeft ? 30 : -30) * getMu(),
+              clipPath: reduceMotion
+                ? 'inset(0% 0% 0% 0%)'
+                : isLeft
+                  ? 'inset(0% 0% 0% 100%)'
+                  : 'inset(0% 100% 0% 0%)',
+              opacity: 0
+            })
+          })
+        }
+
+        const resetToLeadForTitleZone = () => {
+          const hadClusterActivity =
+            clusterAnimTl !== null || activeClusterIdx !== 0 || desiredClusterIdx !== 0
+          clusterAnimTl?.kill()
+          clusterAnimTl = null
+          activeClusterIdx = 0
+          desiredClusterIdx = 0
+          bab5BranchSlots.forEach(hideBranchSlotImmediate)
+          setSlotVisible(bab5LeadCurtainWrapEl, true)
+          if (hadClusterActivity) {
+            if (bab5DrawPathEl) gsap.set(bab5DrawPathEl, { strokeWidth: 1.5 })
+            if (bab5BranchDotEl) gsap.set(bab5BranchDotEl, { attr: { r: 0 } })
+            if (bab5LeadCurtainWrapEl) gsap.set(bab5LeadCurtainWrapEl, { opacity: 1 })
+            if (bab5LeadCurtainRectEl) gsap.set(bab5LeadCurtainRectEl, { attr: { x: 490, width: 540 } })
+          }
+        }
+
+        const animateBranchDiscrete = (
+          tl: gsap.core.Timeline,
+          slot: HTMLElement,
+          atTime: number,
+          mode: 'enter' | 'exit'
+        ) => {
+          const names = Array.from(slot.querySelectorAll('.member-name')) as HTMLElement[]
+          if (mode === 'enter') {
+            tl.call(() => setSlotVisible(slot, true), undefined, atTime)
+            tl.set(slot, { opacity: 1 }, atTime)
+            names.forEach((nameEl) => {
+              const isLeft = nameEl.classList.contains('is-left')
+              const isRow2 = nameEl.classList.contains('is-row2')
+              const startX = (isLeft ? 30 : -30) * getMu()
+              const startClip = isLeft ? 'inset(0% 0% 0% 100%)' : 'inset(0% 100% 0% 0%)'
+              if (reduceMotion) {
+                tl.fromTo(
+                  nameEl,
+                  { x: 0, clipPath: 'inset(0% 0% 0% 0%)', opacity: 0 },
+                  { opacity: 1, duration: 0.12 },
+                  atTime
+                )
+              } else {
+                tl.fromTo(
+                  nameEl,
+                  { x: startX, clipPath: startClip, opacity: 0.15 },
+                  {
+                    x: 0,
+                    clipPath: 'inset(0% 0% 0% 0%)',
+                    opacity: 1,
+                    duration: 0.24,
+                    ease: 'power3.out'
+                  },
+                  atTime + (isRow2 ? 0.045 : 0)
+                )
+              }
+            })
+          } else {
+            names.forEach((nameEl) => {
+              const isLeft = nameEl.classList.contains('is-left')
+              const isRow2 = nameEl.classList.contains('is-row2')
+              const endX = (isLeft ? 28 : -28) * getMu()
+              const endClip = isLeft ? 'inset(0% 0% 0% 100%)' : 'inset(0% 100% 0% 0%)'
+              if (reduceMotion) {
+                tl.to(nameEl, { opacity: 0, duration: 0.1 }, atTime)
+              } else {
+                tl.to(
+                  nameEl,
+                  {
+                    x: endX,
+                    clipPath: endClip,
+                    opacity: 0,
+                    duration: 0.15,
+                    ease: 'power2.in'
+                  },
+                  atTime + (isRow2 ? 0.02 : 0)
+                )
+              }
+            })
+            const doneT = atTime + (reduceMotion ? 0.11 : 0.17)
+            tl.set(slot, { opacity: 0 }, doneT)
+            tl.call(() => setSlotVisible(slot, false), undefined, doneT)
+          }
+        }
+
+        const transitionToMobileCluster = (nextIdx: number) => {
+          if (nextIdx === activeClusterIdx) return
+          const prevIdx = activeClusterIdx
+          activeClusterIdx = nextIdx
+          clusterAnimTl?.kill()
+
+          bab5BranchSlots.forEach((slot, k) => {
+            if (k + 1 !== prevIdx && k + 1 !== nextIdx) hideBranchSlotImmediate(slot)
+          })
+          if (prevIdx !== 0 && nextIdx !== 0 && bab5LeadCurtainWrapEl) {
+            gsap.set(bab5LeadCurtainWrapEl, { opacity: 0 })
+            setSlotVisible(bab5LeadCurtainWrapEl, false)
+          }
+
+          const tl = gsap.timeline({
+            onComplete: () => {
+              if (clusterAnimTl === tl) {
+                clusterAnimTl = null
+                if (activeClusterIdx !== desiredClusterIdx) {
+                  transitionToMobileCluster(desiredClusterIdx)
+                }
+              }
+            }
+          })
+          clusterAnimTl = tl
+
+          if (prevIdx === 0) {
+            if (bab5LeadCurtainRectEl && !reduceMotion) {
+              tl.to(bab5LeadCurtainRectEl, { attr: { x: 760, width: 0 }, duration: 0.15, ease: 'power2.in' }, 0)
+            }
+            if (bab5LeadCurtainWrapEl) {
+              const tHide = reduceMotion ? 0.1 : 0.15
+              tl.set(bab5LeadCurtainWrapEl, { opacity: 0 }, tHide)
+              tl.call(() => setSlotVisible(bab5LeadCurtainWrapEl, false), undefined, tHide)
+            }
+          } else if (bab5BranchSlots[prevIdx - 1]) {
+            animateBranchDiscrete(tl, bab5BranchSlots[prevIdx - 1], 0, 'exit')
+          }
+
+          const isLeadTarget = nextIdx === 0
+          const tOpen = reduceMotion ? 0.11 : 0.18
+          if (!isLeadTarget && prevIdx > 0 && !reduceMotion) {
+            if (bab5MaskTopGapEl && bab5MaskBotGapEl) {
+              tl.set(bab5MaskTopGapEl, { attr: { y: 233, height: 0 } }, 0.02).set(
+                bab5MaskBotGapEl,
+                { attr: { y: 308, height: 0 } },
+                0.02
+              )
+            }
+            if (bab5MaskMidGapEl) {
+              tl.to(bab5MaskMidGapEl, { attr: { y: 238, height: 74 }, duration: 0.14, ease: 'sine.inOut' }, 0.02).to(
+                bab5MaskMidGapEl,
+                { attr: { y: 250, height: 50 }, duration: 0.22, ease: 'power2.out' },
+                tOpen
+              )
+            }
+            if (bab5DrawPathEl) {
+              tl.to(bab5DrawPathEl, { strokeWidth: 0.85, duration: 0.14, ease: 'sine.inOut' }, 0.02).to(
+                bab5DrawPathEl,
+                { strokeWidth: 1.5, duration: 0.22, ease: 'power2.out' },
+                tOpen
+              )
+            }
+            if (bab5BranchDotEl) {
+              tl.to(bab5BranchDotEl, { attr: { r: 2.8 }, duration: 0.14, ease: 'sine.inOut' }, 0.02).to(
+                bab5BranchDotEl,
+                { attr: { r: 4 }, duration: 0.22, ease: 'power2.out' },
+                tOpen
+              )
+            }
+          } else {
+            if (bab5MaskTopGapEl && bab5MaskMidGapEl && bab5MaskBotGapEl) {
+              tl.to(
+                bab5MaskTopGapEl,
+                { attr: { y: 233, height: isLeadTarget ? 9 : 0 }, duration: 0.14, ease: 'power2.inOut' },
+                0.03
+              )
+                .to(
+                  bab5MaskBotGapEl,
+                  { attr: { y: 308, height: isLeadTarget ? 9 : 0 }, duration: 0.14, ease: 'power2.inOut' },
+                  0.03
+                )
+                .to(
+                  bab5MaskMidGapEl,
+                  { attr: { y: isLeadTarget ? 248 : 250, height: isLeadTarget ? 54 : 50 }, duration: 0.16, ease: 'power2.inOut' },
+                  0.03
+                )
+            }
+            if (bab5DrawPathEl) {
+              tl.to(bab5DrawPathEl, { strokeWidth: 1.5, duration: 0.14, ease: 'power2.out' }, 0.03)
+            }
+            if (bab5BranchDotEl) {
+              tl.to(bab5BranchDotEl, { attr: { r: isLeadTarget ? 0 : 4 }, duration: 0.14, ease: 'power2.out' }, 0.06)
+            }
+          }
+
+          if (nextIdx === 0) {
+            if (bab5LeadCurtainWrapEl) {
+              tl.call(() => setSlotVisible(bab5LeadCurtainWrapEl, true), undefined, tOpen)
+              tl.set(bab5LeadCurtainWrapEl, { opacity: 1 }, tOpen)
+            }
+            if (bab5LeadCurtainRectEl && !reduceMotion) {
+              tl.fromTo(
+                bab5LeadCurtainRectEl,
+                { attr: { x: 760, width: 0 } },
+                { attr: { x: 490, width: 540 }, duration: 0.22, ease: 'power3.out' },
+                tOpen
+              )
+            }
+          } else if (bab5BranchSlots[nextIdx - 1]) {
+            animateBranchDiscrete(tl, bab5BranchSlots[nextIdx - 1], tOpen, 'enter')
+          }
+        }
+
+        const stepMobileClusterQueue = () => {
+          if (!clusterAnimTl && activeClusterIdx !== desiredClusterIdx) {
+            transitionToMobileCluster(desiredClusterIdx)
+          }
+        }
+
         const bab5MainTl = gsap.timeline({
           onUpdate: () => {
-            const t = bab5MainTl.time()
-            syncBab5UnifiedThread(t)
-            syncBab5ClusterVisibility(t)
+            syncBab5UnifiedThread(bab5MainTl.time())
           },
           scrollTrigger: {
             trigger: '#bab5',
             start: 'top top',
-            end: () => '+=' + Math.round(4.4 * getSvh()),
+            end: () => '+=' + Math.round(2.65 * getSvh()),
             scrub: true,
             invalidateOnRefresh: true,
-            onRefresh: () => {
-              const t = bab5MainTl.time()
-              syncBab5UnifiedThread(t)
-              syncBab5ClusterVisibility(t)
+            onRefresh: (self) => {
+              syncBab5UnifiedThread(bab5MainTl.time())
+              const p = self.progress
+              if (p < ZONE_B_START) {
+                resetToLeadForTitleZone()
+              } else {
+                const target = p < 0.44 ? 0 : p < 0.62 ? 1 : p < 0.8 ? 2 : 3
+                desiredClusterIdx = target
+                stepMobileClusterQueue()
+              }
+            },
+            onUpdate: (self) => {
+              const p = self.progress
+              if (p < ZONE_B_START) {
+                resetToLeadForTitleZone()
+                return
+              }
+              const t1 = desiredClusterIdx >= 1 ? 0.415 : 0.44
+              const t2 = desiredClusterIdx >= 2 ? 0.595 : 0.62
+              const t3 = desiredClusterIdx >= 3 ? 0.775 : 0.8
+              desiredClusterIdx = p < t1 ? 0 : p < t2 ? 1 : p < t3 ? 2 : 3
+              stepMobileClusterQueue()
             }
           }
         })
@@ -3092,228 +3336,11 @@ export function useMobileTimelines(
             )
         }
 
-        // Helper deterministik untuk scrub cluster 4-4 (g1/g2/g3) di timeline utama
-        const addSlotEnter = (slot: HTMLElement, atT: number) => {
-          const names = Array.from(slot.querySelectorAll('.member-name')) as HTMLElement[]
-          bab5MainTl.fromTo(slot, { opacity: 0 }, { opacity: 1, duration: 0.01, immediateRender: false }, atT)
-          names.forEach((nameEl) => {
-            const isLeft = nameEl.classList.contains('is-left')
-            const isRow2 = nameEl.classList.contains('is-row2')
-            const startX = (isLeft ? 30 : -30) * getMu()
-            const startClip = isLeft ? 'inset(0% 0% 0% 100%)' : 'inset(0% 100% 0% 0%)'
-            if (reduceMotion) {
-              bab5MainTl.fromTo(
-                nameEl,
-                { x: 0, clipPath: 'inset(0% 0% 0% 0%)', opacity: 0 },
-                { opacity: 1, duration: 0.12, immediateRender: false },
-                atT
-              )
-            } else {
-              bab5MainTl.fromTo(
-                nameEl,
-                { x: startX, clipPath: startClip, opacity: 0 },
-                {
-                  x: 0,
-                  clipPath: 'inset(0% 0% 0% 0%)',
-                  opacity: 1,
-                  duration: 0.15,
-                  ease: 'power2.out',
-                  immediateRender: false
-                },
-                atT + (isRow2 ? 0.025 : 0)
-              )
-            }
-          })
-        }
-
-        const addSlotExit = (slot: HTMLElement, atT: number) => {
-          const names = Array.from(slot.querySelectorAll('.member-name')) as HTMLElement[]
-          names.forEach((nameEl) => {
-            const isLeft = nameEl.classList.contains('is-left')
-            const isRow2 = nameEl.classList.contains('is-row2')
-            const endX = (isLeft ? 30 : -30) * getMu()
-            const endClip = isLeft ? 'inset(0% 0% 0% 100%)' : 'inset(0% 100% 0% 0%)'
-            if (reduceMotion) {
-              bab5MainTl.fromTo(
-                nameEl,
-                { opacity: 1 },
-                { opacity: 0, duration: 0.1, immediateRender: false },
-                atT
-              )
-            } else {
-              bab5MainTl.fromTo(
-                nameEl,
-                { x: 0, clipPath: 'inset(0% 0% 0% 0%)', opacity: 1 },
-                {
-                  x: endX,
-                  clipPath: endClip,
-                  opacity: 0,
-                  duration: 0.13,
-                  ease: 'power2.in',
-                  immediateRender: false
-                },
-                atT + (isRow2 ? 0.015 : 0)
-              )
-            }
-          })
-          bab5MainTl.fromTo(
-            slot,
-            { opacity: 1 },
-            { opacity: 0, duration: 0.01, immediateRender: false },
-            atT + 0.14
-          )
-        }
-
-        // Transisi 1 (t=1.10..1.42 / p=0.44..0.568): Lead #1 -> g1
-        if (bab5LeadCurtainRectEl && !reduceMotion) {
-          bab5MainTl.fromTo(
-            bab5LeadCurtainRectEl,
-            { attr: { x: 490, width: 540 } },
-            { attr: { x: 760, width: 0 }, duration: 0.14, ease: 'power2.in', immediateRender: false },
-            1.1
-          )
-        }
-        if (bab5LeadCurtainWrapEl) {
-          bab5MainTl.fromTo(
-            bab5LeadCurtainWrapEl,
-            { opacity: 1 },
-            { opacity: 0, duration: 0.015, immediateRender: false },
-            1.23
-          )
-        }
-        if (bab5MaskTopGapEl && bab5MaskBotGapEl && bab5MaskMidGapEl) {
-          // Rapikan gap atas/bawah dan lebarkan celah tengah batang hijau di sekitar titik pusat klaster 4-4
-          bab5MainTl
-            .fromTo(
-              bab5MaskTopGapEl,
-              { attr: { y: 233, height: 9 } },
-              { attr: { y: 233, height: 0 }, duration: 0.14, ease: 'power2.inOut', immediateRender: false },
-              1.12
-            )
-            .fromTo(
-              bab5MaskBotGapEl,
-              { attr: { y: 308, height: 9 } },
-              { attr: { y: 308, height: 0 }, duration: 0.14, ease: 'power2.inOut', immediateRender: false },
-              1.12
-            )
-            .fromTo(
-              bab5MaskMidGapEl,
-              { attr: { y: 248, height: 54 } },
-              { attr: { y: 250, height: 50 }, duration: 0.14, ease: 'power2.inOut', immediateRender: false },
-              1.12
-            )
-        }
-        if (bab5BranchDotEl) {
-          bab5MainTl.fromTo(
-            bab5BranchDotEl,
-            { attr: { r: 0 } },
-            { attr: { r: 4 }, duration: 0.12, ease: 'power2.out', immediateRender: false },
-            1.16
-          )
-        }
-        if (bab5BranchSlots[0]) {
-          addSlotEnter(bab5BranchSlots[0], 1.26)
-        }
-
-        // Transisi 2 (t=1.55..1.87 / p=0.62..0.748): g1 -> g2
-        if (bab5BranchSlots[0]) {
-          addSlotExit(bab5BranchSlots[0], 1.55)
-        }
-        if (!reduceMotion && bab5MaskMidGapEl && bab5BranchDotEl) {
-          bab5MainTl
-            .fromTo(
-              bab5MaskMidGapEl,
-              { attr: { y: 250, height: 50 } },
-              { attr: { y: 238, height: 74 }, duration: 0.13, ease: 'sine.inOut', immediateRender: false },
-              1.56
-            )
-            .fromTo(
-              bab5MaskMidGapEl,
-              { attr: { y: 238, height: 74 } },
-              { attr: { y: 250, height: 50 }, duration: 0.15, ease: 'power2.out', immediateRender: false },
-              1.71
-            )
-            .fromTo(
-              bab5DrawPathEl,
-              { strokeWidth: 1.5 },
-              { strokeWidth: 0.85, duration: 0.13, ease: 'sine.inOut', immediateRender: false },
-              1.56
-            )
-            .fromTo(
-              bab5DrawPathEl,
-              { strokeWidth: 0.85 },
-              { strokeWidth: 1.5, duration: 0.15, ease: 'power2.out', immediateRender: false },
-              1.71
-            )
-            .fromTo(
-              bab5BranchDotEl,
-              { attr: { r: 4 } },
-              { attr: { r: 2.8 }, duration: 0.13, ease: 'sine.inOut', immediateRender: false },
-              1.56
-            )
-            .fromTo(
-              bab5BranchDotEl,
-              { attr: { r: 2.8 } },
-              { attr: { r: 4 }, duration: 0.15, ease: 'power2.out', immediateRender: false },
-              1.71
-            )
-        }
-        if (bab5BranchSlots[1]) {
-          addSlotEnter(bab5BranchSlots[1], 1.71)
-        }
-
-        // Transisi 3 (t=2.00..2.32 / p=0.80..0.928): g2 -> g3
-        if (bab5BranchSlots[1]) {
-          addSlotExit(bab5BranchSlots[1], 2.0)
-        }
-        if (!reduceMotion && bab5MaskMidGapEl && bab5BranchDotEl) {
-          bab5MainTl
-            .fromTo(
-              bab5MaskMidGapEl,
-              { attr: { y: 250, height: 50 } },
-              { attr: { y: 238, height: 74 }, duration: 0.13, ease: 'sine.inOut', immediateRender: false },
-              2.01
-            )
-            .fromTo(
-              bab5MaskMidGapEl,
-              { attr: { y: 238, height: 74 } },
-              { attr: { y: 250, height: 50 }, duration: 0.15, ease: 'power2.out', immediateRender: false },
-              2.16
-            )
-            .fromTo(
-              bab5DrawPathEl,
-              { strokeWidth: 1.5 },
-              { strokeWidth: 0.85, duration: 0.13, ease: 'sine.inOut', immediateRender: false },
-              2.01
-            )
-            .fromTo(
-              bab5DrawPathEl,
-              { strokeWidth: 0.85 },
-              { strokeWidth: 1.5, duration: 0.15, ease: 'power2.out', immediateRender: false },
-              2.16
-            )
-            .fromTo(
-              bab5BranchDotEl,
-              { attr: { r: 4 } },
-              { attr: { r: 2.8 }, duration: 0.13, ease: 'sine.inOut', immediateRender: false },
-              2.01
-            )
-            .fromTo(
-              bab5BranchDotEl,
-              { attr: { r: 2.8 } },
-              { attr: { r: 4 }, duration: 0.15, ease: 'power2.out', immediateRender: false },
-              2.16
-            )
-        }
-        if (bab5BranchSlots[2]) {
-          addSlotEnter(bab5BranchSlots[2], 2.16)
-        }
-
-        // Bantalan hold akhir g3 hingga p=1.00 (total durasi tepat 2.50, g3 sudah stabil sebelum p=0.98)
-        bab5MainTl.to({}, { duration: 0.18 }, 2.32)
+        // Ruang scroll Zone B (Lead #1 -> g1 -> g2 -> g3 ditangani oleh trigger diskret threshold)
+        bab5MainTl.to({}, { duration: 2.14 }, 1.06)
 
         syncBab5UnifiedThread(0)
-        syncBab5ClusterVisibility(0)
+        resetToLeadForTitleZone()
 
         // Exit parallax terpadu #bab5 -> #thankyou
         const bab5NextEl = q<HTMLElement>('#thankyou') ?? q<HTMLElement>('footer.end')
@@ -3429,7 +3456,7 @@ export function useMobileTimelines(
         }
 
         if (thankYouExitEl && tyFooterEl && !reduceMotion) {
-          // Paralaks lambat ke atas (lag y positif) agar batas gelap->footer terasa lebih dekat saat halaman naik
+          // Fase 1: turun tipis (batas bawah aman agar celah ke footer tampak singkat), Fase 2: meluncur naik ke atas & memudar hilang sebelum footer tiba
           const thankYouExitTl = gsap.timeline({
             scrollTrigger: {
               trigger: thankYouEl,
@@ -3444,23 +3471,35 @@ export function useMobileTimelines(
               thankYouExitEl,
               { y: 0 },
               {
-                y: () => Math.round(0.28 * getLvh()),
-                duration: 1,
-                ease: 'none',
+                y: () => Math.round(0.1 * getLvh()),
+                duration: 0.34,
+                ease: 'sine.out',
                 force3D: true
               },
               0
             )
             .fromTo(
               thankYouExitEl,
+              { y: () => Math.round(0.1 * getLvh()) },
+              {
+                y: () => -Math.round(0.32 * getSvh()),
+                duration: 0.66,
+                ease: 'power1.in',
+                immediateRender: false,
+                force3D: true
+              },
+              0.34
+            )
+            .fromTo(
+              thankYouExitEl,
               { opacity: 1 },
               {
                 opacity: 0,
-                duration: 0.55,
+                duration: 0.44,
                 ease: 'power1.in',
                 immediateRender: false
               },
-              0.45
+              0.46
             )
         }
 

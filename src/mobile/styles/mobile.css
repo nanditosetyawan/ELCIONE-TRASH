@@ -246,8 +246,7 @@ body:has(.elcione-mobile) {
   display: block;
   pointer-events: none;
   opacity: 0;
-  border: 1.5px solid rgba(255, 255, 255, 0.72);
-  box-shadow: 0 6px 18px rgba(23, 20, 15, 0.30);
+  box-shadow: 0 6px 18px rgba(23, 20, 15, 0.28);
   will-change: transform, opacity;
 }
 
@@ -2102,7 +2101,7 @@ body:has(.elcione-mobile) {
 .elcione-mobile .bab5 {
   position: relative;
   width: 100%;
-  height: calc(4.4 * var(--mob-svh, 100svh) + var(--mob-lvh, 100lvh));
+  height: calc(2.65 * var(--mob-svh, 100svh) + var(--mob-lvh, 100lvh));
   min-height: var(--mob-lvh, 100lvh);
   padding-bottom: 0;
   background: transparent;

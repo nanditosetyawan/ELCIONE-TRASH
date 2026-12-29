@@ -13,6 +13,7 @@ import {
   musicNotePath,
   pausePath,
   playPath,
+  repeatPath,
   searchPath,
   shufflePath,
   skipBackPath,
@@ -141,13 +142,13 @@ const setNavIdleLayout = () => {
 
   if (props.isScrolled) {
     applyNavCollapseFrame(1, W)
-    gsap.set(trig, { color: '#1b1712' })
+    gsap.set(trig, { color: '#ffffff' })
     gsap.set(bg, {
       opacity: showDisc.value ? 0 : 1,
-      backgroundColor: 'rgba(255, 252, 246, 0.56)',
-      borderColor: 'rgba(255, 255, 255, 0.58)',
+      backgroundColor: 'rgba(24, 21, 17, 0.56)',
+      borderColor: 'rgba(255, 255, 255, 0.28)',
       boxShadow:
-        '0 8px 24px rgba(23, 20, 15, 0.18), 0 0 0 1px rgba(43, 38, 32, 0.10), inset 0 1.5px 1px rgba(255, 255, 255, 0.72), inset 0 -1px 1px rgba(43, 38, 32, 0.08)'
+        '0 8px 26px rgba(0, 0, 0, 0.26), inset 0 1px 0.5px rgba(255, 255, 255, 0.34), inset 0 -1px 0 rgba(255, 255, 255, 0.08)'
     })
     if (chars.length) {
       gsap.set(chars, { opacity: 0, x: -4, scaleX: 0.5 })
@@ -243,10 +244,10 @@ const animateScrollTransition = (toScrolled: boolean) => {
     tl.to(
       bg,
       {
-        backgroundColor: 'rgba(255, 252, 246, 0.56)',
-        borderColor: 'rgba(255, 255, 255, 0.58)',
+        backgroundColor: 'rgba(24, 21, 17, 0.56)',
+        borderColor: 'rgba(255, 255, 255, 0.28)',
         boxShadow:
-          '0 8px 24px rgba(23, 20, 15, 0.18), 0 0 0 1px rgba(43, 38, 32, 0.10), inset 0 1.5px 1px rgba(255, 255, 255, 0.72), inset 0 -1px 1px rgba(43, 38, 32, 0.08)',
+          '0 8px 26px rgba(0, 0, 0, 0.26), inset 0 1px 0.5px rgba(255, 255, 255, 0.34), inset 0 -1px 0 rgba(255, 255, 255, 0.08)',
         duration: 0.38,
         ease: 'power2.out'
       },
@@ -255,7 +256,7 @@ const animateScrollTransition = (toScrolled: boolean) => {
     tl.to(
       trig,
       {
-        color: '#1b1712',
+        color: '#ffffff',
         duration: 0.32,
         ease: 'power2.out'
       },
@@ -920,7 +921,7 @@ onUnmounted(() => {
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path
-              :d="shufflePath"
+              :d="isShuffle ? shufflePath : repeatPath"
               stroke="currentColor"
               stroke-width="2"
               stroke-linecap="round"
