@@ -3241,8 +3241,8 @@ if (thankYouEl && thankYouTitleEl) {
         force3D: true,
         scrollTrigger: {
           trigger: thankYouEl,
-          start: 'bottom 100%',
-          end: () => 'bottom ' + Math.round(window.innerHeight - tyFooterEl.offsetHeight * 0.85) + 'px',
+          start: 'bottom 88%',
+          end: () => 'bottom ' + Math.round(window.innerHeight - tyFooterEl.offsetHeight * 0.96) + 'px',
           scrub: true,
           invalidateOnRefresh: true
         }
@@ -4378,7 +4378,7 @@ section{position:relative;overflow:hidden}
 
 
 /* Judul tengah "SEE ALL" dan stamp kanan bawah Bab 2 */
-.title2-wrap{position:absolute;left:50%;top:43%;z-index:20;pointer-events:none}
+.title2-wrap{position:absolute;left:50%;top:47%;z-index:20;pointer-events:none}
 .bab2 h2{font-family:'Bagel Fat One';font-size:calc(161 * var(--u));line-height:1;margin:0}
 .stamp{position:absolute;right:4%;bottom:4%;z-index:40;font-size:max(10px,calc(11 * var(--u)));letter-spacing:.14em;line-height:1.9;text-transform:uppercase;color:#6f6455;text-align:right;background:transparent;padding:max(5px,calc(6 * var(--u))) max(8px,calc(10 * var(--u)))}
 
@@ -4771,8 +4771,7 @@ section{position:relative;overflow:hidden}
   justify-content:center;
   background:transparent;
   color:#f5f0e6;
-  overflow-x:hidden;
-  overflow-y:visible;
+  overflow:visible;
 }
 .thankyou-stage{
   width:var(--stage-w);

@@ -2835,8 +2835,8 @@ onMounted(() => {
                     force3D: true,
                     scrollTrigger: {
                         trigger: thankYouEl,
-                        start: 'bottom 100%',
-                        end: () => 'bottom ' + Math.round(window.innerHeight - tyFooterEl.offsetHeight * 0.85) + 'px',
+                        start: 'bottom 88%',
+                        end: () => 'bottom ' + Math.round(window.innerHeight - tyFooterEl.offsetHeight * 0.96) + 'px',
                         scrub: true,
                         invalidateOnRefresh: true
                     }
