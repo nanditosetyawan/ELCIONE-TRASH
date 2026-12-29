@@ -6,15 +6,101 @@ import gsap from 'gsap'
 import { tracks, loadTrackCovers, type Track } from '../../music/tracks'
 import { ambienceSources } from '../../ambience/sounds'
 
+type AudioResumeKind = 'music' | 'ambience' | 'video'
+
 export const useMobileAudio = (hasPlayingVideo: () => boolean) => {
   const isPlaying = ref(false)
   const currentTrackId = ref<number | null>(null)
   const isShuffle = ref(false)
   const searchQuery = ref('')
   const isAmbiencePlaying = ref(false)
+  const audioNeedsUnlock = ref(false)
 
   let ambienceEl: HTMLAudioElement | null = null
   let audioEl: HTMLAudioElement | null = null
+  let unlockAudioCtx: AudioContext | null = null
+  let pendingResumeKind: AudioResumeKind | null = null
+  let pendingVideoRetry: (() => void) | null = null
+
+  const unlockAudioGesture = () => {
+    try {
+      const AudioCtxCtor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      if (!AudioCtxCtor) return
+      if (!unlockAudioCtx) {
+        unlockAudioCtx = new AudioCtxCtor()
+      }
+      if (unlockAudioCtx.state === 'suspended') {
+        unlockAudioCtx.resume().catch(() => {})
+      }
+    } catch {
+      // Ignore environments where Web Audio API is unavailable
+    }
+  }
+
+  const ensureAudioEl = (): HTMLAudioElement => {
+    if (!audioEl) {
+      audioEl = new Audio()
+      audioEl.preload = 'auto'
+      audioEl.setAttribute('playsinline', '')
+      if ('disableRemotePlayback' in audioEl) {
+        audioEl.disableRemotePlayback = true
+      }
+    }
+    return audioEl
+  }
+
+  const ensureAmbienceEl = (src: string): HTMLAudioElement => {
+    if (!ambienceEl) {
+      ambienceEl = new Audio(src)
+      ambienceEl.preload = 'auto'
+      ambienceEl.setAttribute('playsinline', '')
+      if ('disableRemotePlayback' in ambienceEl) {
+        ambienceEl.disableRemotePlayback = true
+      }
+      ambienceEl.onended = () => {
+        isAmbiencePlaying.value = false
+        syncNavbarMusicVolume()
+      }
+    }
+    return ambienceEl
+  }
+
+  const safePlay = (
+    el: HTMLAudioElement,
+    kind: AudioResumeKind,
+    onNotAllowed: () => void,
+    onOtherError: () => void
+  ) => {
+    const playPromise = el.play()
+    if (!playPromise || typeof playPromise.then !== 'function') {
+      if (pendingResumeKind === kind) {
+        pendingResumeKind = null
+        audioNeedsUnlock.value = false
+      }
+      return
+    }
+    playPromise.then(
+      () => {
+        if (pendingResumeKind === kind) {
+          pendingResumeKind = null
+          audioNeedsUnlock.value = false
+        }
+      },
+      (err: unknown) => {
+        const name = (err as { name?: string } | null)?.name ?? ''
+        if (name === 'AbortError') return
+        if (name === 'NotAllowedError') {
+          pendingResumeKind = kind
+          audioNeedsUnlock.value = true
+          onNotAllowed()
+          return
+        }
+        onOtherError()
+      }
+    )
+  }
 
   const filteredTracks = computed(() => {
     const q = searchQuery.value.trim().toLowerCase()
@@ -63,6 +149,7 @@ export const useMobileAudio = (hasPlayingVideo: () => boolean) => {
   }
 
   const toggleAmbience = () => {
+    unlockAudioGesture()
     isAmbiencePlaying.value = !isAmbiencePlaying.value
 
     const src = ambienceSources[0]
@@ -72,18 +159,20 @@ export const useMobileAudio = (hasPlayingVideo: () => boolean) => {
     }
 
     if (isAmbiencePlaying.value) {
-      if (!ambienceEl) {
-        ambienceEl = new Audio(src)
-        if ('disableRemotePlayback' in ambienceEl) {
-          ambienceEl.disableRemotePlayback = true
-        }
-        ambienceEl.onended = () => {
+      const el = ensureAmbienceEl(src)
+      syncNavbarMusicVolume(true)
+      safePlay(
+        el,
+        'ambience',
+        () => {
+          isAmbiencePlaying.value = false
+          syncNavbarMusicVolume()
+        },
+        () => {
           isAmbiencePlaying.value = false
           syncNavbarMusicVolume()
         }
-      }
-      syncNavbarMusicVolume(true)
-      ambienceEl.play().catch(() => {})
+      )
     } else if (ambienceEl) {
       ambienceEl.pause()
       syncNavbarMusicVolume()
@@ -116,21 +205,25 @@ export const useMobileAudio = (hasPlayingVideo: () => boolean) => {
   const startTrackAudio = (track: Track) => {
     loadTrackCovers()
     stopAudioEngine()
-    if (!audioEl) {
-      audioEl = new Audio()
-      if ('disableRemotePlayback' in audioEl) {
-        audioEl.disableRemotePlayback = true
-      }
-    }
+    const el = ensureAudioEl()
     const targetHref = new URL(track.src, window.location.href).href
-    if (audioEl.src !== targetHref) {
-      audioEl.src = track.src
+    if (el.src !== targetHref) {
+      el.src = track.src
     } else {
-      audioEl.currentTime = 0
+      el.currentTime = 0
     }
-    audioEl.onended = () => advanceNextTrack(track)
+    el.onended = () => advanceNextTrack(track)
     syncNavbarMusicVolume(true)
-    audioEl.play().catch(() => {})
+    safePlay(
+      el,
+      'music',
+      () => {
+        isPlaying.value = false
+      },
+      () => {
+        isPlaying.value = false
+      }
+    )
   }
 
   const advanceNextTrack = (current: Track) => {
@@ -147,6 +240,7 @@ export const useMobileAudio = (hasPlayingVideo: () => boolean) => {
   }
 
   const toggleTrackPlay = (track: Track) => {
+    unlockAudioGesture()
     loadTrackCovers()
     if (currentTrackId.value === track.id) {
       if (isPlaying.value) {
@@ -164,6 +258,7 @@ export const useMobileAudio = (hasPlayingVideo: () => boolean) => {
   }
 
   const skipTrack = (dir: -1 | 1) => {
+    unlockAudioGesture()
     const list = filteredTracks.value.length > 0 ? filteredTracks.value : tracks
     const next = pickNextTrack(list, currentTrackId.value, dir)
     if (!next) return
@@ -172,10 +267,59 @@ export const useMobileAudio = (hasPlayingVideo: () => boolean) => {
     startTrackAudio(next)
   }
 
+  const reportVideoAudioBlocked = (retryFn: () => void) => {
+    pendingVideoRetry = retryFn
+    pendingResumeKind = 'video'
+    audioNeedsUnlock.value = true
+  }
+
+  const unlockAndResumeAudio = () => {
+    unlockAudioGesture()
+    const kind = pendingResumeKind
+    const videoRetry = pendingVideoRetry
+    audioNeedsUnlock.value = false
+    pendingResumeKind = null
+    pendingVideoRetry = null
+
+    if (kind === 'video' && videoRetry) {
+      videoRetry()
+      return
+    }
+    if (kind === 'ambience') {
+      const src = ambienceSources[0]
+      if (!src) return
+      const el = ensureAmbienceEl(src)
+      isAmbiencePlaying.value = true
+      syncNavbarMusicVolume(true)
+      safePlay(
+        el,
+        'ambience',
+        () => {
+          isAmbiencePlaying.value = false
+          syncNavbarMusicVolume()
+        },
+        () => {
+          isAmbiencePlaying.value = false
+          syncNavbarMusicVolume()
+        }
+      )
+      return
+    }
+    const track = currentTrack.value ?? tracks[0] ?? null
+    if (track) {
+      currentTrackId.value = track.id
+      isPlaying.value = true
+      startTrackAudio(track)
+    }
+  }
+
   const cleanupAudio = () => {
     stopAudioEngine()
     isPlaying.value = false
     isAmbiencePlaying.value = false
+    audioNeedsUnlock.value = false
+    pendingResumeKind = null
+    pendingVideoRetry = null
     if (audioEl) {
       gsap.killTweensOf(audioEl)
       audioEl.src = ''
@@ -188,6 +332,10 @@ export const useMobileAudio = (hasPlayingVideo: () => boolean) => {
       ambienceEl.src = ''
       ambienceEl = null
     }
+    if (unlockAudioCtx) {
+      unlockAudioCtx.close().catch(() => {})
+      unlockAudioCtx = null
+    }
   }
 
   return {
@@ -199,12 +347,16 @@ export const useMobileAudio = (hasPlayingVideo: () => boolean) => {
     searchQuery,
     filteredTracks,
     isAmbiencePlaying,
+    audioNeedsUnlock,
     syncNavbarMusicVolume,
     toggleAmbience,
     toggleTrackPlay,
     skipTrack,
     stopAudioEngine,
     loadTrackCovers,
+    unlockAudioGesture,
+    reportVideoAudioBlocked,
+    unlockAndResumeAudio,
     cleanupAudio
   }
 }

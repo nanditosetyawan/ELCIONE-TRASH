@@ -141,12 +141,27 @@ body:has(.elcione-mobile) {
   left: 0;
   height: 52px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(23, 20, 15, 0.38);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
-  backdrop-filter: blur(12px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(24, 21, 17, 0.34);
+  -webkit-backdrop-filter: blur(18px) saturate(1.7);
+  backdrop-filter: blur(18px) saturate(1.7);
+  overflow: hidden;
   pointer-events: none;
   will-change: transform, width, height, opacity;
+}
+
+.elcione-mobile .mobile-nav-bg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.08) 46%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
 }
 
 .elcione-mobile .mobile-nav-root.is-sidebar-open .mobile-nav-bg {
@@ -241,10 +256,12 @@ body:has(.elcione-mobile) {
   height: 100%;
   display: block;
   border-radius: 50%;
+  animation: mobileVinylSpin 6s linear infinite;
+  animation-play-state: paused;
 }
 
 .elcione-mobile .mobile-disc-spin.is-spinning {
-  animation: mobileVinylSpin 6s linear infinite;
+  animation-play-state: running;
 }
 
 .elcione-mobile .mobile-disc-img {
@@ -326,11 +343,30 @@ body:has(.elcione-mobile) {
 }
 
 .elcione-mobile .mobile-sidebar-brand {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 6px;
+  margin-left: -6px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
   font-family: 'Bagel Fat One', sans-serif;
   font-size: 24px;
   font-weight: 400;
   line-height: 1;
   color: #2b2620;
+  transition: opacity 0.16s ease;
+}
+
+.elcione-mobile .mobile-sidebar-brand:active {
+  opacity: 0.72;
+}
+
+.elcione-mobile .mobile-sidebar-brand:focus-visible {
+  outline: 2px solid #2b2620;
+  outline-offset: 2px;
 }
 
 .elcione-mobile .mobile-sidebar-close {
@@ -390,7 +426,7 @@ body:has(.elcione-mobile) {
   outline-offset: 2px;
 }
 
-/* Music Accordion anchored at bottom of Sidebar */
+/* Music Trigger anchored at bottom of Sidebar + Floating Popover */
 .elcione-mobile .mobile-sidebar-music {
   margin-top: auto;
   padding-top: 14px;
@@ -442,29 +478,38 @@ body:has(.elcione-mobile) {
   transform: rotate(180deg);
 }
 
-.elcione-mobile .mobile-music-panel {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.elcione-mobile .mobile-music-panel.is-open {
-  grid-template-rows: 1fr;
-}
-
-.elcione-mobile .mobile-music-panel-inner {
-  overflow: hidden;
-  min-height: 0;
-}
-
-.elcione-mobile .mobile-music-panel-surface {
-  background: rgba(255, 255, 255, 0.72);
+.elcione-mobile .mobile-music-popover {
+  position: fixed;
+  left: var(--pop-left, 16px);
+  bottom: var(--pop-bottom, 72px);
+  width: min(calc(100vw - 24px), 340px);
+  max-height: var(--pop-max-h, min(360px, calc(100dvh - 96px)));
+  z-index: 104;
+  padding: 12px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.98);
   border: 1px solid rgba(43, 38, 32, 0.10);
-  border-radius: 14px;
-  padding: 8px 6px;
+  box-shadow: 0 20px 44px rgba(43, 38, 32, 0.22);
   display: flex;
   flex-direction: column;
   gap: 8px;
+  overflow: hidden;
+  transform-origin: bottom left;
+  transform: translate3d(-10px, 14px, 0) scale(0.72);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease,
+    visibility 0.22s ease;
+}
+
+.elcione-mobile .mobile-music-popover.is-open {
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .elcione-mobile .music-search-wrap {
@@ -550,10 +595,11 @@ body:has(.elcione-mobile) {
   list-style: none;
   padding: 2px 0;
   margin: 0;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: clamp(144px, 26svh, 224px);
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -564,7 +610,7 @@ body:has(.elcione-mobile) {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 8px 6px;
+  padding: 8px 10px;
   border-radius: 12px;
   background: #ffffff;
   border: 1px solid rgba(43, 38, 32, 0.08);
@@ -613,13 +659,9 @@ body:has(.elcione-mobile) {
 }
 
 .elcione-mobile .track-meta {
-  flex: 1 1 0%;
+  flex: 1 1 92px;
   min-width: 0;
   text-align: left;
-}
-
-.elcione-mobile .music-item.is-active .track-meta {
-  flex: 1 1 calc(100% - 50px);
 }
 
 .elcione-mobile .track-title {
@@ -642,16 +684,9 @@ body:has(.elcione-mobile) {
 .elcione-mobile .track-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.elcione-mobile .music-item.is-active .track-controls {
-  width: 100%;
-  justify-content: flex-end;
   gap: 4px;
-  padding-top: 6px;
-  border-top: 1px solid rgba(43, 38, 32, 0.08);
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .elcione-mobile .mini-ctrl-btn {
@@ -1451,6 +1486,10 @@ body:has(.elcione-mobile) {
   overflow: hidden;
 }
 
+.elcione-mobile .stories-stage.is-lamp-active {
+  touch-action: pan-y;
+}
+
 .elcione-mobile .stories-decor-clip {
   --kincir-size: clamp(180px, 48vw, 280px);
   position: absolute;
@@ -2092,7 +2131,7 @@ body:has(.elcione-mobile) {
 .elcione-mobile .bab5-viewport {
   position: relative;
   width: 100%;
-  aspect-ratio: 760 / 370;
+  aspect-ratio: 840 / 390;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2100,7 +2139,8 @@ body:has(.elcione-mobile) {
 
 .elcione-mobile .bab5-line-svg {
   position: relative;
-  width: 100%;
+  width: 105%;
+  flex-shrink: 0;
   height: auto;
   transform: translateY(-2.8846%);
   color: var(--member-green);
@@ -2110,11 +2150,9 @@ body:has(.elcione-mobile) {
 
 .elcione-mobile .bab5-title-svg {
   position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
+  inset: 0;
   width: 100%;
-  height: auto;
+  height: 100%;
   color: inherit;
   overflow: visible;
   pointer-events: none;
@@ -2215,10 +2253,10 @@ body:has(.elcione-mobile) {
 .elcione-mobile .thankyou {
   position: relative;
   width: 100%;
-  min-height: calc(0.76 * var(--mob-svh, 100svh));
-  padding: calc(env(safe-area-inset-top, 0px) + 48px) 16px calc(env(safe-area-inset-bottom, 0px) + 84px);
+  min-height: auto;
+  padding: calc(0.08 * var(--mob-svh, 100svh)) 16px calc(0.64 * var(--mob-lvh, 100lvh));
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   background: transparent;
   color: #f5f0e6;
@@ -2357,41 +2395,20 @@ body:has(.elcione-mobile) {
 
 .elcione-mobile .footer-bottom {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
+  gap: 12px;
   padding-top: 18px;
   border-top: 1px solid color-mix(in srgb, var(--surface-dark) 16%, var(--surface-light));
-  font-size: 11px;
-  letter-spacing: 0.14em;
+  font-size: clamp(9px, 2.6vw, 11px);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--surface-dark) 66%, var(--surface-light));
 }
 
-.elcione-mobile .footer-right {
-  font-family: inherit;
-  font-size: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  color: var(--surface-dark);
-  background: none;
-  border: none;
-  padding: 6px 0;
-  min-height: 44px;
-  min-width: 44px;
-  display: inline-flex;
-  align-items: center;
-  transition: opacity 0.2s ease;
-}
-
-.elcione-mobile .footer-right:active {
-  opacity: 0.65;
-}
-
-.elcione-mobile .footer-right:focus-visible {
-  outline: 2px solid var(--surface-dark);
-  outline-offset: 2px;
+.elcione-mobile .footer-center {
+  text-align: right;
+  margin-left: auto;
 }
 
 /* ============================================================================
@@ -2559,11 +2576,42 @@ body:has(.elcione-mobile) {
   }
 }
 
+.elcione-mobile .mobile-audio-unlock-btn {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  transform: translateX(-50%);
+  z-index: 110;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(27, 23, 18, 0.92);
+  color: #f7f2e9;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: 0 10px 28px rgba(23, 20, 15, 0.34);
+  white-space: nowrap;
+  transition: background 0.18s ease, transform 0.14s ease;
+}
+
+.elcione-mobile .mobile-audio-unlock-btn:hover,
+.elcione-mobile .mobile-audio-unlock-btn:active {
+  background: #2b2620;
+}
+
+.elcione-mobile .mobile-audio-unlock-btn:focus-visible {
+  outline: 2px solid #f7f2e9;
+  outline-offset: 2px;
+}
+
 /* ============================================================================
    REDUCED MOTION (R-39)
    ============================================================================ */
 @media (prefers-reduced-motion: reduce) {
-  .elcione-mobile .mobile-disc-spin.is-spinning,
+  .elcione-mobile .mobile-disc-spin,
   .elcione-mobile .track-cover.is-spinning,
   .elcione-mobile .hero .scroll-bob,
   .elcione-mobile .speaker-idle-svg,
@@ -2574,7 +2622,7 @@ body:has(.elcione-mobile) {
 
   .elcione-mobile .mobile-sidebar,
   .elcione-mobile .mobile-sidebar-backdrop,
-  .elcione-mobile .mobile-music-panel,
+  .elcione-mobile .mobile-music-popover,
   .elcione-mobile .mobile-music-chevron,
   .elcione-mobile .vcard-center-btn,
   .elcione-mobile .vcard-controls,

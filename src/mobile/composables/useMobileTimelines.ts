@@ -125,6 +125,17 @@ export function useMobileTimelines(
     { pointerId: number; x: number; y: number; pointerType: string }
   >()
   const cardLastPointerToggleTs = new Map<string, number>()
+  let flipAnchorScrollY: number | null = null
+
+  const unflipAllBab3Cards = () => {
+    for (const id of Object.keys(flippedCardIds)) {
+      if (flippedCardIds[id]) {
+        flippedCardIds[id] = false
+        cardFlipControllers.get(id)?.setTapFlipped(false)
+      }
+    }
+    flipAnchorScrollY = null
+  }
 
   const getScrollBehavior = (): ScrollBehavior =>
     window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
@@ -151,6 +162,11 @@ export function useMobileTimelines(
     const next = !flippedCardIds[id]
     flippedCardIds[id] = next
     cardFlipControllers.get(id)?.setTapFlipped(next)
+    if (next) {
+      flipAnchorScrollY = window.scrollY
+    } else if (!Object.values(flippedCardIds).some(Boolean)) {
+      flipAnchorScrollY = null
+    }
   }
 
   const onBab3CardPointerDown = (id: string, event: PointerEvent) => {
@@ -700,8 +716,21 @@ export function useMobileTimelines(
             onUpdate: (self) => updateCards3D(self.progress),
             onEnter: (self) => updateCards3D(self.progress),
             onEnterBack: (self) => updateCards3D(self.progress),
+            onLeave: unflipAllBab3Cards,
+            onLeaveBack: unflipAllBab3Cards,
             onRefresh: (self) => updateCards3D(self.progress)
           }
+        })
+
+        const onBab3ScrollUnflip = () => {
+          if (flipAnchorScrollY !== null && Math.abs(window.scrollY - flipAnchorScrollY) > 12) {
+            unflipAllBab3Cards()
+          }
+        }
+        window.addEventListener('scroll', onBab3ScrollUnflip, { passive: true })
+        cleanups.push(() => {
+          window.removeEventListener('scroll', onBab3ScrollUnflip)
+          flipAnchorScrollY = null
         })
 
         gsap.fromTo(
@@ -1216,23 +1245,112 @@ export function useMobileTimelines(
         let blackoutTween: gsap.core.Tween | gsap.core.Timeline | null = null
         let blackoutBridgeTween: gsap.core.Tween | gsap.core.Timeline | null = null
 
+        let touchMode: 'idle' | 'pending' | 'flashlight' | 'scroll' = 'idle'
+        let touchStartX = 0
+        let touchStartY = 0
+        let touchStartTs = 0
+        let holdTimer: number | null = null
+        const HOLD_MS = 140
+
+        const clearLampHoldTimer = () => {
+          if (holdTimer !== null) {
+            window.clearTimeout(holdTimer)
+            holdTimer = null
+          }
+        }
+
         const onLampPointerAction = (e: PointerEvent) => {
+          if (e.pointerType === 'touch') return
           if (!isStoryLampOn.value) return
-          if ((e.target as HTMLElement | null)?.closest('.story-lamp-btn')) return
+          if ((e.target as HTMLElement | null)?.closest('.story-lamp-btn, .mobile-nav-root')) return
           spotQuickX(e.clientX)
           spotQuickY(e.clientY)
         }
+
+        const onLampTouchStart = (e: TouchEvent) => {
+          if (!isStoryLampOn.value) return
+          if (e.touches.length !== 1) {
+            clearLampHoldTimer()
+            touchMode = 'idle'
+            return
+          }
+          const target = e.target as HTMLElement | null
+          if (target?.closest('.story-lamp-btn, .mobile-nav-root')) return
+          const t = e.touches[0]
+          clearLampHoldTimer()
+          touchStartX = t.clientX
+          touchStartY = t.clientY
+          touchStartTs = performance.now()
+          touchMode = 'pending'
+          spotQuickX(t.clientX)
+          spotQuickY(t.clientY)
+          holdTimer = window.setTimeout(() => {
+            holdTimer = null
+            if (touchMode === 'pending') {
+              touchMode = 'flashlight'
+            }
+          }, HOLD_MS)
+        }
+
+        const onLampTouchMove = (e: TouchEvent) => {
+          if (!isStoryLampOn.value) return
+          if (e.touches.length !== 1) {
+            clearLampHoldTimer()
+            touchMode = 'idle'
+            return
+          }
+          const t = e.touches[0]
+          if (touchMode === 'flashlight') {
+            if (e.cancelable) e.preventDefault()
+            spotQuickX(t.clientX)
+            spotQuickY(t.clientY)
+            return
+          }
+          if (touchMode === 'scroll') return
+          if (touchMode === 'pending') {
+            const dx = t.clientX - touchStartX
+            const dy = t.clientY - touchStartY
+            const dist = Math.hypot(dx, dy)
+            const elapsed = performance.now() - touchStartTs
+            if (elapsed >= HOLD_MS || (dist >= 6 && Math.abs(dx) >= Math.abs(dy) * 0.85)) {
+              clearLampHoldTimer()
+              touchMode = 'flashlight'
+              if (e.cancelable) e.preventDefault()
+              spotQuickX(t.clientX)
+              spotQuickY(t.clientY)
+            } else if (dist >= 6) {
+              clearLampHoldTimer()
+              touchMode = 'scroll'
+            }
+          }
+        }
+
+        const onLampTouchEnd = () => {
+          clearLampHoldTimer()
+          touchMode = 'idle'
+        }
+
         const attachLampPointer = () => {
           if (isLampPointerAttached || !storiesStageEl) return
           isLampPointerAttached = true
           storiesStageEl.addEventListener('pointerdown', onLampPointerAction, { passive: true })
           storiesStageEl.addEventListener('pointermove', onLampPointerAction, { passive: true })
+          storiesStageEl.addEventListener('touchstart', onLampTouchStart, { passive: true })
+          storiesStageEl.addEventListener('touchmove', onLampTouchMove, { passive: false })
+          storiesStageEl.addEventListener('touchend', onLampTouchEnd, { passive: true })
+          storiesStageEl.addEventListener('touchcancel', onLampTouchEnd, { passive: true })
         }
         const detachLampPointer = () => {
+          clearLampHoldTimer()
+          touchMode = 'idle'
           if (!isLampPointerAttached || !storiesStageEl) return
           isLampPointerAttached = false
           storiesStageEl.removeEventListener('pointerdown', onLampPointerAction)
           storiesStageEl.removeEventListener('pointermove', onLampPointerAction)
+          storiesStageEl.removeEventListener('touchstart', onLampTouchStart)
+          storiesStageEl.removeEventListener('touchmove', onLampTouchMove)
+          storiesStageEl.removeEventListener('touchend', onLampTouchEnd)
+          storiesStageEl.removeEventListener('touchcancel', onLampTouchEnd)
         }
 
         const snapLampSpotToInitial = (clientX?: number, clientY?: number) => {
@@ -2200,7 +2318,7 @@ export function useMobileTimelines(
           scrollTrigger: {
             trigger: '#thankyou',
             start: 'top 95%',
-            end: 'bottom 100%',
+            end: 'top 38%',
             scrub: true
           }
         }
@@ -2524,6 +2642,7 @@ export function useMobileTimelines(
       const bab5MaskMidGapEl = q<SVGRectElement>('#bab5MaskMidGap')
       const bab5MaskBotGapEl = q<SVGRectElement>('#bab5MaskBotGap')
       const bab5BranchDotEl = q<SVGCircleElement>('#bab5BranchDot')
+      const bab5LineSvgEl = q<SVGSVGElement>('#bab5 .bab5-line-svg')
       const bab5TitleSvgEl = q<SVGSVGElement>('.bab5-title-svg')
       const bab5LetterGroups = bab5El ? (Array.from(bab5El.querySelectorAll('.bab5-letter-group')) as SVGGElement[]) : []
       const bab5HollowBaseEls = bab5El ? (Array.from(bab5El.querySelectorAll('.bab5-hollow-base')) as SVGPathElement[]) : []
@@ -2677,6 +2796,7 @@ export function useMobileTimelines(
         if (bab5MaskMidGapEl) gsap.set(bab5MaskMidGapEl, { attr: { x: 484, width: 32, y: 275, height: 0 } })
         if (bab5MaskBotGapEl) gsap.set(bab5MaskBotGapEl, { attr: { x: 484, width: 32, y: 308, height: 0 } })
         if (bab5BranchDotEl) gsap.set(bab5BranchDotEl, { attr: { r: 0 } })
+        if (bab5LineSvgEl) gsap.set(bab5LineSvgEl, { y: 0, yPercent: -2.8846, force3D: true })
         if (bab5TitleSvgEl) gsap.set(bab5TitleSvgEl, { y: 0, opacity: 1, force3D: true })
 
         bab5LetterGroups.forEach((grp) => {
@@ -3273,8 +3393,8 @@ export function useMobileTimelines(
           const thankYouEnterTl = gsap.timeline({
             scrollTrigger: {
               trigger: thankYouEl,
-              start: 'top 86%',
-              end: 'bottom 100%',
+              start: 'top 90%',
+              end: 'top 38%',
               scrub: true,
               invalidateOnRefresh: true
             }
@@ -3283,7 +3403,7 @@ export function useMobileTimelines(
             .fromTo(thankYouTitleEl, { opacity: 0 }, { opacity: 1, duration: 1, ease: 'sine.inOut' }, 0)
             .fromTo(
               thankYouTitleEl,
-              { y: () => Math.round(64 * getMu()), scale: 0.94 },
+              { y: () => Math.round(48 * getMu()), scale: 0.94 },
               { y: 0, scale: 1, duration: 1, ease: 'power1.out', force3D: true },
               0
             )
@@ -3309,24 +3429,39 @@ export function useMobileTimelines(
         }
 
         if (thankYouExitEl && tyFooterEl && !reduceMotion) {
-          gsap.fromTo(
-            thankYouExitEl,
-            { y: 0, opacity: 1 },
-            {
-              y: () => -Math.round(0.36 * getSvh()),
-              opacity: 0,
-              ease: 'power1.in',
-              force3D: true,
-              immediateRender: false,
-              scrollTrigger: {
-                trigger: thankYouEl,
-                start: 'bottom 98%',
-                end: () => 'bottom ' + Math.round(getSvh() - tyFooterEl.offsetHeight * 0.92) + 'px',
-                scrub: true,
-                invalidateOnRefresh: true
-              }
+          // Paralaks lambat ke atas (lag y positif) agar batas gelap->footer terasa lebih dekat saat halaman naik
+          const thankYouExitTl = gsap.timeline({
+            scrollTrigger: {
+              trigger: thankYouEl,
+              start: 'top 34%',
+              end: () => 'bottom ' + Math.round(getSvh() - tyFooterEl.offsetHeight * 0.92) + 'px',
+              scrub: true,
+              invalidateOnRefresh: true
             }
-          )
+          })
+          thankYouExitTl
+            .fromTo(
+              thankYouExitEl,
+              { y: 0 },
+              {
+                y: () => Math.round(0.28 * getLvh()),
+                duration: 1,
+                ease: 'none',
+                force3D: true
+              },
+              0
+            )
+            .fromTo(
+              thankYouExitEl,
+              { opacity: 1 },
+              {
+                opacity: 0,
+                duration: 0.55,
+                ease: 'power1.in',
+                immediateRender: false
+              },
+              0.45
+            )
         }
 
         const fireworksCanvasEl = options.thankYouFireworksEl.value

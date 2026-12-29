@@ -62,10 +62,14 @@ const {
   searchQuery,
   filteredTracks,
   isAmbiencePlaying,
+  audioNeedsUnlock,
   syncNavbarMusicVolume,
   toggleAmbience,
   toggleTrackPlay,
   skipTrack,
+  unlockAudioGesture,
+  reportVideoAudioBlocked,
+  unlockAndResumeAudio,
   cleanupAudio
 } = useMobileAudio(() => Object.values(videoStates).some((s) => s.isPlaying))
 
@@ -223,7 +227,17 @@ const toggleVideoPlay = (id: string) => {
     }
     vid.muted = false
     vid.volume = 1
-    vid.play().catch(() => {})
+    unlockAudioGesture()
+    const playPromise = vid.play()
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch((err: unknown) => {
+        const name = (err as { name?: string } | null)?.name ?? ''
+        if (name === 'AbortError') return
+        if (name === 'NotAllowedError') {
+          reportVideoAudioBlocked(() => toggleVideoPlay(id))
+        }
+      })
+    }
     st.controlsVisible = true
     scheduleVideoIdleHide(id)
   } else {
@@ -882,7 +896,7 @@ onUnmounted(() => {
           <!-- SECTION 5: Our Stories — Animasi Pesawat, Jalur SVG, Kincir, & 23 Pigura -->
           <section class="stories" id="stories">
             <h2 class="sr-only">Our Stories</h2>
-            <div class="stories-stage">
+            <div class="stories-stage" :class="{ 'is-lamp-active': isStoryLampOn }">
               <div class="stories-decor-clip" aria-hidden="true">
                 <div class="stories-decor">
                   <div class="stories-kincir-wrap">
@@ -1544,7 +1558,7 @@ onUnmounted(() => {
                   <circle id="bab5BranchDot" cx="500" cy="275" r="0" fill="currentColor" />
                 </svg>
 
-                <svg class="bab5-title-svg" viewBox="380 200 760 370" aria-hidden="true">
+                <svg class="bab5-title-svg" viewBox="340 190 840 390" aria-hidden="true">
                   <defs>
                     <clipPath
                       v-for="ltr in memberTitleLetters"
@@ -1694,9 +1708,8 @@ onUnmounted(() => {
             </div>
 
             <div class="footer-bottom">
-              <span class="footer-left">© 2026 ELCIONE</span>
+              <span class="footer-left">© 2027 ELCIONE</span>
               <span class="footer-center">thank you for scrolling</span>
-              <button type="button" class="footer-right" @click="scrollToTop">back to top</button>
             </div>
           </div>
         </footer>
@@ -1704,5 +1717,14 @@ onUnmounted(() => {
     </div>
 
     <div class="stories-blackout-bridge" aria-hidden="true"></div>
+    <button
+      v-if="audioNeedsUnlock"
+      type="button"
+      class="mobile-audio-unlock-btn"
+      aria-live="polite"
+      @click="unlockAndResumeAudio"
+    >
+      Tap untuk aktifkan suara
+    </button>
   </div>
 </template>
