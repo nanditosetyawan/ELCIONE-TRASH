@@ -13,6 +13,7 @@ import { storyCaptions } from './stories/captions';
 import { bab4VideoList } from './videos/list';
 import { videoTitleLetters } from './videos/letters';
 import { memberTitleLetters, memberUnifiedThreadFullD, memberStreamFlowKeyframes, memberLeadGlyphs, memberLeadName, memberBranchGroups, memberDrawPathExtendedD, memberDrawOrigEndPct, memberDrawDiagEndPct, memberDrawLeftTopPct, memberDrawTrunkTopPct } from './member/data';
+import { createThankYouFireworks } from './thankyou/fireworks';
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin);
 ScrollTrigger.config({ ignoreMobileResize: true });
 // ============================================================================
@@ -113,6 +114,7 @@ const videoStates = reactive(Object.fromEntries(bab4Videos.map((v) => [
     { isPlaying: false, currentTime: 0, duration: 0, controlsVisible: false, isScrubbing: false }
 ])));
 const fullscreenVideoId = ref(null);
+const thankYouFireworksEl = ref(null);
 const videoElMap = new Map();
 const playerElMap = new Map();
 const videoIdleTimers = new Map();
@@ -2858,6 +2860,156 @@ onMounted(() => {
                     }
                 });
             }
+            // Kembang api kanvas latar belakang khusus #thankyou (aktif penuh di area gelap, mati total di luar area)
+            const fireworksCanvasEl = thankYouFireworksEl.value;
+            if (fireworksCanvasEl) {
+                const reduceFireworksMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+                const fireworks = createThankYouFireworks(fireworksCanvasEl, {
+                    getUiScale,
+                    getViewportWidth,
+                    initialAlpha: 0
+                });
+                const winWithDebug = window;
+                winWithDebug.__elcioneFireworksDebug = () => fireworks.getDebugState();
+                // Memperbarui kotak zona aman teks THANK YOU. agar percikan di belakang huruf meredup lembut
+                const syncThankYouSafeRect = (force = false) => {
+                    if (!force && !fireworks.getDebugState().active)
+                        return;
+                    const rect = thankYouTitleEl.getBoundingClientRect();
+                    fireworks.setSafeRect({
+                        left: rect.left,
+                        top: rect.top,
+                        width: rect.width,
+                        height: rect.height
+                    });
+                };
+                // Hitung posisi top #thankyou (px) saat ujung bawah garis hijau & teks LOREM IPSUM #bab5 benar-benar keluar dari atas layar
+                const getBab5ClearTopPx = () => {
+                    const vh = window.innerHeight || REF_STAGE_H;
+                    const u = getUiScale();
+                    const stageH = REF_STAGE_H * u;
+                    // Ujung bawah #drawPath berada di +120.3u dari tengah layar (+8u margin tutup garis)
+                    const yBottom0 = vh * 0.5 + 128 * u;
+                    // Kecepatan keluar vertikal gabungan scroll normal + parallax-out 0.48 * stageH
+                    const exitRate = 1 + (0.48 * stageH) / Math.max(1, vh);
+                    const deltaClear = yBottom0 / exitRate;
+                    return Math.max(0, Math.round(vh - deltaClear));
+                };
+                // Hitung posisi top #thankyou (px) saat scroll naik hingga baris pertama (paling atas) LOREM IPSUM masuk layar dari atas
+                const getBab5Row1EnterTopPx = () => {
+                    const vh = window.innerHeight || REF_STAGE_H;
+                    const u = getUiScale();
+                    const stageH = REF_STAGE_H * u;
+                    const exitRate = 1 + (0.48 * stageH) / Math.max(1, vh);
+                    const yRow1InStage = vh * 0.5 + 8 * u;
+                    const deltaRow1 = yRow1InStage / exitRate;
+                    return Math.max(getBab5ClearTopPx() + Math.round(40 * u), Math.round(vh - deltaRow1));
+                };
+                // Menyelaraskan amplop opasitas masuk/keluar & status spawn terhadap posisi scroll #thankyou
+                // - Saat scroll turun: menyala tepat setelah #bab5 keluar bersih (clearTop)
+                // - Saat scroll naik: tetap menyala melewati batang hijau & baris kedua, baru padam saat baris pertama LOREM IPSUM masuk layar
+                const syncFireworksEnvelope = (self) => {
+                    if (reduceFireworksMotion.matches) {
+                        fireworks.stop();
+                        return;
+                    }
+                    const vh = window.innerHeight || REF_STAGE_H;
+                    const u = getUiScale();
+                    const clearTop = getBab5ClearTopPx();
+                    const row1EnterTop = getBab5Row1EnterTopPx();
+                    const totalSpan = Math.max(1, self.end - self.start);
+                    const scrollOffset = gsap.utils.clamp(0, totalSpan, self.scroll() - self.start);
+                    const tyTop = row1EnterTop - scrollOffset;
+                    const isActiveFw = fireworks.getDebugState().active;
+                    if (!isActiveFw) {
+                        // Saat turun dari #bab5, jangan menyala sebelum garis hijau & LOREM IPSUM benar-benar keluar layar
+                        if (self.direction >= 0 && tyTop > clearTop) {
+                            return;
+                        }
+                        // Saat baru masuk zona dari atas sambil scroll naik sebelum titik clear, tetap padam
+                        if (self.direction < 0 && tyTop > clearTop) {
+                            return;
+                        }
+                        if (self.isActive) {
+                            syncThankYouSafeRect(true);
+                            fireworks.start({ burstNow: true });
+                        }
+                    }
+                    const clearOffset = Math.max(0, clearTop - tyTop);
+                    const exitStartOffset = Math.max(1, row1EnterTop + thankYouEl.offsetHeight - 0.98 * vh);
+                    const enterSpan = Math.max(1, Math.round(12 * u));
+                    const downEnterAlpha = gsap.utils.clamp(0, 1, clearOffset / enterSpan);
+                    const upFadeSpan = Math.max(1, Math.round(24 * u));
+                    const upFadeAlpha = gsap.utils.clamp(0, 1, scrollOffset / upFadeSpan);
+                    const enterAlpha = tyTop <= clearTop ? downEnterAlpha : upFadeAlpha;
+                    const exitSpan = Math.max(1, totalSpan - exitStartOffset);
+                    const exitT = gsap.utils.clamp(0, 1, (scrollOffset - exitStartOffset) / exitSpan);
+                    const exitAlpha = Math.cos(exitT * Math.PI * 0.5);
+                    fireworks.setMasterAlpha(Math.min(enterAlpha, exitAlpha));
+                    fireworks.setSpawning(exitT < 0.58 && enterAlpha > 0.05);
+                    syncThankYouSafeRect(true);
+                };
+                let fireworksResizeTimer = null;
+                const handleFireworksResize = () => {
+                    if (fireworksResizeTimer !== null) {
+                        window.clearTimeout(fireworksResizeTimer);
+                    }
+                    fireworksResizeTimer = window.setTimeout(() => {
+                        fireworksResizeTimer = null;
+                        fireworks.resize();
+                        syncThankYouSafeRect(false);
+                    }, 140);
+                };
+                window.addEventListener('resize', handleFireworksResize, { passive: true });
+                ScrollTrigger.create({
+                    trigger: thankYouEl,
+                    start: () => 'top ' + getBab5Row1EnterTopPx() + 'px',
+                    end: () => 'bottom ' +
+                        Math.round(window.innerHeight -
+                            (tyFooterEl?.offsetHeight || Math.round(340 * getUiScale())) * 0.92) +
+                        'px',
+                    invalidateOnRefresh: true,
+                    onEnter: (self) => {
+                        syncFireworksEnvelope(self);
+                    },
+                    onEnterBack: (self) => {
+                        if (reduceFireworksMotion.matches)
+                            return;
+                        syncThankYouSafeRect(true);
+                        fireworks.start({ burstNow: false });
+                        syncFireworksEnvelope(self);
+                    },
+                    onUpdate: (self) => {
+                        if (!self.isActive)
+                            return;
+                        syncFireworksEnvelope(self);
+                    },
+                    onLeave: () => {
+                        fireworks.stop();
+                    },
+                    onLeaveBack: () => {
+                        fireworks.stop();
+                    },
+                    onRefresh: (self) => {
+                        fireworks.resize();
+                        if (self.isActive && !reduceFireworksMotion.matches) {
+                            syncFireworksEnvelope(self);
+                        }
+                        else {
+                            fireworks.stop();
+                        }
+                    }
+                });
+                hoverCleanups.push(() => {
+                    if (fireworksResizeTimer !== null) {
+                        window.clearTimeout(fireworksResizeTimer);
+                        fireworksResizeTimer = null;
+                    }
+                    window.removeEventListener('resize', handleFireworksResize);
+                    delete winWithDebug.__elcioneFireworksDebug;
+                    fireworks.destroy();
+                });
+            }
         }
     });
     let isUnmounted = false;
@@ -3351,6 +3503,12 @@ else {
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     id: "smooth-wrapper",
 });
+__VLS_asFunctionalElement(__VLS_intrinsicElements.canvas, __VLS_intrinsicElements.canvas)({
+    ref: "thankYouFireworksEl",
+    ...{ class: "thankyou-fireworks" },
+    'aria-hidden': "true",
+});
+/** @type {typeof __VLS_ctx.thankYouFireworksEl} */ ;
 __VLS_asFunctionalElement(__VLS_intrinsicElements.div, __VLS_intrinsicElements.div)({
     id: "smooth-content",
 });
@@ -4623,6 +4781,7 @@ __VLS_asFunctionalElement(__VLS_intrinsicElements.button, __VLS_intrinsicElement
 /** @type {__VLS_StyleScopedClasses['mini-ctrl-btn']} */ ;
 /** @type {__VLS_StyleScopedClasses['is-primary']} */ ;
 /** @type {__VLS_StyleScopedClasses['music-empty']} */ ;
+/** @type {__VLS_StyleScopedClasses['thankyou-fireworks']} */ ;
 /** @type {__VLS_StyleScopedClasses['hero']} */ ;
 /** @type {__VLS_StyleScopedClasses['grid']} */ ;
 /** @type {__VLS_StyleScopedClasses['shade']} */ ;
@@ -4829,6 +4988,7 @@ const __VLS_self = (await import('vue')).defineComponent({
             bab4Videos: bab4Videos,
             videoStates: videoStates,
             fullscreenVideoId: fullscreenVideoId,
+            thankYouFireworksEl: thankYouFireworksEl,
             setVideoEl: setVideoEl,
             setPlayerEl: setPlayerEl,
             revealVideoControls: revealVideoControls,
