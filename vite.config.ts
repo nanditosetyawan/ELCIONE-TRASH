@@ -6,8 +6,9 @@ import vue from '@vitejs/plugin-vue'
 
 
 
-// Pengaturan build Vite: injeksi CSP build-only, pemisahan chunk vendor, dan subfolder aset video
+// Pengaturan build Vite: base path GitHub Pages, injeksi CSP build-only, pemisahan chunk vendor, dan subfolder aset video
 export default defineConfig({
+  base: '/ELCIONE-TRASH/',
   plugins: [
     vue(),
     {
