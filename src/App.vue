@@ -2041,14 +2041,34 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
   //    (b) Outline pecah asimetris (sisi luar patah dulu, lalu sisi dalam ikut patah)
   //    (c) Langsung luntur ke kanan menyambung huruf ke huruf (O -> u -> r -> M ...) dan terus ke bawah
   // Ruang scroll Zone A (Our Member -> Lead #1) tetap ringan (~417px), sementara Zone B (Lead #1 -> 4-4 g1/g2/g3)
-  // diberi bantalan ~340px per tahap + anti-skip sekuensial agar scroll kuat tidak melompati cluster.
+  // memakai stepper anti-skip yang sinkron dengan ScrollSmoother & meredam ekor inersia touchpad agar tidak pernah loncat cluster.
   const ZONE_B_START = 1.07 / 4.60; // ~0.2326 -> ~417px scroll untuk Our Member -> Lorem Ipsum #1
+  const CLUSTER_SNAP_P = [0.325, 0.520, 0.710, 0.900] as const;
+  const CLUSTER_BOUNDS: ReadonlyArray<readonly [number, number]> = [
+    [ZONE_B_START - 0.01, 0.425],
+    [0.405, 0.615],
+    [0.595, 0.805],
+    [0.785, 1.01]
+  ];
   let activeClusterIdx = 0;
   let desiredClusterIdx = 0;
+  let snapTargetClusterIdx: number | null = null;
+  let snapResetTimer = 0;
+  let prevBab5Progress = 0;
+  let wheelLockMinUntil = 0;
+  let wheelInertiaTailUntil = 0;
+  let lastWheelTs = -Infinity;
+  let lastWheelAbsDelta = 0;
+  let lastStepDir = 0;
+  let wheelAccum = 0;
   let clusterAnimTl: gsap.core.Timeline | null = null;
   hoverCleanups.push(() => {
     clusterAnimTl?.kill();
     clusterAnimTl = null;
+    if (snapResetTimer) {
+      window.clearTimeout(snapResetTimer);
+      snapResetTimer = 0;
+    }
   });
 
   const hideBranchImmediate = (slot: HTMLElement) => {
@@ -2070,6 +2090,7 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
     activeClusterIdx = 0;
     desiredClusterIdx = 0;
     bab5BranchSlots.forEach(hideBranchImmediate);
+    if (bab5DrawPathEl) gsap.set(bab5DrawPathEl, { strokeWidth: 1.5 });
     if (bab5BranchDotEl) gsap.set(bab5BranchDotEl, { attr: { r: 0 } });
     if (bab5LeadCurtainWrapEl) gsap.set(bab5LeadCurtainWrapEl, { opacity: 1 });
     if (bab5LeadCurtainRectEl) gsap.set(bab5LeadCurtainRectEl, { attr: { x: 490, width: 540 } });
@@ -2158,18 +2179,41 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
     }
 
     // 2. Sesuaikan garis hijau + titik tengah sesuai target (Lead 1 nama vs Cabang 4-4)
+    //    Saat pindah antar klaster 4-4: Breathing Split (celah tengah melebar halus, stroke tipis 1.5 -> 0.85 -> 1.5 di tempat)
     const isLeadTarget = nextIdx === 0;
-    if (bab5MaskTopGapEl && bab5MaskMidGapEl && bab5MaskBotGapEl) {
-      tl.to(bab5MaskTopGapEl, { attr: { y: 233, height: isLeadTarget ? 9 : 0 }, duration: 0.16, ease: 'power2.inOut' }, 0.04)
-        .to(bab5MaskBotGapEl, { attr: { y: 308, height: isLeadTarget ? 9 : 0 }, duration: 0.16, ease: 'power2.inOut' }, 0.04)
-        .to(bab5MaskMidGapEl, { attr: { y: isLeadTarget ? 248 : 266, height: isLeadTarget ? 54 : 18 }, duration: 0.18, ease: 'power2.inOut' }, 0.04);
-    }
-    if (bab5BranchDotEl) {
-      tl.to(bab5BranchDotEl, { attr: { r: isLeadTarget ? 0 : 3.2 }, duration: 0.16, ease: 'power2.out' }, 0.08);
+    const tOpen = reduceMemberMotion ? 0.13 : 0.21;
+    if (!isLeadTarget && prevIdx > 0 && !reduceMemberMotion) {
+      if (bab5MaskTopGapEl && bab5MaskBotGapEl) {
+        tl.set(bab5MaskTopGapEl, { attr: { y: 233, height: 0 } }, 0.02)
+          .set(bab5MaskBotGapEl, { attr: { y: 308, height: 0 } }, 0.02);
+      }
+      if (bab5MaskMidGapEl) {
+        tl.to(bab5MaskMidGapEl, { attr: { y: 256, height: 38 }, duration: 0.17, ease: 'sine.inOut' }, 0.02)
+          .to(bab5MaskMidGapEl, { attr: { y: 266, height: 18 }, duration: 0.28, ease: 'power2.out' }, tOpen);
+      }
+      if (bab5DrawPathEl) {
+        tl.to(bab5DrawPathEl, { strokeWidth: 0.85, duration: 0.17, ease: 'sine.inOut' }, 0.02)
+          .to(bab5DrawPathEl, { strokeWidth: 1.5, duration: 0.28, ease: 'power2.out' }, tOpen);
+      }
+      if (bab5BranchDotEl) {
+        tl.to(bab5BranchDotEl, { attr: { r: 2.4 }, duration: 0.17, ease: 'sine.inOut' }, 0.02)
+          .to(bab5BranchDotEl, { attr: { r: 3.2 }, duration: 0.28, ease: 'power2.out' }, tOpen);
+      }
+    } else {
+      if (bab5MaskTopGapEl && bab5MaskMidGapEl && bab5MaskBotGapEl) {
+        tl.to(bab5MaskTopGapEl, { attr: { y: 233, height: isLeadTarget ? 9 : 0 }, duration: 0.16, ease: 'power2.inOut' }, 0.04)
+          .to(bab5MaskBotGapEl, { attr: { y: 308, height: isLeadTarget ? 9 : 0 }, duration: 0.16, ease: 'power2.inOut' }, 0.04)
+          .to(bab5MaskMidGapEl, { attr: { y: isLeadTarget ? 248 : 266, height: isLeadTarget ? 54 : 18 }, duration: 0.18, ease: 'power2.inOut' }, 0.04);
+      }
+      if (bab5DrawPathEl) {
+        tl.to(bab5DrawPathEl, { strokeWidth: 1.5, duration: 0.16, ease: 'power2.out' }, 0.04);
+      }
+      if (bab5BranchDotEl) {
+        tl.to(bab5BranchDotEl, { attr: { r: isLeadTarget ? 0 : 3.2 }, duration: 0.16, ease: 'power2.out' }, 0.08);
+      }
     }
 
     // 3. Buka tuntas 100% cluster baru setelah cluster lama bersih menutup (0 overlap)
-    const tOpen = reduceMemberMotion ? 0.13 : 0.21;
     if (nextIdx === 0) {
       if (bab5LeadCurtainWrapEl) tl.set(bab5LeadCurtainWrapEl, { opacity: 1 }, tOpen);
       if (bab5LeadCurtainRectEl && !reduceMemberMotion) {
@@ -2185,7 +2229,7 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
     }
   };
 
-  // Total pin 2.45x tinggi layar agar Zone A tetap ringan (~417px) dan tiap cluster di Zone B punya ~340px (anti-loncat saat scroll kuat)
+  // Total pin 2.45x tinggi layar agar Zone A tetap ringan (~417px) dan tiap cluster di Zone B punya ~340px
   const bab5MainTl = gsap.timeline({
     scrollTrigger: {
       trigger: bab5StageEl,
@@ -2197,11 +2241,70 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
       invalidateOnRefresh: true,
       onUpdate: (self) => {
         const p = self.progress;
+        const prevP = prevBab5Progress;
+        prevBab5Progress = p;
+        const now = performance.now();
+
         if (p < ZONE_B_START) {
+          if (snapTargetClusterIdx === 0 && p >= ZONE_B_START - 0.015) return;
+          if (snapTargetClusterIdx !== null) {
+            snapTargetClusterIdx = null;
+            window.clearTimeout(snapResetTimer);
+          }
           if (clusterAnimTl || activeClusterIdx !== 0 || desiredClusterIdx !== 0) resetToLeadForTitleZone();
           return;
         }
         if (!bab5BranchSlots.length) return;
+
+        // Cegah momentum ScrollSmoother yang tersisa saat baru masuk Zone B dari Zone A (Our Member -> Lead #1)
+        if (prevP < ZONE_B_START && p <= 0.99 && now - lastWheelTs < 1200) {
+          const leadY = Math.round(self.start + (self.end - self.start) * CLUSTER_SNAP_P[0]);
+          wheelLockMinUntil = now + 560;
+          wheelInertiaTailUntil = now + 220;
+          lastStepDir = 1;
+          wheelAccum = 0;
+          desiredClusterIdx = 0;
+          if (window.scrollY > leadY + 40) {
+            snapTargetClusterIdx = 0;
+            window.clearTimeout(snapResetTimer);
+            snapResetTimer = window.setTimeout(() => { snapTargetClusterIdx = null; }, 1600);
+            if (smoother) smoother.scrollTo(leadY, true);
+            else window.scrollTo({ top: leadY, behavior: 'smooth' });
+          }
+          if (activeClusterIdx !== 0) stepClusterQueue();
+          return;
+        }
+
+        // Cegah momentum ScrollSmoother meloncati Cluster 3 saat kembali masuk dari Footer
+        if (prevP >= 0.995 && p < 0.995 && activeClusterIdx === 3 && now - lastWheelTs < 1200) {
+          const g3Y = Math.round(self.start + (self.end - self.start) * CLUSTER_SNAP_P[3]);
+          wheelLockMinUntil = now + 560;
+          wheelInertiaTailUntil = now + 220;
+          lastStepDir = -1;
+          wheelAccum = 0;
+          desiredClusterIdx = 3;
+          if (window.scrollY < g3Y - 40) {
+            snapTargetClusterIdx = 3;
+            window.clearTimeout(snapResetTimer);
+            snapResetTimer = window.setTimeout(() => { snapTargetClusterIdx = null; }, 1600);
+            if (smoother) smoother.scrollTo(g3Y, true);
+            else window.scrollTo({ top: g3Y, behavior: 'smooth' });
+          }
+          return;
+        }
+
+        if (snapTargetClusterIdx !== null) {
+          const [minB, maxB] = CLUSTER_BOUNDS[snapTargetClusterIdx];
+          if (p >= minB + 0.025 && p <= maxB - 0.025) {
+            snapTargetClusterIdx = null;
+            window.clearTimeout(snapResetTimer);
+          } else {
+            desiredClusterIdx = snapTargetClusterIdx;
+            stepClusterQueue();
+            return;
+          }
+        }
+
         const t1 = desiredClusterIdx >= 1 ? 0.405 : 0.425;
         const t2 = desiredClusterIdx >= 2 ? 0.595 : 0.615;
         const t3 = desiredClusterIdx >= 3 ? 0.785 : 0.805;
@@ -2210,6 +2313,83 @@ if (bab5El && bab5StageEl && bab5DrawPathEl && bab5UnifiedThreadEl) {
       }
     }
   });
+
+  const getClusterScrollY = (idx: number) => {
+    const st = bab5MainTl.scrollTrigger;
+    if (!st) return 0;
+    return Math.round(st.start + (st.end - st.start) * CLUSTER_SNAP_P[idx]);
+  };
+
+  const snapScrollToCluster = (idx: number) => {
+    const targetY = getClusterScrollY(idx);
+    snapTargetClusterIdx = idx;
+    window.clearTimeout(snapResetTimer);
+    snapResetTimer = window.setTimeout(() => {
+      snapTargetClusterIdx = null;
+    }, 1600);
+    if (smoother) {
+      smoother.scrollTo(targetY, true);
+    } else {
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
+    }
+  };
+
+  const onBab5Wheel = (e: WheelEvent) => {
+    const now = performance.now();
+    const dy = e.deltaY;
+    if (Math.abs(dy) >= 0.5) {
+      const gap = now - lastWheelTs;
+      lastWheelTs = now;
+      const prevAbs = lastWheelAbsDelta;
+      lastWheelAbsDelta = Math.abs(dy);
+
+      if (isMusicOpen.value || fullscreenVideoId.value !== null) return;
+      if ((e.target as HTMLElement | null)?.closest('.music-popover')) return;
+      const st = bab5MainTl.scrollTrigger;
+      if (!st || !st.isActive) return;
+      const p = st.progress;
+      if (p < ZONE_B_START || p > 0.995) return;
+
+      const dir = dy > 0 ? 1 : -1;
+
+      if (now < wheelLockMinUntil) {
+        if (gap <= 140 && dir === lastStepDir) {
+          wheelInertiaTailUntil = now + 180;
+        }
+        e.preventDefault();
+        return;
+      }
+
+      const isReaccelSwipe = Math.abs(dy) >= 28 && Math.abs(dy) > prevAbs * 1.5;
+      if (now < wheelInertiaTailUntil && gap <= 140 && dir === lastStepDir && !isReaccelSwipe) {
+        wheelInertiaTailUntil = now + 180;
+        e.preventDefault();
+        return;
+      }
+
+      if ((dir > 0 && activeClusterIdx >= 3) || (dir < 0 && activeClusterIdx <= 0)) {
+        wheelAccum = 0;
+        return;
+      }
+
+      e.preventDefault();
+      wheelAccum += dy;
+      if (Math.abs(wheelAccum) < 8) return;
+      wheelAccum = 0;
+
+      const nextIdx = Math.max(0, Math.min(3, activeClusterIdx + dir));
+      if (nextIdx !== activeClusterIdx) {
+        desiredClusterIdx = nextIdx;
+        lastStepDir = dir;
+        wheelLockMinUntil = now + 560;
+        wheelInertiaTailUntil = now + 220;
+        stepClusterQueue();
+        snapScrollToCluster(nextIdx);
+      }
+    }
+  };
+  window.addEventListener('wheel', onBab5Wheel, { passive: false });
+  hoverCleanups.push(() => window.removeEventListener('wheel', onBab5Wheel));
 
   // Jeda awal super singkat supaya huruf solid terlihat utuh lalu langsung merespons scroll
   bab5MainTl.to({}, { duration: 0.015 });
