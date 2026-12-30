@@ -269,7 +269,7 @@ export const preloadSiteAssets = async (options: {
 
       // Tidak ditemukan di cache (kunjungan pertama atau user baru hapus cache) -> ambil segar dari jaringan
       fromNetwork++
-      const res = await fetchWithTimeout(item.url, 16000)
+      const res = await fetchWithTimeout(item.url, 8000)
       if (res.ok && res.status === 200) {
         if (cache) {
           try {
@@ -300,7 +300,11 @@ export const preloadSiteAssets = async (options: {
     }
   })
 
-  await Promise.all(workers)
+  // Batas waktu aman total agar progres tidak pernah macet di 67%-69% pada koneksi lambat
+  await Promise.race([
+    Promise.all(workers),
+    new Promise<void>((resolve) => window.setTimeout(resolve, 12000))
+  ])
   await waitFontsReadySafely()
   loaded = total
   emitProgress()

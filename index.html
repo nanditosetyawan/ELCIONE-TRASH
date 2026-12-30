@@ -20,8 +20,30 @@
   <link rel="preload" as="font" href="/BagelFatOne-Regular.ttf" type="font/ttf" crossorigin>
   <link rel="icon" type="image/png" href="/favicon.png">
   <title>ELCIONE — Ours Memory</title>
+  <style id="elcione-preloader-style" data-elcione-preloader="true">
+    html.elcione-preloading,html.elcione-preloading body{overflow:hidden!important}
+    @keyframes elcLoadingRingSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+    #elcione-preloader{position:fixed;inset:0;z-index:9500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;background:#17140f;color:#f5f0e6;opacity:1;transition:opacity .42s cubic-bezier(.22,1,.36,1);will-change:opacity;-webkit-user-select:none;user-select:none}
+    #elcione-preloader.is-leaving{opacity:0;pointer-events:none}
+    #elcione-preloader .elc-ring-wrap{position:relative;width:84px;height:84px;display:flex;align-items:center;justify-content:center}
+    #elcione-preloader .elc-ring-svg{width:100%;height:100%;display:block;transform-origin:50% 50%;will-change:transform;animation:elcLoadingRingSpin 1s linear infinite}
+    #elcione-preloader .elc-ring-track{fill:none;stroke:rgba(245,240,230,.14);stroke-width:2}
+    #elcione-preloader .elc-ring-arc{fill:none;stroke:#35d461;stroke-width:2;stroke-linecap:round;stroke-dasharray:66 173}
+    #elcione-preloader .elc-load-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Space Mono',ui-monospace,monospace;font-size:14px;font-weight:400;line-height:1;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:#f5f0e6}
+    #elcione-preloader .elc-load-label{font-family:'Space Mono',ui-monospace,monospace;font-size:11px;font-weight:400;line-height:1;letter-spacing:.34em;padding-left:.34em;text-transform:uppercase;color:rgba(245,240,230,.52)}
+  </style>
 </head>
 <body>
+  <div id="elcione-preloader" role="status" aria-live="polite" aria-label="Loading">
+    <div class="elc-ring-wrap">
+      <svg class="elc-ring-svg" viewBox="0 0 84 84" aria-hidden="true">
+        <circle class="elc-ring-track" cx="42" cy="42" r="38" />
+        <circle class="elc-ring-arc" cx="42" cy="42" r="38" />
+      </svg>
+      <span class="elc-load-pct">0%</span>
+    </div>
+    <span class="elc-load-label">LOADING</span>
+  </div>
   <div id="app"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>

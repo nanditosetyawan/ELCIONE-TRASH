@@ -12,15 +12,14 @@ export interface LoadingScreenHandle {
 }
 
 export const createStartupLoadingScreen = (): LoadingScreenHandle => {
-  document.getElementById(OVERLAY_ID)?.remove()
-  document.getElementById(STYLE_ID)?.remove()
-
   document.documentElement.classList.add('elcione-preloading')
 
-  const style = document.createElement('style')
-  style.id = STYLE_ID
-  style.setAttribute('data-elcione-preloader', 'true')
-  style.textContent = `
+  let style = document.getElementById(STYLE_ID) as HTMLStyleElement | null
+  if (!style) {
+    style = document.createElement('style')
+    style.id = STYLE_ID
+    style.setAttribute('data-elcione-preloader', 'true')
+    style.textContent = `
 html.elcione-preloading,
 html.elcione-preloading body {
   overflow: hidden !important;
@@ -108,24 +107,28 @@ html.elcione-preloading body {
   color: rgba(245, 240, 230, 0.52);
 }
 `
-  document.head.appendChild(style)
+    document.head.appendChild(style)
+  }
 
-  const root = document.createElement('div')
-  root.id = OVERLAY_ID
-  root.setAttribute('role', 'status')
-  root.setAttribute('aria-live', 'polite')
-  root.setAttribute('aria-label', 'Loading')
-  root.innerHTML = `
-    <div class="elc-ring-wrap">
-      <svg class="elc-ring-svg" viewBox="0 0 84 84" aria-hidden="true">
-        <circle class="elc-ring-track" cx="42" cy="42" r="38" />
-        <circle class="elc-ring-arc" cx="42" cy="42" r="38" />
-      </svg>
-      <span class="elc-load-pct">0%</span>
-    </div>
-    <span class="elc-load-label">LOADING</span>
-  `
-  document.body.appendChild(root)
+  let root = document.getElementById(OVERLAY_ID) as HTMLDivElement | null
+  if (!root) {
+    root = document.createElement('div')
+    root.id = OVERLAY_ID
+    root.setAttribute('role', 'status')
+    root.setAttribute('aria-live', 'polite')
+    root.setAttribute('aria-label', 'Loading')
+    root.innerHTML = `
+      <div class="elc-ring-wrap">
+        <svg class="elc-ring-svg" viewBox="0 0 84 84" aria-hidden="true">
+          <circle class="elc-ring-track" cx="42" cy="42" r="38" />
+          <circle class="elc-ring-arc" cx="42" cy="42" r="38" />
+        </svg>
+        <span class="elc-load-pct">0%</span>
+      </div>
+      <span class="elc-load-label">LOADING</span>
+    `
+    document.body.appendChild(root)
+  }
 
   const pctEl = root.querySelector<HTMLElement>('.elc-load-pct')
   let closed = false
