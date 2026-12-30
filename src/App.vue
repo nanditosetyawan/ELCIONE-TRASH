@@ -33,6 +33,8 @@ import {
   createThankYouFireworks,
   type FireworksDebugState
 } from './thankyou/fireworks'
+import StoriesGearTrigger from './cat-cursor/StoriesGearTrigger.vue'
+import CatCursorSettingsModal from './cat-cursor/CatCursorSettingsModal.vue'
 
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother, DrawSVGPlugin, MorphSVGPlugin, MotionPathPlugin)
 ScrollTrigger.config({ ignoreMobileResize: true })
@@ -158,13 +160,14 @@ interface VideoPlayerState {
   duration: number
   controlsVisible: boolean
   isScrubbing: boolean
+  hasActivated: boolean
 }
 
 const videoStates = reactive<Record<string, VideoPlayerState>>(
   Object.fromEntries(
     bab4Videos.map((v) => [
       v.id,
-      { isPlaying: false, currentTime: 0, duration: 0, controlsVisible: false, isScrubbing: false }
+      { isPlaying: false, currentTime: 0, duration: 0, controlsVisible: false, isScrubbing: false, hasActivated: false }
     ])
   )
 )
@@ -244,7 +247,15 @@ const toggleVideoPlay = (id: string) => {
         otherVid.pause()
       }
     })
-    if (vid.preload === 'none') {
+    if (!st.hasActivated) {
+      const targetMeta = bab4Videos.find((item) => item.id === id)
+      st.hasActivated = true
+      if (targetMeta && !vid.getAttribute('src')) {
+        vid.src = targetMeta.src
+        vid.preload = 'metadata'
+        vid.load()
+      }
+    } else if (vid.preload === 'none') {
       vid.preload = 'metadata'
     }
     vid.muted = false
@@ -588,6 +599,15 @@ const cancelAutoClose = () => {
 
 // Kontrol sakelar lampu tidur interaktif (tarik tali) + efek mati lampu & senter kursor di Cluster 7
 const isStoryLampOn = ref(false)
+const isCatSettingsOpen = ref(false)
+const openCatSettings = () => {
+  isCatSettingsOpen.value = true
+  smoother?.paused(true)
+}
+const closeCatSettings = () => {
+  isCatSettingsOpen.value = false
+  smoother?.paused(false)
+}
 let storyLampCordTl: gsap.core.Timeline | null = null
 let requestStoryBlackoutToggle: ((nextOn: boolean, clientX?: number, clientY?: number) => void) | null = null
 const pullStoryLamp = (event: MouseEvent) => {
@@ -1467,6 +1487,8 @@ if (storyTrackEl && storyPlaneEl) {
   const storiesDecorClipEl = document.querySelector('.stories-decor-clip') as HTMLElement | null;
   const svgEl = document.querySelector('.stories-svg') as SVGSVGElement | null;
   const storyDecorEl = document.querySelector('.stories-decor') as HTMLElement | null;
+  const storyGearWrapEl = document.querySelector('.stories-gear-wrap') as HTMLElement | null;
+  const storyGearSpinEl = document.querySelector('.stories-gear-spin') as HTMLElement | null;
   const storyKincirWrapEl = document.querySelector('.stories-kincir-wrap') as HTMLElement | null;
   const storyKincirSpinEl = document.querySelector('.stories-kincir-spin') as HTMLElement | null;
   const storyKincirBlueWrapEl = document.querySelector('.stories-kincir-blue-wrap') as HTMLElement | null;
@@ -1512,32 +1534,6 @@ if (storyTrackEl && storyPlaneEl) {
   if (storyDecorEl) {
     gsap.set(storyDecorEl, { y: 0, force3D: true });
   }
-  if (storyKincirSpinEl) {
-    gsap.set(storyKincirSpinEl, { transformOrigin: '50% 50%', rotation: 0, force3D: true });
-  }
-  const redSpinTween = storyKincirSpinEl
-    ? gsap.to(storyKincirSpinEl, {
-        rotation: -360,
-        duration: 9,
-        ease: 'none',
-        repeat: -1,
-        paused: true,
-        force3D: true
-      })
-    : null;
-  if (storyKincirBlueSpinEl) {
-    gsap.set(storyKincirBlueSpinEl, { transformOrigin: '50% 50%', rotation: 0, force3D: true });
-  }
-  const blueSpinTween = storyKincirBlueSpinEl
-    ? gsap.to(storyKincirBlueSpinEl, {
-        rotation: 360,
-        duration: 9,
-        ease: 'none',
-        repeat: -1,
-        paused: true,
-        force3D: true
-      })
-    : null;
   let isStoriesPinned = false;
   const setStoriesPinned = (pinned: boolean) => {
     if (pinned === isStoriesPinned) return;
@@ -1719,18 +1715,24 @@ if (storyTrackEl && storyPlaneEl) {
   };
   const kincirWheels: Array<{
     wrapEl: HTMLElement | null;
-    tween: gsap.core.Tween | null;
+    spinEl: HTMLElement | null;
     centerRatio: number;
     domVisible: boolean | null;
+    spinning: boolean | null;
   }> = [
-    { wrapEl: storyKincirWrapEl, tween: redSpinTween, centerRatio: 0.41092, domVisible: null },
-    { wrapEl: storyKincirBlueWrapEl, tween: blueSpinTween, centerRatio: 0.82472, domVisible: null }
+    { wrapEl: storyGearWrapEl, spinEl: storyGearSpinEl, centerRatio: 0.193, domVisible: null, spinning: null },
+    { wrapEl: storyKincirWrapEl, spinEl: storyKincirSpinEl, centerRatio: 0.41092, domVisible: null, spinning: null },
+    { wrapEl: storyKincirBlueWrapEl, spinEl: storyKincirBlueSpinEl, centerRatio: 0.82472, domVisible: null, spinning: null }
   ];
   const syncKincirPlayback = () => {
     if (!storiesOuterSt || !storiesPinSt || !storiesDecorClipEl || cachedStageH <= 0) {
       if (reduceStoryMotion) {
-        if (redSpinTween && !redSpinTween.paused()) redSpinTween.pause();
-        if (blueSpinTween && !blueSpinTween.paused()) blueSpinTween.pause();
+        for (const wheel of kincirWheels) {
+          if (wheel.spinEl && wheel.spinning !== false) {
+            wheel.spinning = false;
+            wheel.spinEl.classList.remove('is-spinning');
+          }
+        }
       }
       return;
     }
@@ -1761,10 +1763,12 @@ if (storyTrackEl && storyPlaneEl) {
         wheel.domVisible = domVisible;
         wheel.wrapEl.style.visibility = domVisible ? 'visible' : 'hidden';
       }
-      if (wheel.tween) {
+      if (wheel.spinEl) {
         const shouldPlay = !reduceStoryMotion && spinVisible;
-        if (shouldPlay && wheel.tween.paused()) wheel.tween.play();
-        else if (!shouldPlay && !wheel.tween.paused()) wheel.tween.pause();
+        if (wheel.spinning !== shouldPlay) {
+          wheel.spinning = shouldPlay;
+          wheel.spinEl.classList.toggle('is-spinning', shouldPlay);
+        }
       }
     }
   };
@@ -4272,9 +4276,10 @@ onUnmounted(() => {
 <section class="stories" id="stories">
   <h2 class="sr-only">Our Stories</h2>
   <div class="stories-stage">
-    <div class="stories-decor-clip" aria-hidden="true">
+    <div class="stories-decor-clip">
       <div class="stories-decor">
-        <div class="stories-kincir-wrap">
+        <StoriesGearTrigger :is-open="isCatSettingsOpen" @open="openCatSettings" />
+        <div class="stories-kincir-wrap" aria-hidden="true">
           <div class="stories-kincir-spin">
             <img
               class="stories-kincir"
@@ -4291,7 +4296,7 @@ onUnmounted(() => {
             />
           </div>
         </div>
-        <div class="stories-kincir-blue-wrap">
+        <div class="stories-kincir-blue-wrap" aria-hidden="true">
           <div class="stories-kincir-blue-spin">
             <img
               class="stories-kincir-blue"
@@ -4750,7 +4755,7 @@ onUnmounted(() => {
           disableremoteplayback
           data-nosnippet
           data-media-noindex="true"
-          :src="vid.src"
+          :src="videoStates[vid.id]?.hasActivated ? vid.src : undefined"
           @play="onVideoPlayState(vid.id, true)"
           @pause="onVideoPlayState(vid.id, false)"
           @ended="onVideoPlayState(vid.id, false)"
@@ -5000,6 +5005,9 @@ onUnmounted(() => {
 
 <!-- Jembatan gelap fullscreen anti-garis-potong saat user scroll keluar dari mode lampu mati -->
 <div class="stories-blackout-bridge" aria-hidden="true"></div>
+
+<!-- Jendela pengaturan kursor kucing khusus desktop (dipicu tombol gerigi Our Stories) -->
+<CatCursorSettingsModal :open="isCatSettingsOpen" @close="closeCatSettings" />
 
 </template>
 
@@ -5468,17 +5476,23 @@ section{position:relative;overflow:hidden}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .stories{position:relative;background:transparent;color:#2b2620}
 .stories-stage{position:relative;width:100%;height:100vh;overflow:hidden;display:flex;align-items:center;justify-content:center}
-.stories-viewport{position:relative;width:var(--stage-w);height:var(--stage-h);overflow-x:visible;overflow-y:hidden;overflow-y:clip;z-index:2}
+.stories-viewport{position:relative;width:var(--stage-w);height:var(--stage-h);overflow-x:visible;overflow-y:hidden;overflow-y:clip;pointer-events:none;z-index:2}
 .stories-decor-clip{--kincir-size:clamp(calc(0.45 * var(--stage-w)),calc(0.85 * var(--vh)),calc(0.50 * var(--vw)));position:absolute;inset:0;height:100%;overflow:hidden;pointer-events:none;z-index:1}
 .stories-viewport.is-tall-viewport{-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 3%,#000 97%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0%,#000 3%,#000 97%,transparent 100%)}
-.stories-svg{display:block;width:100%;height:auto;overflow:visible;will-change:transform}
+.stories-svg{display:block;width:100%;height:auto;overflow:visible;pointer-events:none;will-change:transform}
+.stories-svg .c-pigura-group{pointer-events:auto}
 .stories-decor{position:relative;top:calc((var(--vh) - var(--stage-h)) * 0.5);width:100%;height:calc(var(--stage-w) * 3845 / 1200);pointer-events:none;overflow:visible;will-change:transform}
-.stories-kincir-wrap{position:absolute;right:calc(-7 / 18 * var(--kincir-size));top:41.092%;transform:translateY(-50%);width:var(--kincir-size);aspect-ratio:1/1;transform-origin:50% 50%}
-.stories-kincir-spin{width:100%;height:100%;transform-origin:50% 50%;will-change:transform}
+.stories-kincir-wrap{position:absolute;right:calc(-7 / 18 * var(--kincir-size));top:41.092%;transform:translateY(-50%);width:var(--kincir-size);aspect-ratio:1/1;transform-origin:50% 50%;overflow:visible;contain:layout style}
+.stories-kincir-spin{width:100%;height:100%;transform-origin:50% 50%;overflow:visible;will-change:transform;backface-visibility:hidden;animation:storyWheelSpinCCW 9s linear infinite;animation-play-state:paused}
+.stories-kincir-spin.is-spinning{animation-play-state:running}
 .stories-kincir{display:block;width:100%;height:100%;object-fit:contain;transform:scaleX(-1);transform-origin:50% 50%}
-.stories-kincir-blue-wrap{position:absolute;left:calc(-7 / 18 * var(--kincir-size));top:82.472%;transform:translateY(-50%);width:var(--kincir-size);aspect-ratio:1/1;transform-origin:50% 50%}
-.stories-kincir-blue-spin{width:100%;height:100%;transform-origin:50% 50%;will-change:transform}
+.stories-kincir-blue-wrap{position:absolute;left:calc(-7 / 18 * var(--kincir-size));top:82.472%;transform:translateY(-50%);width:var(--kincir-size);aspect-ratio:1/1;transform-origin:50% 50%;overflow:visible;contain:layout style}
+.stories-kincir-blue-spin{width:100%;height:100%;transform-origin:50% 50%;overflow:visible;will-change:transform;backface-visibility:hidden;animation:storyWheelSpinCW 9s linear infinite;animation-play-state:paused}
+.stories-kincir-blue-spin.is-spinning{animation-play-state:running}
 .stories-kincir-blue{display:block;width:100%;height:100%;object-fit:contain;transform-origin:50% 50%}
+@keyframes storyWheelSpinCCW{from{transform:rotate(0deg) translateZ(0)}to{transform:rotate(-360deg) translateZ(0)}}
+@keyframes storyWheelSpinCW{from{transform:rotate(0deg) translateZ(0)}to{transform:rotate(360deg) translateZ(0)}}
+@media (prefers-reduced-motion:reduce){.stories-kincir-spin,.stories-kincir-blue-spin{animation:none}}
 .stories-captions{position:absolute;top:0;left:0;width:100%;aspect-ratio:1200/3845;list-style:none;padding:0;margin:0;pointer-events:none;will-change:transform;z-index:2}
 .story-caption-slot{position:absolute}
 .story-caption{margin:0;font-family:'Bagel Fat One';font-weight:400;font-size:calc(59.9 * var(--u));line-height:1.12;letter-spacing:.015em;color:#2b2620;transform:translateY(-50%)}

@@ -1,8 +1,10 @@
 // ============================================================================
-// SECTION: ENTRYPOINT APLIKASI VUE (SPLIT DINAMIS MOBILE VS DESKTOP)
+// SECTION: ENTRYPOINT APLIKASI VUE (PRELOADER CACHE + SPLIT MOBILE VS DESKTOP)
 // ============================================================================
 import { createApp, nextTick, type App as VueApp, type Component } from 'vue'
 import { MOBILE_MEDIA_QUERY, isMobileViewportMatch } from './mobile/utils/mobileViewport'
+import { preloadSiteAssets } from './preloader/cachePreloader'
+import { createStartupLoadingScreen, type LoadingScreenHandle } from './preloader/loadingScreen'
 
 type AppMode = 'mobile' | 'desktop'
 
@@ -30,9 +32,12 @@ const ROOT_INLINE_VARS = [
 
 let activeApp: VueApp | null = null
 let activeMode: AppMode | null = null
+let catCursorUnmount: (() => void) | null = null
 let switchSeq = 0
 let pendingTargetMobile: boolean | null = null
 let isSwitching = false
+let initialBootDone = false
+let startupLoader: LoadingScreenHandle | null = null
 
 const getHeadStyleNodes = (): Array<HTMLStyleElement | HTMLLinkElement> =>
   Array.from(document.head.querySelectorAll<HTMLStyleElement | HTMLLinkElement>(STYLE_NODE_SELECTOR))
@@ -85,6 +90,7 @@ const mountMode = async (targetMobile: boolean) => {
   const isInitialMount = activeApp === null && activeMode === null
 
   if (activeApp) {
+    catCursorUnmount?.()
     activeApp.unmount()
     activeApp = null
   }
@@ -106,7 +112,24 @@ const mountMode = async (targetMobile: boolean) => {
     ? () => import('./mobile/MobileApp.vue')
     : () => import('./App.vue')
 
-  const mod = await loader()
+  let preloadFastFromCache = false
+  let mod: { default: unknown }
+
+  if (!initialBootDone) {
+    initialBootDone = true
+    const [loadedMod, preloadResult] = await Promise.all([
+      loader(),
+      preloadSiteAssets({
+        isMobile: targetMobile,
+        onProgress: (p) => startupLoader?.update(p)
+      })
+    ])
+    mod = loadedMod
+    preloadFastFromCache = preloadResult.allFromCache
+  } else {
+    mod = await loader()
+  }
+
   if (seq !== switchSeq) return
 
   const app = createApp(mod.default as Component)
@@ -122,11 +145,35 @@ const mountMode = async (targetMobile: boolean) => {
   activeMode = targetMode
 
   for (const node of getHeadStyleNodes()) {
-    if (!beforeStyles.has(node)) {
+    if (!beforeStyles.has(node) && !node.hasAttribute('data-elcione-preloader')) {
       node.setAttribute('data-elcione-mode', targetMode)
     }
   }
   toggleModeStyles(targetMode)
+
+  if (startupLoader) {
+    const activeLoader = startupLoader
+    startupLoader = null
+    // Biarkan 1 frame layout selesai, lepas tirai loading, lalu refresh ScrollTrigger agar lebar scrollbar akurat
+    await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()))
+    await activeLoader.finish({ fastFromCache: preloadFastFromCache })
+    if (seq !== switchSeq) return
+    try {
+      const { ScrollTrigger } = await import('gsap/ScrollTrigger')
+      ScrollTrigger.refresh()
+    } catch {
+      // Abaikan bila ScrollTrigger belum tersedia
+    }
+  }
+
+  if (targetMode === 'desktop') {
+    const catMod = await import('./cat-cursor')
+    if (seq !== switchSeq) return
+    catCursorUnmount = catMod.unmountCatCursor
+    catMod.mountCatCursor()
+  } else {
+    catCursorUnmount?.()
+  }
 }
 
 const drainModeSwitch = async () => {
@@ -149,6 +196,8 @@ const requestModeSwitch = (targetMobile: boolean) => {
 }
 
 if (typeof window !== 'undefined') {
+  startupLoader = createStartupLoadingScreen()
+
   const mql = window.matchMedia(MOBILE_MEDIA_QUERY)
   const onViewportModeChange = (e: MediaQueryListEvent) => {
     requestModeSwitch(e.matches)

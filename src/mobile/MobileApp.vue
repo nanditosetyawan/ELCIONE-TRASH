@@ -52,6 +52,7 @@ const videoStates = reactive<Record<string, MobileVideoState>>(
     ])
   )
 )
+const videoActivated = reactive<Record<string, boolean>>({})
 
 const {
   tracks,
@@ -222,7 +223,15 @@ const toggleVideoPlay = (id: string) => {
         otherVid.pause()
       }
     })
-    if (vid.preload === 'none') {
+    if (!videoActivated[id]) {
+      const targetMeta = bab4Videos.find((item) => item.id === id)
+      videoActivated[id] = true
+      if (targetMeta && !vid.getAttribute('src')) {
+        vid.src = targetMeta.src
+        vid.preload = 'metadata'
+        vid.load()
+      }
+    } else if (vid.preload === 'none') {
       vid.preload = 'metadata'
     }
     vid.muted = false
@@ -1406,7 +1415,7 @@ onUnmounted(() => {
                         disableremoteplayback
                         data-nosnippet
                         data-media-noindex="true"
-                        :src="vid.src"
+                        :src="videoActivated[vid.id] ? vid.src : undefined"
                         @play="onVideoPlayState(vid.id, true)"
                         @pause="onVideoPlayState(vid.id, false)"
                         @ended="onVideoPlayState(vid.id, false)"
